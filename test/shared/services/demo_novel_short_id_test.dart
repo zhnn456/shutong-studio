@@ -15,8 +15,11 @@ import 'package:reveric/shared/services/novel_content.dart';
 import 'package:reveric/shared/utils/short_entity_id.dart';
 import 'package:reveric/shared/utils/text_unit_count.dart';
 import 'package:reveric/shared/utils/storage_paths.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  // 备份 / 导入流程会读用户设置，测试里换成内存实现，不依赖平台插件。
+  SharedPreferences.setMockInitialValues({});
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('seed initial chapter once with the final short identity', () async {

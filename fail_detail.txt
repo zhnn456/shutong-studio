@@ -1,0 +1,304 @@
+D:/shutong studio/reveric/test/desktop/features/agent_skills/skill_revision_history_dialog_golden_test.dart: golden: 版本历史对话框	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/desktop/features/canvas/canvas_auto_layout_golden_test.dart: golden: 伏笔地图重排前 vs 重排后	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/desktop/features/canvas/canvas_connection_golden_test.dart: golden: timeline nodes with connections	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/desktop/features/canvas/canvas_mixed_direction_golden_test.dart: golden: mixed-direction nodes with boundary ports	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/desktop/features/canvas/canvas_node_golden_test.dart: golden: reference and sticky cards with real fonts	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/desktop/pages/novel_editor_outline_save_test.dart: chapter deletion finishes after the editor is unmounted	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/desktop/pages/novel_editor_outline_save_test.dart: dialog changes, cancellation, reorder, delete, rapid queue and resource switches persist identities	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/desktop/pages/novel_editor_outline_save_test.dart: canonical duplicate-title save accepts external updates and never overwrites them on exit	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/desktop/widgets/agent_management/agent_rules_grid_page_delete_test.dart: rule card can be attached to the next chat and deleted	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/desktop/widgets/agent_management/agent_rule_copy_dialog_golden_test.dart: golden: copy dialog with source novel selected	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/desktop/widgets/ai/tools/write_tool_card_body_test.dart: marks a locked chapter write as published	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/desktop/widgets/desktop_window_frame_test.dart: double tap inside an excluded title bar region reaches the app	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/desktop/widgets/sidebar/character_groups_golden_test.dart: golden: 分组折叠索引与展开后的组内缩进	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/desktop/widgets/sidebar/compendium_panel_golden_test.dart: 图鉴：分组展示、类型筛选与分组折叠	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/desktop/widgets/workspace/character_profile_hero_golden_test.dart: golden: hero summary stays on one line with real fonts	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/desktop/widgets/workspace/outline_global_view_golden_test.dart: golden: aligned board with real fonts	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/desktop/widgets/workspace/story_progress_edit_golden_test.dart: 当前进展面板就地编辑态黄金图	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/mobile/features/agent_skills/skill_revision_history_page_golden_test.dart: golden: 移动端版本历史列表	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/components/presentation_components_golden_test.dart: presentation desktop_light	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/components/presentation_components_golden_test.dart: presentation desktop_dark	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/components/presentation_components_golden_test.dart: presentation mobile_light	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/components/presentation_components_golden_test.dart: sheet mobile_light	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/components/presentation_components_golden_test.dart: presentation mobile_dark	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/components/presentation_components_golden_test.dart: sheet mobile_dark	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/components/reveric_button_golden_test.dart: button states desktop_light	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/components/reveric_button_golden_test.dart: button states desktop_dark	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/components/reveric_button_golden_test.dart: button states mobile_light	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/components/reveric_button_golden_test.dart: button states mobile_dark	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/components/standard_controls_golden_test.dart: standard controls desktop_light	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/components/standard_controls_golden_test.dart: standard controls desktop_dark	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/components/standard_controls_golden_test.dart: standard controls mobile_light	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/components/standard_controls_golden_test.dart: standard controls mobile_dark	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/database/generation_task_dao_test.dart: GenerationKind.transcription cancellation respects the running output boundary	
+D:/shutong studio/reveric/test/shared/database/generation_task_dao_test.dart: GenerationKind.transcription cancellation respects the saving output boundary	
+D:/shutong studio/reveric/test/shared/database/generation_task_dao_test.dart: GenerationKind.transcription cancellation respects the output_retry output boundary	
+D:/shutong studio/reveric/test/shared/database/generation_task_dao_test.dart: GenerationKind.transcription blocks concurrent attempts with independent task IDs	Expected: an object with length of <1>
+D:/shutong studio/reveric/test/shared/database/plugin_dao_test.dart: published fixture upgrades while preserving retained tables and removing legacy memory	Expected: 'CREATE TABLE "ai_providers" ("id" TEXT NOT NULL, "name" TEXT NOT NULL, "builtin" INTEGER NOT NULL D
+D:/shutong studio/reveric/test/shared/director/prop_catalog_test.dart: all packaged props match their measured dimensions and origins	Expected: Set:[
+D:/shutong studio/reveric/test/shared/models/ai_provider_test.dart: Qwen Token Plan persists independently and uses its own channel	Expected: Set:[
+D:/shutong studio/reveric/test/shared/models/ai_provider_test.dart: Volcengine keeps domestic routing and all four model lists after round trip	Expected: Set:[
+D:/shutong studio/reveric/test/shared/production/audio_generation_test.dart: success registers audio, adopts history, and provider audio model survives roundtrip	Expected: match '^ast_[A-Za-z0-9]{16}$'
+D:/shutong studio/reveric/test/shared/production/audio_generation_test.dart: character voices expand into stable video slots and preserve submitted snapshots	Expected: throws <Instance of 'VideoException'> with `field`: 'audio_count'
+D:/shutong studio/reveric/test/shared/production/audio_generation_test.dart: pending audio receipt survives missing output retryable fullReplacement backup restore	Expected: true
+D:/shutong studio/reveric/test/shared/production/audio_generation_test.dart: pending audio receipt survives missing output retryable selectedNovels backup restore	Expected: true
+D:/shutong studio/reveric/test/shared/production/audio_generation_test.dart: pending audio receipt survives missing output cancelled fullReplacement backup restore	Expected: true
+D:/shutong studio/reveric/test/shared/production/audio_generation_test.dart: pending audio receipt survives missing output cancelled selectedNovels backup restore	Expected: true
+D:/shutong studio/reveric/test/shared/production/audio_generation_test.dart: pending audio receipt survives partial output retryable fullReplacement backup restore	Expected: true
+D:/shutong studio/reveric/test/shared/production/audio_generation_test.dart: pending audio receipt survives partial output retryable selectedNovels backup restore	Expected: true
+D:/shutong studio/reveric/test/shared/production/audio_generation_test.dart: pending audio receipt survives partial output cancelled fullReplacement backup restore	Expected: true
+D:/shutong studio/reveric/test/shared/production/audio_generation_test.dart: pending audio receipt survives partial output cancelled selectedNovels backup restore	Expected: true
+D:/shutong studio/reveric/test/shared/production/audio_generation_test.dart: audio backup preserves asset identity and edited media across restore	Expected: true
+D:/shutong studio/reveric/test/shared/production/editing/commands_test.dart: content schema is snake_case and rejects unknown or old content	Expected: Set:['kind', 'text', 'style', 'position']
+D:/shutong studio/reveric/test/shared/production/editing/commands_test.dart: scale updates recenter the box and unrelated updates preserve its position	Expected: a numeric value within <1e-9> of <0.74>
+D:/shutong studio/reveric/test/shared/production/director_output_test.dart: 5 seconds preserves auto dimensions through encoding and registration	Expected: match '^ast_[A-Za-z0-9]{16}$'
+D:/shutong studio/reveric/test/shared/production/editing/agent_test.dart: frames rejects stale revisions, empty timelines and invalid positions before rendering	Expected: throws <Instance of 'FormatException'>
+D:/shutong studio/reveric/test/shared/production/editing/agent_test.dart: detach batch is atomic and shared undo restores automatic track creation	Expected: throws <Instance of 'ToolOperationException'> with `code`: 'failed_precondition' and `message`: 'Aud
+D:/shutong studio/reveric/test/shared/production/editing/agent_test.dart: source provenance and typed update fields survive detach and replacement	FormatException: commands[4] (update_clip): Unknown editing parameter: text_position. Allowed: name, scale, op
+D:/shutong studio/reveric/test/shared/production/director_output_test.dart: 5 seconds preserves 21:9 dimensions through encoding and registration	Expected: match '^ast_[A-Za-z0-9]{16}$'
+D:/shutong studio/reveric/test/shared/production/director_output_test.dart: 5 seconds preserves 16:9 dimensions through encoding and registration	Expected: match '^ast_[A-Za-z0-9]{16}$'
+D:/shutong studio/reveric/test/shared/production/director_output_test.dart: 5 seconds preserves 4:3 dimensions through encoding and registration	Expected: match '^ast_[A-Za-z0-9]{16}$'
+D:/shutong studio/reveric/test/shared/production/director_output_test.dart: 5 seconds preserves 1:1 dimensions through encoding and registration	Expected: match '^ast_[A-Za-z0-9]{16}$'
+D:/shutong studio/reveric/test/shared/production/director_output_test.dart: 5 seconds preserves 3:4 dimensions through encoding and registration	Expected: match '^ast_[A-Za-z0-9]{16}$'
+D:/shutong studio/reveric/test/shared/production/director_output_test.dart: 5 seconds preserves 9:16 dimensions through encoding and registration	Expected: match '^ast_[A-Za-z0-9]{16}$'
+D:/shutong studio/reveric/test/shared/production/image_generation_test.dart: image task consumes media part and retains the actual image extension	Expected: match '^ast_[A-Za-z0-9]{16}$'
+D:/shutong studio/reveric/test/shared/production/director_output_test.dart: PNG output records a single frozen frame without invoking the encoder	Expected: 'file_workspaces\\work\\images\\director\\f1cf5781-fd4f-4338-afda-95140cf107ef\\still.png'
+D:/shutong studio/reveric/test/shared/providers/agent_council_providers_test.dart: regeneration mutates history only after client initialization succeeds	
+D:/shutong studio/reveric/test/shared/providers/agent_council_providers_test.dart: Agent Council summary checkpoint successful summary generation clears the previous failure	
+D:/shutong studio/reveric/test/shared/providers/agent_council_providers_test.dart: Agent Council summary checkpoint an interjection during summary generation is kept	
+D:/shutong studio/reveric/test/shared/providers/agent_council_providers_test.dart: Agent Council summary checkpoint late round completion cannot overwrite a cancelled session	
+D:/shutong studio/reveric/test/shared/providers/agent_council_providers_test.dart: Agent Council moderation an interjection during a run stays visible and is kept after it	
+D:/shutong studio/reveric/test/shared/providers/agent_council_providers_test.dart: Agent Council moderation an interjection during a run stays visible and is kept after it	
+D:/shutong studio/reveric/test/shared/providers/ai_mode_error_state_test.dart: cross-family start failures update only the target session	MissingPluginException(No implementation found for method getTemporaryDirectory on channel plugins.flutter.io/
+D:/shutong studio/reveric/test/shared/providers/official_skill_sync_providers_test.dart: merged catalog removes legacy installations and their child rows	Expected: '2'
+D:/shutong studio/reveric/test/shared/providers/roleplay_family_test.dart: Roleplay family providers sendMessage updates the current family instance without self-read	MissingPluginException(No implementation found for method getTemporaryDirectory on channel plugins.flutter.io/
+D:/shutong studio/reveric/test/shared/providers/update_providers_test.dart: startup and overlapping refreshes share one request	Expected: <1>
+D:/shutong studio/reveric/test/shared/services/agent_skill_transfer_test.dart: exportToDirectory writes skill-name/SKILL.md layout	Expected: true
+D:/shutong studio/reveric/test/shared/services/ai/agent_skills_run_command_handler_test.dart: bundled skill references are readable but cannot be modified	Expected: [
+D:/shutong studio/reveric/test/shared/services/ai/assets/plugin_test.dart: (setUpAll)	
+D:/shutong studio/reveric/test/shared/services/ai/chat_attachments_test.dart: text/image/text/file/text survives serialization and source removal	Expected: contains 'filename="source.png"'
+D:/shutong studio/reveric/test/shared/services/ai/chat_context_file_test.dart: loadChatContextFile loads txt and md content without exposing the local path	Expected: 'notes.MD'
+D:/shutong studio/reveric/test/shared/services/ai/chat_context_file_test.dart: loadChatContextFile loads csv content	Expected: 'data.CSV'
+D:/shutong studio/reveric/test/shared/services/ai/chat_session_controller_handoff_test.dart: draft is read only; source-only first send creates an independent top-level chat	PathAccessException: Deletion failed, path = 'C:\Users\Administrator\AppData\Local\Temp\reveric_chat_materiali
+D:/shutong studio/reveric/test/shared/services/ai/chat_session_controller_handoff_test.dart: failed adoption retains draft and retry adopts the already materialized B	PathAccessException: Deletion failed, path = 'C:\Users\Administrator\AppData\Local\Temp\reveric_chat_materiali
+D:/shutong studio/reveric/test/shared/services/ai/chat_session_controller_handoff_test.dart: failed model turn restores input and source; retry stays in B	PathAccessException: Deletion failed, path = 'C:\Users\Administrator\AppData\Local\Temp\reveric_chat_materiali
+D:/shutong studio/reveric/test/shared/services/ai/chat_session_controller_rollback_test.dart: temporary session materializes before runner and tool execution	PathAccessException: Deletion failed, path = 'C:\Users\Administrator\AppData\Local\Temp\reveric_chat_materiali
+D:/shutong studio/reveric/test/shared/services/ai/ffmpeg/command_test.dart: reads the original input and writes only the requested output without probing or previews	Expected: 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\ffmpeg-command-34b0c985/file_workspaces/work/media/
+D:/shutong studio/reveric/test/shared/services/ai/ffmpeg/frames_test.dart: rejects empty, excessive, negative and out of duration samples	Expected: throws <Instance of 'FormatException'>
+D:/shutong studio/reveric/test/shared/services/ai/ffmpeg/processing_test.dart: sequence start numbers resolve to original files without staging	Expected: 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\ffmpeg-input-test-e77ef9e7/file_workspaces/work/fra
+D:/shutong studio/reveric/test/shared/services/ai/ffmpeg/processing_test.dart: concat inspection resolves dependencies without rewriting the list or copying files	Expected: 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\ffmpeg-input-test-e5a42d25/file_workspaces/work/lis
+D:/shutong studio/reveric/test/shared/services/ai/ffmpeg/processing_test.dart: filter dependencies and attachments resolve to the original files	Expected: 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\ffmpeg-input-test-1692dead/file_workspaces/work/fon
+D:/shutong studio/reveric/test/shared/services/ai/files/command_paths_test.dart: stored references resolve to the same current-work file	Expected: 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\command-paths-27713b6f\\file_workspaces/work/sessio
+D:/shutong studio/reveric/test/shared/services/ai/files/command_paths_test.dart: relative inputs and outputs use the work root including bare filenames	Expected: 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\command-paths-3a35f3e4\\file_workspaces/work/out.mp
+D:/shutong studio/reveric/test/shared/services/ai/ffmpeg/sequence_test.dart: output count limit reports an application failure without deleting files	Expected: <0>
+D:/shutong studio/reveric/test/shared/services/ai/files/command_results_test.dart: preview paths are reusable and backup paths keep their workspace	Expected: 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\command-result-49c723e\\file_workspaces/work/sessio
+D:/shutong studio/reveric/test/shared/services/ai/files/session_files_test.dart: copies survive source removal and cross-session garbage collection	Expected: 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\session_files_test_855576c3\\file_workspaces/work/s
+D:/shutong studio/reveric/test/shared/services/ai/files/management_test.dart: absolute listing returns absolute paths, while removal rejects them	Expected: [
+D:/shutong studio/reveric/test/shared/services/ai/new_api_media_test.dart: api88 gpt-image-2 OpenAI image generation and multipart edits preserve pixels and auth	
+D:/shutong studio/reveric/test/shared/services/ai/new_api_media_test.dart: Seedream downloads URL references and sends declared file bytes in JSON	
+D:/shutong studio/reveric/test/shared/services/ai/new_api_media_test.dart: api88 image reuses Gemini generateContent and saves the result	
+D:/shutong studio/reveric/test/shared/services/ai/new_api_media_test.dart: Seedance submits metadata content then polls and downloads without leaking credentials	VideoException(invalid_request, audio, HTTP null)
+D:/shutong studio/reveric/test/shared/services/ai/new_api_media_test.dart: Seedance 2.5 reference mode preserves the Ark omni task type	VideoException(invalid_request, references, HTTP null)
+D:/shutong studio/reveric/test/shared/services/ai/new_api_media_test.dart: 88API submits a discovered Seedance alias with its original ID	VideoException(invalid_request, audio, HTTP null)
+D:/shutong studio/reveric/test/shared/services/ai/new_api_test.dart: api88 New API provider exposes its supported kinds without a separate client type	Expected: 'https://api.88api.ai/v1'
+D:/shutong studio/reveric/test/shared/services/ai/new_api_test.dart: api88 fetch all kinds from authenticated models and filter by capabilities	Expected: 'https://api.88api.ai/v1/models'
+D:/shutong studio/reveric/test/shared/services/ai/new_api_test.dart: api88 chat model discovery uses the configured authenticated endpoint	Expected: 'https://api.88api.ai/v1/models'
+D:/shutong studio/reveric/test/shared/services/ai/new_api_test.dart: api88 claude-sonnet-4-6 uses NewApiChatProtocol.anthropic without model discovery or rewriting model ID	Expected: 'api.88api.ai'
+D:/shutong studio/reveric/test/shared/services/ai/new_api_test.dart: api88 gemini-3.1-pro-preview uses NewApiChatProtocol.gemini without model discovery or rewriting model ID	ApiException(0): Unexpected error: Expected: 'api.88api.ai'
+D:/shutong studio/reveric/test/shared/services/ai/new_api_test.dart: api88 gpt-5.4 uses NewApiChatProtocol.responses without model discovery or rewriting model ID	Expected: 'api.88api.ai'
+D:/shutong studio/reveric/test/shared/services/ai/new_api_test.dart: api88 deepseek-v4-flash uses NewApiChatProtocol.openai without model discovery or rewriting model ID	Expected: 'api.88api.ai'
+D:/shutong studio/reveric/test/shared/services/ai/new_api_test.dart: api88 my-writer uses NewApiChatProtocol.openai without model discovery or rewriting model ID	Expected: 'api.88api.ai'
+D:/shutong studio/reveric/test/shared/services/ai/new_api_test.dart: ooki New API provider exposes its supported kinds without a separate client type	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/new_api_test.dart: apikey New API provider exposes its supported kinds without a separate client type	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/new_api_test.dart: infistar New API provider exposes its supported kinds without a separate client type	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/new_api_test.dart: token91 New API provider exposes its supported kinds without a separate client type	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/pending_ask_user_test.dart: manual answer at minute 5 wins and cancels further work	Expected: null
+D:/shutong studio/reveric/test/shared/services/ai/pending_ask_user_test.dart: manual answer at minute 15 wins and cancels further work	Expected: null
+D:/shutong studio/reveric/test/shared/services/ai/pending_ask_user_test.dart: resume catches up once and cancellation releases both timers	Expected: <1>
+D:/shutong studio/reveric/test/shared/services/ai/providers_run_command_handler_test.dart: video and audio expose adapter limits and consumed defaults	Expected: not contains 'reference_video'
+D:/shutong studio/reveric/test/shared/services/ai/spawn_agent_resources_test.dart: child work creation inherits the host service and respects tool policy	MissingPluginException(No implementation found for method getAll on channel plugins.flutter.io/shared_preferen
+D:/shutong studio/reveric/test/shared/services/ai/tools_canvas_work_test.dart: generation pages omit snapshots while details preserve frozen inputs	Bad state: Production work registration is unavailable
+D:/shutong studio/reveric/test/shared/services/ai/tools_canvas_work_test.dart: work root exposes metadata, characters and production, and reject unrelated collections	Expected: not null
+D:/shutong studio/reveric/test/shared/services/ai/tools_production_test.dart: director frames returns a labeled contact sheet as model image content	Expected: 'invalid_argument'
+D:/shutong studio/reveric/test/shared/services/ai/tools_run_test.dart: Run commands ffmpeg frames validates input and obeys files.read permission	Expected: 'permission_denied'
+D:/shutong studio/reveric/test/shared/services/ai/tools_screenplay_test.dart: element Create after an anchor returns its saved identity: none	Expected: ['A', 'C', 'B']
+D:/shutong studio/reveric/test/shared/services/ai/tools_screenplay_test.dart: element Create after an anchor returns its saved identity: prepend	Expected: ['A', 'C', 'B']
+D:/shutong studio/reveric/test/shared/services/ai/tools_screenplay_test.dart: element Create after an anchor returns its saved identity: clear	Expected: ['A', 'C', 'B']
+D:/shutong studio/reveric/test/shared/services/ai/uploads/storage_test.dart: 88API generation waits for persisted upload, failure=false	VideoException(invalid_request, audio, HTTP null)
+D:/shutong studio/reveric/test/shared/services/ai/uploads/storage_test.dart: 88API generation waits for persisted upload, failure=true	Expected: <1>
+D:/shutong studio/reveric/test/shared/services/ai/uploads/storage_test.dart: cleared OSS allows a fresh reference to use 88API	Expected: 'https://read.example/a'
+D:/shutong studio/reveric/test/shared/services/ai/uploads/storage_test.dart: concurrent channel upload remains reusable despite broken unused OSS	Expected: <1>
+D:/shutong studio/reveric/test/shared/services/ai/uploads/storage_test.dart: channel upload takes priority over OSS and reuses cache	Expected: 'https://read.example/a'
+D:/shutong studio/reveric/test/shared/services/ai/uploads/storage_test.dart: failed uploads stay failed and retries use the same row	Expected: throws <Instance of 'VideoException'>
+D:/shutong studio/reveric/test/shared/services/ai/uploads/storage_test.dart: key changes do not reuse old results, interrupted uploads never recover remotely	Expected: <2>
+D:/shutong studio/reveric/test/shared/services/ai/uploads/storage_test.dart: preflight classifies OSS {}	VideoException(invalid_request, reference_storage, HTTP null)
+D:/shutong studio/reveric/test/shared/services/ai/uploads/storage_test.dart: preflight classifies OSS broken	VideoException(invalid_request, reference_storage, HTTP null)
+D:/shutong studio/reveric/test/shared/services/ai/uploads/storage_test.dart: preflight classifies OSS {"endpoint":123}	VideoException(invalid_request, reference_storage, HTTP null)
+D:/shutong studio/reveric/test/shared/services/ai/uploads/storage_test.dart: preflight classifies OSS {"version":1,"provider":"s3","endpoint":"","region":"us-east-1","bucket":"partial","accessKeyId":"","secretAccessKey":"","keyPrefix":"reveric/references","pathStyle":false,"publicBaseUrl":""}	VideoException(invalid_request, reference_storage, HTTP null)
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: ooki doubao-seedance-2-0 uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: ooki MiniMax-H3 uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: ooki wan3.0-video uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: ooki viduq3-turbo uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: ooki viduq3-ad uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: ooki grok-imagine-video uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: apikey doubao-seedance-2-0 uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: apikey MiniMax-H3 uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: apikey wan3.0-video uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: apikey viduq3-turbo uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: apikey viduq3-ad uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: apikey grok-imagine-video uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: infistar doubao-seedance-2-0 uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: infistar MiniMax-H3 uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: infistar wan3.0-video uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: infistar viduq3-turbo uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: infistar viduq3-ad uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: infistar grok-imagine-video uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: token91 doubao-seedance-2-0 uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: token91 MiniMax-H3 uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: token91 wan3.0-video uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: token91 viduq3-turbo uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: token91 viduq3-ad uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: token91 grok-imagine-video uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: future_new_api doubao-seedance-2-0 uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: future_new_api MiniMax-H3 uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: future_new_api wan3.0-video uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: future_new_api viduq3-turbo uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: future_new_api viduq3-ad uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/ai/video/new_api_video_test.dart: future_new_api grok-imagine-video uses the shared submit, query and content contract	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/anonymous_outbox_service_test.dart: trace batch preserves JSON and deletes only after 204	Expected: 'writer'
+D:/shutong studio/reveric/test/shared/services/anonymous_outbox_service_test.dart: retries a failed batch after its scheduled backoff	Expected: an object with length of <1>
+D:/shutong studio/reveric/test/shared/services/ask_user_notification_test.dart: does not show stale notification after permission and answer	TimeoutException after 0:00:03.000000: Future not completed
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: full restore disables MCP without rewriting credentials	Expected: <true>
+D:/shutong studio/reveric/test/shared/services/ask_user_notification_test.dart: does not show stale notification after permission and timeout	TimeoutException after 0:00:03.000000: Future not completed
+D:/shutong studio/reveric/test/shared/services/bundled_control_skills_test.dart: director skill catalogs match executable preset IDs and move requirements	Expected: contains '### 人物模型\n'
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: plugin database snapshot waits for package mutations and full restore retains exact data	Expected: <true>
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: plugin restore cancellation preserves files and avoids restart requirement	Expected: <true>
+D:/shutong studio/reveric/test/shared/services/bundled_control_skills_test.dart: loadAll frontmatter is parsed into name/whenToUse/description and body into prompt	Expected: contains 'Write {"path":"/works/{work_id}/title"'
+D:/shutong studio/reveric/test/shared/services/bundled_control_skills_test.dart: every enabled bundled file is registered and relative links resolve	Expected: equals [
+D:/shutong studio/reveric/test/shared/services/bundled_control_skills_test.dart: FFmpeg skill examples obey the executable argument contract	Expected: non-empty
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: backup filtering ignores parent directory Media.staging	Expected: <true>
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: backup filtering ignores parent directory work.part	Expected: <true>
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: backup filtering ignores parent directory archive.pending	Expected: <true>
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: backup filtering ignores parent directory .reveric_copy_user	Expected: <true>
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: backup filtering ignores parent directory .reveric_restore_rollback_user	Expected: <true>
+D:/shutong studio/reveric/test/shared/services/ask_user_notification_test.dart: does not show stale notification after permission and cancel	TimeoutException after 0:00:03.000000: Future not completed
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: external workspace backup and RestoreMode.fullReplacement restore keep the directory together	Expected: <true>
+D:/shutong studio/reveric/test/shared/services/bundled_official_skills_test.dart: relative Markdown reference links resolve inside each installed skill	Expected: contains 'references/image-scene-portrait.md'
+D:/shutong studio/reveric/test/shared/services/bundled_official_skills_test.dart: production v5 keeps its name and neutral tool-skill routing	Expected: contains '把剧本做成视频'
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: external workspace backup and RestoreMode.selectedNovels restore keep the directory together	Expected: <true>
+D:/shutong studio/reveric/test/shared/services/bundled_official_skills_test.dart: asset content matches the hash registered in the spec table	Expected: empty
+D:/shutong studio/reveric/test/shared/services/bundled_official_skills_test.dart: spec table and asset directory do not drift	Expected: empty
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: external workspace restore failure rolls back files on the external disk	PathAccessException: Cannot open file, path = 'C:\Users\Administrator\AppData\Local\Temp\backup_service_test_f
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: selected restore reads cross-workspace assets from the ZIP with external target exists=false	Expected: true
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: selected restore reads cross-workspace assets from the ZIP with external target exists=true	Expected: true
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: directory backup includes current media and excludes obsolete roots	Expected: <true>
+D:/shutong studio/reveric/test/shared/services/ask_user_notification_test.dart: permission denial does not prevent automatic completion or later chat notification	TimeoutException after 0:00:03.000000: Future not completed
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: shared directory merge restores identical files	Expected: <true>
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: shared directory merge overwrites different files	Expected: <true>
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: RestoreMode.fullReplacement checks main schema delta 0 before business data	Expected: true
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: RestoreMode.fullReplacement checks content schema delta -1 before business data	Expected: true
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: RestoreMode.fullReplacement checks content schema delta 0 before business data	Expected: true
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: RestoreMode.selectedNovels checks main schema delta 0 before business data	Expected: true
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: RestoreMode.selectedNovels checks content schema delta -1 before business data	Expected: true
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: RestoreMode.selectedNovels checks content schema delta 0 before business data	Expected: true
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: RestoreMode.fullReplacement cross-root restore preserves raw chat messages	Expected: true
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: RestoreMode.selectedNovels cross-root restore preserves raw chat messages	Expected: true
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: director animation and history survive actual backup and restore	Expected: true
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: backs up workspace images, director outputs and user avatars	Expected: 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\backup_service_test_6f825718\\support\\file_workspa
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: selected restore retains mixed IDs and their exact relationship	Expected: true
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: fails when main database is not readable	ProcessException: 系统找不到指定的文件。 (at ../../../flutter/third_party/dart/runtime/bin/process_win.cc:593)
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: full replacement removes current-only novels and restores backup	Expected: true
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: selected restore changes only chosen novels	Expected: true
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: drafts are excluded from restore choices and novel count	Expected: true
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: current drafts do not block restoring a same-title novel	Expected: true
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: RestoreMode.fullReplacement restores current relative paths with / separators	Expected: true
+D:/shutong studio/reveric/test/shared/services/crash_reporting/native_crash_reporting_test.dart: latest dump copies newest nonempty dump and preserves originals	Expected: 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\native_crash_test_af919e94/latest.dump'
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: RestoreMode.fullReplacement restores current relative paths with \ separators	Expected: true
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: RestoreMode.fullReplacement restores selected and shared assets, task records and media	Expected: true
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: RestoreMode.selectedNovels restores current relative paths with / separators	Expected: true
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: RestoreMode.selectedNovels restores current relative paths with \ separators	Expected: true
+D:/shutong studio/reveric/test/shared/services/demo_novel_short_id_test.dart: demo collisions retain distinct rows and final relation endpoints	MissingPluginException(No implementation found for method getAll on channel plugins.flutter.io/shared_preferen
+D:/shutong studio/reveric/test/shared/services/backup_service_test.dart: RestoreMode.selectedNovels restores selected and shared assets, task records and media	Expected: true
+D:/shutong studio/reveric/test/shared/services/file_workspace_orchestrator_test.dart: migrate copies the complete tree, keeps originals and writes to new root	Expected: 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\workspace-location-c8e09d38\\中文 空间\\file_workspaces
+D:/shutong studio/reveric/test/shared/services/file_workspace_orchestrator_test.dart: stored dot paths use the migrated workspace, never the retained copy	Expected: 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\workspace-location-ed9fd5e0\\中文 空间\\file_workspaces
+D:/shutong studio/reveric/test/shared/services/file_workspace_orchestrator_test.dart: session dot paths use the migrated workspace, never the retained copy	Expected: 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\workspace-location-5c4565ac\\中文 空间\\file_workspaces
+D:/shutong studio/reveric/test/shared/services/image_library_service_test.dart: generated image and map files use the selected whole workspace directory	Expected: 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\external-media-c9eac7ec/file_workspaces/work/images
+D:/shutong studio/reveric/test/shared/services/image_library_service_test.dart: file imports dedupe per work and purpose, sharing the file within a work	Expected: match '^ast_[A-Za-z0-9]{16}$'
+D:/shutong studio/reveric/test/shared/services/initialization/provider_seeds_test.dart: 88API is seeded after DeepSeek initialization and stays deleted	Expected: 'https://api.88api.ai/v1'
+D:/shutong studio/reveric/test/shared/services/initialization/provider_seeds_test.dart: 91Token seed preserves edits and deletion and follows 88API	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/initialization/provider_seeds_test.dart: APIKEY seed preserves edits and deletion and follows 88API	Expected: Set:[
+D:/shutong studio/reveric/test/shared/services/initialization/demo_screenplay_test.dart: combined demo task seeds both works once (novel exists: false)	Expected: an object with length of <2>
+D:/shutong studio/reveric/test/shared/services/initialization/demo_screenplay_test.dart: combined demo task seeds both works once (novel exists: true)	MissingPluginException(No implementation found for method getAll on channel plugins.flutter.io/shared_preferen
+D:/shutong studio/reveric/test/shared/services/novel_actions_test.dart: NovelActionsService creates and deletes works without enqueuing conversion events	MissingPluginException(No implementation found for method getAll on channel plugins.flutter.io/shared_preferen
+D:/shutong studio/reveric/test/shared/services/novel_import_test.dart: Novel import persistence imports txt into created novel content database	MissingPluginException(No implementation found for method getAll on channel plugins.flutter.io/shared_preferen
+D:/shutong studio/reveric/test/shared/services/novel_import_test.dart: Novel import persistence rolls back created novel when chapter import fails	Expected: throws <Instance of 'StateError'>
+D:/shutong studio/reveric/test/shared/services/novel_actions_test.dart: NovelActionsService createNovel initializes workspace without a default chapter	MissingPluginException(No implementation found for method getAll on channel plugins.flutter.io/shared_preferen
+D:/shutong studio/reveric/test/shared/services/novel_actions_test.dart: NovelActionsService createNovel registers the work only after its content database exists	Expected: 'novel_workspaces/scr_G1J5CP.sqlite'
+D:/shutong studio/reveric/test/shared/services/novel_actions_test.dart: NovelActionsService createNovel leaves nothing behind when seeding a novel fails	Expected: throws same instance as StateError:<Bad state: forced novel seed failure>
+D:/shutong studio/reveric/test/shared/services/novel_actions_test.dart: NovelActionsService createNovel leaves nothing behind when populating content fails	Expected: throws same instance as StateError:<Bad state: forced populate failure>
+D:/shutong studio/reveric/test/shared/services/plugins/database_install_test.dart: (setUpAll)	Bad state: Set FJS_PROBE_LIBRARY
+D:/shutong studio/reveric/test/shared/services/novel_actions_test.dart: NovelActionsService createNovel writes novel_onboarding=eligible by default for new novels	MissingPluginException(No implementation found for method getAll on channel plugins.flutter.io/shared_preferen
+D:/shutong studio/reveric/test/shared/services/novel_actions_test.dart: NovelActionsService createNovel(setNovelOnboardingEligible: false) skips novel_onboarding state for imported novels	MissingPluginException(No implementation found for method getAll on channel plugins.flutter.io/shared_preferen
+D:/shutong studio/reveric/test/shared/services/plugins/deepseek_test.dart: (setUpAll)	Bad state: Set FJS_PROBE_LIBRARY to built native fjs
+D:/shutong studio/reveric/test/shared/services/plugins/direct_image_test.dart: (setUpAll)	
+D:/shutong studio/reveric/test/shared/services/plugins/image_cancellation_test.dart: (setUpAll)	
+D:/shutong studio/reveric/test/shared/services/plugins/image_client_test.dart: (setUpAll)	Bad state: Set FJS_PROBE_LIBRARY
+D:/shutong studio/reveric/test/shared/services/plugins/image_recovery_test.dart: (setUpAll)	
+D:/shutong studio/reveric/test/shared/services/plugins/image_submission_test.dart: (setUpAll)	
+D:/shutong studio/reveric/test/shared/services/plugins/memory_test.dart: (setUpAll)	Bad state: Set FJS_PROBE_LIBRARY
+D:/shutong studio/reveric/test/shared/services/plugins/pages_test.dart: (setUpAll)	Bad state: Set FJS_PROBE_LIBRARY
+D:/shutong studio/reveric/test/shared/services/plugins/page_close_test.dart: (setUpAll)	Bad state: Set FJS_PROBE_LIBRARY
+D:/shutong studio/reveric/test/shared/services/plugins/prompt_test.dart: (setUpAll)	Bad state: Set FJS_PROBE_LIBRARY
+D:/shutong studio/reveric/test/shared/services/plugins/provider_models_test.dart: (setUpAll)	Bad state: FJS_PROBE_LIBRARY is required
+D:/shutong studio/reveric/test/shared/services/plugins/reference_upload_test.dart: (setUpAll)	Bad state: Set FJS_PROBE_LIBRARY
+D:/shutong studio/reveric/test/shared/services/plugins/runtime_test.dart: (setUpAll)	Bad state: Set FJS_PROBE_LIBRARY to built native fjs
+D:/shutong studio/reveric/test/shared/services/plugins/sqlite_host_test.dart: (setUpAll)	Bad state: Set FJS_PROBE_LIBRARY
+D:/shutong studio/reveric/test/shared/services/plugins/task_host_test.dart: (setUpAll)	Bad state: Set FJS_PROBE_LIBRARY
+D:/shutong studio/reveric/test/shared/services/plugins/task_runtime_test.dart: (setUpAll)	Bad state: Set FJS_PROBE_LIBRARY
+D:/shutong studio/reveric/test/shared/services/plugins/video_cancellation_test.dart: (setUpAll)	
+D:/shutong studio/reveric/test/shared/services/plugins/video_recovery_test.dart: (setUpAll)	
+D:/shutong studio/reveric/test/shared/services/screenplay_import_test.dart: loadScreenplaySource loads txt content with title and line count	Expected: '原著.TXT'
+D:/shutong studio/reveric/test/shared/storyboard/production_test.dart: work activity: AI screenplay edits refresh hero and word count	Expected: 'work'
+D:/shutong studio/reveric/test/shared/storyboard/production_test.dart: work activity: clip creation and AI/manual saves refresh hero	Expected: 'work'
+D:/shutong studio/reveric/test/shared/utils/storage_paths_test.dart: RevericPaths.toRelative absolute path under current root collapses to relative	Expected: 'novel_covers\\foo.png'
+D:/shutong studio/reveric/test/shared/widgets/ai/chat/generated_image_paths_test.dart: TargetPlatform.windows renders stored image paths and applies registered assets	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/ai/chat/generated_image_paths_test.dart: TargetPlatform.macOS renders stored image paths and applies registered assets	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/ai/chat/generated_image_paths_test.dart: TargetPlatform.android renders stored image paths and applies registered assets	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/ai/chat/generated_image_paths_test.dart: TargetPlatform.iOS renders stored image paths and applies registered assets	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/ai/chat/next_action_states_golden_test.dart: golden: next action states (suggest / none / empty)	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/ai/spawn_agent_row_golden_test.dart: golden: 委派行的头像状态环与笔名 / 职能排布	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/brand_loader_test.dart: key frames light	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/brand_loader_test.dart: key frames dark	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/confirm_dialog_golden_test.dart: delete dialog desktop_light	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/confirm_dialog_golden_test.dart: delete dialog desktop_dark	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/confirm_dialog_golden_test.dart: delete dialog mobile_light	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/confirm_dialog_golden_test.dart: delete dialog mobile_dark	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/md/markdown_context_menu_golden_test.dart: 桌面右键在选区上弹出剪切/复制/粘贴/全选菜单	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/plugin_view/native_test.dart: (setUpAll)	Bad state: Set FJS_PROBE_LIBRARY to the locally built fjs library
+D:/shutong studio/reveric/test/shared/widgets/settings/provider_layout_test.dart: apikey sponsor overview and links on TargetPlatform.windows in en (variant: TargetPlatform.windows)	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/settings/provider_layout_test.dart: apikey sponsor overview and links on TargetPlatform.windows in zh_CN (variant: TargetPlatform.windows)	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/settings/provider_layout_test.dart: apikey sponsor overview and links on TargetPlatform.macOS in en (variant: TargetPlatform.macOS)	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/settings/provider_layout_test.dart: apikey sponsor overview and links on TargetPlatform.macOS in zh_CN (variant: TargetPlatform.macOS)	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/settings/provider_layout_test.dart: apikey sponsor overview and links on TargetPlatform.android in en (variant: TargetPlatform.android)	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/settings/provider_layout_test.dart: apikey sponsor overview and links on TargetPlatform.android in zh_CN (variant: TargetPlatform.android)	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/settings/provider_layout_test.dart: infistar sponsor overview and links on TargetPlatform.windows in en (variant: TargetPlatform.windows)	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/settings/provider_layout_test.dart: infistar sponsor overview and links on TargetPlatform.windows in zh_CN (variant: TargetPlatform.windows)	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/settings/provider_layout_test.dart: infistar sponsor overview and links on TargetPlatform.macOS in en (variant: TargetPlatform.macOS)	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/settings/provider_layout_test.dart: infistar sponsor overview and links on TargetPlatform.macOS in zh_CN (variant: TargetPlatform.macOS)	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/settings/provider_layout_test.dart: infistar sponsor overview and links on TargetPlatform.android in en (variant: TargetPlatform.android)	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/settings/provider_layout_test.dart: infistar sponsor overview and links on TargetPlatform.android in zh_CN (variant: TargetPlatform.android)	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/settings/provider_layout_test.dart: token91 sponsor overview and link on TargetPlatform.windows in en (variant: TargetPlatform.windows)	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/settings/provider_layout_test.dart: token91 sponsor overview and link on TargetPlatform.windows in zh_CN (variant: TargetPlatform.windows)	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/settings/provider_layout_test.dart: token91 sponsor overview and link on TargetPlatform.macOS in en (variant: TargetPlatform.macOS)	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/settings/provider_layout_test.dart: token91 sponsor overview and link on TargetPlatform.macOS in zh_CN (variant: TargetPlatform.macOS)	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/settings/provider_layout_test.dart: token91 sponsor overview and link on TargetPlatform.android in en (variant: TargetPlatform.android)	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/settings/provider_layout_test.dart: token91 sponsor overview and link on TargetPlatform.android in zh_CN (variant: TargetPlatform.android)	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/update/reminder_test.dart: preview works without a new release, repeats and does not mark history	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/update/reminder_test.dart: view action opens target and dismisses reminder	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/update/reminder_test.dart: close preserves editor and reminder stays dismissed after resume	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/update/reminder_test.dart: mobile reminder waits for foreground then expires without moving content	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/update/about_settings_test.dart: manual check and retry work with compact=false	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/update/about_settings_test.dart: manual check and retry work with compact=true	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/widget_test.dart: lifecycle changes leave HardwareKeyboard state to Flutter	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/update/about_settings_test.dart: shows attribution and project link with compact=false	Test failed. See exception logs above.
+D:/shutong studio/reveric/test/shared/widgets/update/about_settings_test.dart: shows attribution and project link with compact=true	Test failed. See exception logs above.

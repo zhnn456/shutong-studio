@@ -35,6 +35,9 @@ import 'package:reveric/shared/services/novel_content.dart';
 import 'package:reveric/shared/utils/short_entity_id.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:reveric/shared/models/license.dart';
+import 'package:reveric/shared/services/license_service.dart';
 
 late BackupDatabases _databases;
 
@@ -53,6 +56,14 @@ class _CancellingPluginHost extends PluginHostService {
 }
 
 void main() {
+  // 备份 / 导入流程会读用户设置，测试里换成内存实现，不依赖平台插件。
+  SharedPreferences.setMockInitialValues({});
+  // 恢复用例验证的是数据完整性，不受免费版「1 部作品」额度限制影响。
+  LicenseService.debugOverride = LicenseState(
+    tier: LicenseTier.pro,
+    checkInAt: DateTime.now().add(const Duration(days: 1)),
+  );
+  tearDownAll(() => LicenseService.debugOverride = null);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
@@ -1348,8 +1359,11 @@ void main() {
       ),
     );
 
-    // SQLite snapshot files should also be in the archive
-    expect(names, contains(p.join('novel_workspaces', 'novel_1.sqlite')));
+    // 归档内一律是 POSIX 路径（ZIP 规范），不能用宿主分隔符拼
+    expect(
+      names,
+      contains(p.posix.join('novel_workspaces', 'novel_1.sqlite')),
+    );
   });
 
   test(
@@ -1428,6 +1442,11 @@ void main() {
   });
 
   test('fails when main database is not readable', () async {
+    // chmod 000 在 Windows 上不生效（没有 POSIX 权限位），这条只能在类 Unix 上验证。
+    if (Platform.isWindows) {
+      markTestSkipped('Windows 没有 chmod 权限模型，无法构造不可读的主库');
+      return;
+    }
     final sqlitePath = p.join(appSupportDir.path, 'reveric.sqlite');
     _createSqlite(sqlitePath);
     // Remove read permission — sqlite3.open in read-only mode will reject it

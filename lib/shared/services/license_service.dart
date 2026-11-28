@@ -14,6 +14,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'device_id_service.dart';
@@ -44,8 +45,16 @@ class LicenseService {
 
   // ---------------- 读取 / 保存 ----------------
 
+  /// 测试用：跳过本地验签直接给出授权状态（只读，不影响写路径）。
+  @visibleForTesting
+  static LicenseState? debugOverride;
+
   /// 读取当前授权状态：本地验签 token，签名无效或设备不匹配一律回退免费版。
   static Future<LicenseState> load() async {
+    final override = debugOverride;
+    if (override != null) {
+      return override;
+    }
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_stateKey);
     if (raw == null || raw.isEmpty) {

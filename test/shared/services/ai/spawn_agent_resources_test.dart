@@ -33,8 +33,11 @@ import 'package:reveric/shared/services/production/ffmpeg_runner.dart';
 import 'package:reveric/shared/services/storyboard/service.dart';
 import 'package:reveric/shared/services/working_overlay.dart';
 import 'package:reveric/shared/utils/storage_paths.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  // 备份 / 导入流程会读用户设置，测试里换成内存实现，不依赖平台插件。
+  SharedPreferences.setMockInitialValues({});
   late AppDatabase appDb;
   late NovelContentDatabase novelDb;
   late NovelContentService content;
@@ -430,6 +433,7 @@ class _CrossWorkAccess implements CrossWorkAccess {
 }
 
 AiProvider _provider() => AiProvider(
+asrModels: const [],
   audioModels: const [],
   videoModels: const [],
   id: 'test',

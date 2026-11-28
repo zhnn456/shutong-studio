@@ -257,9 +257,24 @@ void main() {
           c.content is EditingTextContent &&
           (c.content as EditingTextContent).text == '开船了',
     );
-    expect(EditingRenderService.burns(title, EditingSubtitles.srt), isTrue);
-    expect(EditingRenderService.burns(subtitle, EditingSubtitles.srt), isFalse);
-    expect(EditingRenderService.burns(title, EditingSubtitles.none), isFalse);
+    final titleTrack = withTitle.tracks.firstWhere(
+      (t) => t.id == title.trackId,
+    );
+    final subtitleTrack = withTitle.tracks.firstWhere(
+      (t) => t.id == subtitle.trackId,
+    );
+    expect(
+      EditingRenderService.burns(titleTrack, title, EditingSubtitles.srt),
+      isTrue,
+    );
+    expect(
+      EditingRenderService.burns(subtitleTrack, subtitle, EditingSubtitles.srt),
+      isFalse,
+    );
+    expect(
+      EditingRenderService.burns(titleTrack, title, EditingSubtitles.none),
+      isFalse,
+    );
   });
   test(
     'cache keys ignore track locks and names, invalidate changed interval only',

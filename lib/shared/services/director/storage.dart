@@ -23,15 +23,20 @@ class DirectorStorage {
   /// 解析指定作品的导演工作根目录，不创建任何目录。
   static Directory resolveRoot(String novelId, {Directory? base}) {
     final support = base ?? Directory(RevericPaths.fileWorkspaceParent);
+    // mediaPath 存的是 POSIX 相对路径，必须走 resolveRelative 才按宿主平台拼接，
+    // 否则 Windows 上会拼出 file_workspaces/xxx\files 这类混合分隔符路径。
     return Directory(
-      p.join(support.path, RevericPaths.mediaPath(novelId, 'file', 'director')),
+      RevericPaths.resolveRelative(
+        RevericPaths.mediaPath(novelId, 'file', 'director'),
+        support: support.path,
+      ),
     );
   }
 
   static Future<DirectorStorage> open(String novelId) async {
     final root = resolveRoot(novelId),
         temporary = Directory(
-          '${(await getTemporaryDirectory()).path}/director_probe',
+          p.join((await getTemporaryDirectory()).path, 'director_probe'),
         );
     await root.create(recursive: true);
     await temporary.create(recursive: true);
@@ -67,9 +72,9 @@ class DirectorStorage {
     final document = DirectorDocument.parse(
       utf8.decode(await file.readAsBytes()),
     );
-    final dir = Directory('${root.path}/imports');
+    final dir = Directory(p.join(root.path, 'imports'));
     await dir.create(recursive: true);
-    final target = File('${dir.path}/${const Uuid().v4()}.director.json');
+    final target = File(p.join(dir.path, '${const Uuid().v4()}.director.json'));
     await target.writeAsString(document.encode(), flush: true);
     return document;
   }

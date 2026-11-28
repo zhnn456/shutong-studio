@@ -55,6 +55,7 @@ class _Renderer implements EditingRenderService {
     String resolution = '720p',
     String subtitles = EditingSubtitles.burn,
     bool preview = false,
+    EditingWatermarkCorner? watermark,
   }) async => output;
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

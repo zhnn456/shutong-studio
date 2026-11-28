@@ -340,7 +340,7 @@ void main() {
     final before = container.read(workspaceProvider);
     for (final section in [
       ScreenplayWorkspaceSection.characters,
-      ScreenplayWorkspaceSection.skills,
+      ScreenplayWorkspaceSection.materials,
       ScreenplayWorkspaceSection.entity_graph,
       ScreenplayWorkspaceSection.story_progress,
     ]) {
@@ -351,11 +351,11 @@ void main() {
       switch (section) {
         case ScreenplayWorkspaceSection.characters:
           expect(find.byType(MobileCharactersPanel), findsOneWidget);
-        case ScreenplayWorkspaceSection.skills:
+        case ScreenplayWorkspaceSection.materials:
           final panel = tester.widget<MobileSectionPanel>(
             find.byType(MobileSectionPanel),
           );
-          expect(panel.section, MobileEditorSection.skills);
+          expect(panel.section, MobileEditorSection.materials);
         case ScreenplayWorkspaceSection.entity_graph:
           expect(find.byType(MobileEntityGraphPanel), findsOneWidget);
         case ScreenplayWorkspaceSection.story_progress:
