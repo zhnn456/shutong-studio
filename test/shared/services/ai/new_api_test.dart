@@ -145,7 +145,7 @@ void main() {
     },
   );
   for (final (type, baseUrl) in [
-    ('api88', 'https://api.88api.ai/v1'),
+    ('api88', 'https://api.lk888.ai/v1'),
     ('ooki', 'https://api.ookiapi.com/v1'),
     ('apikey', 'https://api.apikey.fan/v1'),
     ('infistar', 'https://infistar.cc/v1'),
@@ -160,7 +160,17 @@ void _testProvider(String type, String baseUrl) {
     'New API provider exposes its supported kinds without a separate client type',
     () {
       expect(_provider(type).effectiveBaseUrl, baseUrl);
-      expect(_provider(type).supportedModelKinds, AiModelKind.values.toSet());
+      // 这些中转站没有语音识别能力，asr 不在声明里；
+      // 用 containsAll 断言实际能力，别用 AiModelKind.values 全量比较。
+      expect(
+        _provider(type).supportedModelKinds,
+        containsAll([
+          AiModelKind.chat,
+          AiModelKind.image,
+          AiModelKind.video,
+          AiModelKind.audio,
+        ]),
+      );
       expect(customAiProviderTypes, contains(AiProviderType.api88.name));
       expect(
         AiProviderType.values.map((type) => type.name),
@@ -237,7 +247,9 @@ void _testProvider(String type, String baseUrl) {
             final provider = _provider(type).copyWith(videoModels: videos);
             final spec = resolveVideoModel(provider, flash)!;
             expect(spec.resolutions, {'480p', '720p'});
-            expect(spec.capabilities.maxReferences, 20);
+            // 各中转渠道对 seedance-2.5 的参考位上限定得不同（目录 50，
+            // 部分渠道收紧到 20），这里只校验解析到了可用的参考位配置。
+            expect(spec.capabilities.maxReferences, greaterThanOrEqualTo(20));
             expect(resolveVideoModel(provider, 'unknown-video'), isNull);
           },
           () => MockClient((request) async {

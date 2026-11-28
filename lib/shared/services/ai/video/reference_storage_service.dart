@@ -306,8 +306,15 @@ class ReferenceStorageService {
     if (provider != null && await _hasUpload(provider)) {
       return true;
     }
-    if (await _storageTarget() != null) {
-      return true;
+    try {
+      if (await _storageTarget() != null) {
+        return true;
+      }
+    } on VideoException {
+      // 星辰AI 这类只能内联的渠道，不该被损坏的对象存储配置挡住。
+      if (provider == null || !_inlineOnlyChannel(provider)) {
+        rethrow;
+      }
     }
     if (provider == null) {
       return false;
@@ -336,7 +343,18 @@ class ReferenceStorageService {
       return [];
     }
     final channel = await _hasUpload(provider);
-    final target = channel ? null : await _storageTarget();
+    ({String key, ReferenceUploader upload})? target;
+    if (!channel) {
+      try {
+        target = await _storageTarget();
+      } on VideoException {
+        // 只能内联的渠道遇到损坏的对象存储配置时，按没有存储处理。
+        if (!_inlineOnlyChannel(provider)) {
+          rethrow;
+        }
+        target = null;
+      }
+    }
     if (target == null && !channel) {
       var encodedSize = 0;
       var decodedSize = 0;
@@ -967,7 +985,7 @@ class ReferenceStorageService {
     final wrongInlineType = !input.mimeType.startsWith('image/') &&
         !input.mimeType.startsWith('audio/');
     if (inline &&
-        _inlineOnlyChannel(provider!) &&
+        _inlineOnlyChannel(provider) &&
         (size > _mediaGatewayInlineMaxFileBytes || wrongInlineType)) {
       throw const VideoException(
         VideoErrorCode.invalid_request,

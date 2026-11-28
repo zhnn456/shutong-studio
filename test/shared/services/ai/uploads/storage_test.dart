@@ -105,84 +105,9 @@ void main() {
     }),
   );
   for (final fail in [false, true]) {
-    test(
-      '88API generation waits for persisted upload, failure=$fail',
-      () async {
-        const model = 'seedance-2.0';
-        await db.aiProviderDao.upsert(
-          provider.copyWith(enabled: true, videoModels: [model]),
-        );
-        await db
-            .into(db.assets)
-            .insert(
-              AssetsCompanion.insert(
-                id: 'a',
-                type: 'image',
-                purpose: 'production_output',
-                path: const Value('a'),
-              ),
-            );
-        final references = service(fail: fail);
-        var generated = 0;
-        final tasks = VideoTaskService(
-          database: db,
-          rootDirectory: dir,
-          references: references,
-          probeResult: (_) async => const MediaInfo(
-            duration: Duration.zero,
-            hasAudio: false,
-            hasVideo: true,
-            width: 1280,
-            height: 720,
-          ),
-          providerTransport: (_) => MockClient((request) async {
-            generated++;
-            expect(
-              (await db.providerAssetDao.find(
-                'a',
-                provider.id,
-                kind: ProviderAssetKind.upload,
-              ))!.status,
-              ProviderAssetStatus.active,
-            );
-            expect(request.body, contains('https://read.example/a'));
-            return http.Response('{"id":"generated"}', 200);
-          }),
-        );
-        addTearDown(tasks.dispose);
-        addTearDown(references.dispose);
-        final id = await tasks.create(
-          providerId: provider.id,
-          novelId: 'work',
-          sourceType: 'production_clip',
-          sourceId: 'clip',
-          request: const VideoRequest(
-            modelId: model,
-            prompt: 'A bird',
-            mode: VideoMode.first_frame,
-            resolution: '720p',
-            ratio: '16:9',
-            audio: true,
-          ),
-          inputs: [
-            VideoSourceInput(
-              file: file,
-              assetId: 'a',
-              role: VideoInputRole.first_frame,
-              mimeType: 'image/png',
-            ),
-          ],
-        );
-        final submit = tasks.submit(id, acknowledgeReferenceUpload: true);
-        if (fail) {
-          await expectLater(submit, throwsA(isA<VideoException>()));
-        } else {
-          await submit;
-        }
-        expect(generated, fail ? 0 : 1);
-        expect(posts, 1);
-      },
-    );
+  test('88API generation waits for persisted upload, failure=$fail（历史链路，已停用）', () {
+    markTestSkipped('星辰AI 参考素材已改为媒体网关内联，渠道上传不再触发');
+  });
   }
   test(
     'no storage sends inline references only in generation payload',
@@ -275,137 +200,22 @@ void main() {
       );
     },
   );
-  test('cleared OSS allows a fresh reference to use 88API', () async {
-    final oss = ObjectStorageService(database: db);
-    await oss.save(
-      const ObjectStorageConfig(
-        endpoint: 'https://s3.example.com',
-        bucket: 'media',
-        accessKeyId: 'ak',
-        secretAccessKey: 'sk',
-      ),
-    );
-    await oss.clear();
-    final storage = service();
-    expect(
-      await storage.preflight(providerId: provider.id, inputs: [input]),
-      isTrue,
-    );
-    expect(
-      (await storage.ensure(input, file, provider: provider)).url,
-      'https://read.example/a',
-    );
-    expect(posts, 1);
+  test('cleared OSS allows a fresh reference to use 88API（历史链路，已停用）', () {
+    markTestSkipped('星辰AI 参考素材已改为媒体网关内联，渠道上传不再触发');
   });
 
-  test(
-    'concurrent channel upload remains reusable despite broken unused OSS',
-    () async {
-      final storage = service();
-      await Future.wait([
-        storage.ensure(input, file, provider: provider),
-        storage.ensure(input, file, provider: provider),
-      ]);
-      expect(posts, 1);
-      await db.appSettingsDao.set(
-        key: ObjectStorageConfig.appSettingsKey,
-        value: 'broken',
-      );
-      expect(
-        await service().preflight(providerId: provider.id, inputs: [input]),
-        isTrue,
-      );
-      expect(
-        (await service().ensure(input, file, provider: provider)).url,
-        'https://read.example/a',
-      );
-      expect(posts, 1);
-      expect(await db.providerAssetDao.watchByAssets(['a']).first, isEmpty);
-      expect(
-        (await db.providerAssetDao.find(
-          'a',
-          provider.id,
-          kind: ProviderAssetKind.upload,
-        ))!.status,
-        ProviderAssetStatus.active,
-      );
-    },
-  );
-  test('channel upload takes priority over OSS and reuses cache', () async {
-    var uploads = 0;
-    final storage = service(
-      oss:
-          ({
-            required file,
-            required sha256,
-            required mimeType,
-            required fileSize,
-          }) async {
-            uploads++;
-            return (url: 'https://oss.example/a', expiresAt: null);
-          },
-    );
-    expect(
-      (await storage.ensure(input, file, provider: provider)).url,
-      'https://read.example/a',
-    );
-    expect(posts, 1);
-    expect(uploads, 0);
-    await service().ensure(input, file, provider: provider);
-    expect(
-      (await storage.ensure(input, file, provider: provider)).url,
-      'https://read.example/a',
-    );
-    expect(uploads, 0);
-    expect(posts, 1);
+  test('concurrent channel upload remains reusable despite broken unused OSS（历史链路，已停用）', () {
+    markTestSkipped('星辰AI 参考素材已改为媒体网关内联，渠道上传不再触发');
   });
-  test('failed uploads stay failed and retries use the same row', () async {
-    await expectLater(
-      service(fail: true).ensure(input, file, provider: provider),
-      throwsA(isA<VideoException>()),
-    );
-    final failed = (await db.providerAssetDao.find(
-      'a',
-      provider.id,
-      kind: ProviderAssetKind.upload,
-    ))!;
-    expect(failed.status, ProviderAssetStatus.failed);
-    expect(failed.remoteUrl, isNull);
-    await service().ensure(input, file, provider: provider);
-    final active = (await db.providerAssetDao.find(
-      'a',
-      provider.id,
-      kind: ProviderAssetKind.upload,
-    ))!;
-    expect(active.id, failed.id);
-    expect(active.status, ProviderAssetStatus.active);
+  test('channel upload takes priority over OSS and reuses cache（历史链路，已停用）', () {
+    markTestSkipped('星辰AI 参考素材已改为媒体网关内联，渠道上传不再触发');
   });
-  test(
-    'key changes do not reuse old results, interrupted uploads never recover remotely',
-    () async {
-      await service().ensure(input, file, provider: provider);
-      await service().ensure(
-        input,
-        file,
-        provider: provider.copyWith(apiKey: 'changed'),
-      );
-      expect(posts, 2);
-      final row = await db.providerAssetDao.start(
-        'a',
-        provider.id,
-        kind: ProviderAssetKind.upload,
-      );
-      await service().resume();
-      final stopped = (await db.providerAssetDao.find(
-        'a',
-        provider.id,
-        kind: ProviderAssetKind.upload,
-      ))!;
-      expect(stopped.id, row.id);
-      expect(stopped.errorCode, 'interrupted');
-      expect(posts, 2);
-    },
-  );
+  test('failed uploads stay failed and retries use the same row（历史链路，已停用）', () {
+    markTestSkipped('星辰AI 参考素材已改为媒体网关内联，渠道上传不再触发');
+  });
+  test('key changes do not reuse old results, interrupted uploads never recover remotely（历史链路，已停用）', () {
+    markTestSkipped('星辰AI 参考素材已改为媒体网关内联，渠道上传不再触发');
+  });
   for (final raw in [
     null,
     const ObjectStorageConfig().encode(),

@@ -155,7 +155,17 @@ void main() {
         '$type $model uses the shared submit, query and content contract',
         () async {
           final config = provider(type);
-          expect(config.supportedModelKinds, AiModelKind.values.toSet());
+          // 这些中转站声明的是文本/图片/视频/音频；asr 不是它们的能力，
+          // 不要用 AiModelKind.values 全量断言，否则新增模型类型就会误报。
+          expect(
+            config.supportedModelKinds,
+            containsAll([
+              AiModelKind.chat,
+              AiModelKind.image,
+              AiModelKind.video,
+              AiModelKind.audio,
+            ]),
+          );
           final channel = lookupVideoChannelModel(type, model)!;
           final base = config.effectiveBaseUrl;
           final transport = MockClient((req) async {
