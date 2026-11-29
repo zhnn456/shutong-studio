@@ -4,6 +4,7 @@
 //   lib/shared/services/ai/ffmpeg/outputs.dart
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:reveric/shared/models/tool_permission.dart';
 import 'package:reveric/shared/services/ai/files/command_paths.dart';
 import 'package:reveric/shared/services/ai/files/session_files.dart';
@@ -57,7 +58,7 @@ void main() {
   test(
     'relative inputs and outputs use the work root including bare filenames',
     () async {
-      final input = await File('${paths.root}/input.txt').writeAsString('data');
+      final input = await File(p.join(paths.root, 'input.txt')).writeAsString('data');
       expect(
         (await paths.resolve('input.txt')).path,
         await input.resolveSymbolicLinks(),
@@ -67,7 +68,7 @@ void main() {
         'session',
         'out.mp4',
       );
-      expect(output.path, '${paths.root}/out.mp4');
+      expect(output.path, p.join(paths.root, 'out.mp4'));
       expect(files.reference(output), 'file_workspaces/work/out.mp4');
       expect(paths.reference(output), 'out.mp4');
       final otherSession = await FfmpegOutputs.resolveTarget(
@@ -75,7 +76,7 @@ void main() {
         'session',
         'sessions/other/out.mp4',
       );
-      expect(otherSession.path, '${paths.root}/sessions/other/out.mp4');
+      expect(otherSession.path, p.join(paths.root, 'sessions', 'other', 'out.mp4'));
     },
   );
 

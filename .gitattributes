@@ -1,0 +1,2 @@
+# 技能资源在测试与解析逻辑里按 LF 断行，禁止 checkout 时转成 CRLF
+assets/bundled_skills/** text eol=lf

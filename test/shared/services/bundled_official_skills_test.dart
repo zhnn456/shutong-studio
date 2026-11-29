@@ -149,7 +149,7 @@ void main() {
     expect(skill.version, 5);
     expect(skill.name, '剧本制片');
     expect(skill.prompt, contains('画布作品工具'));
-    expect(skill.whenToUse, contains('把剧本做成视频'));
+    expect(skill.whenToUse, contains('从剧本或创意规划短片与拆分镜'));
     for (final ref in skill.references) {
       expect(ref.content, isNot(contains('剧本工具使用规范')), reason: ref.path);
     }
@@ -291,7 +291,10 @@ void main() {
     final onDisk = Directory(bundledOfficialSkillsAssetDir)
         .listSync(recursive: true)
         .whereType<File>()
-        .map((file) => file.path)
+        // Windows 下 Directory 给的是反斜杠，规格表里永远是 asset key 的正斜杠。
+        .map((file) => file.path.replaceAll(r'\', '/'))
+        // NOTICE.md 是第三方版权声明，不作为技能正文/附件加载，不参与规格表比对。
+        .where((path) => !path.endsWith('NOTICE.md'))
         .toSet();
     final inSpec = {
       for (final spec in bundledOfficialSkillSpecs) spec.assetPath,

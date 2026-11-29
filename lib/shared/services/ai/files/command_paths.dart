@@ -17,7 +17,11 @@ class CommandPaths {
     if (id == null || id.isEmpty || id.toLowerCase() == 'shared') {
       throw const FormatException('File commands require a current work.');
     }
-    return p.join(files.root, RevericPaths.fileWorkspaceDirectory(id));
+    // fileWorkspaceDirectory 返回 POSIX 相对路径，拼上宿主根目录后规范化，
+    // 避免 Windows 下 root 变成混合分隔符，与 absolute() 的产物不一致。
+    return p.normalize(
+      p.join(files.root, RevericPaths.fileWorkspaceDirectory(id)),
+    );
   }
 
   static bool isAbsolute(String path) =>

@@ -51,7 +51,7 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (_) async => root.path);
     await RevericPaths.initialize();
-    source = File(p.join(root.path, relative));
+    source = File(p.joinAll([root.path, ...p.posix.split(relative)]));
     await source.parent.create(recursive: true);
     await source.writeAsBytes(
       base64Decode(

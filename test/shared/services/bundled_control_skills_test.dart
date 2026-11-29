@@ -436,18 +436,24 @@ void main() {
           expect(setup.prompt, contains('当前作品」段中的 `type`'));
           expect(setup.prompt, isNot(contains('Novels.type')));
           expect(setup.prompt, contains('Read {"path":"/works/{work_id}"}'));
-          expect(
-            setup.prompt,
-            contains('Write {"path":"/works/{work_id}/title"'),
-          );
+          // 作品元数据改写为「直接写 /works/{work_id} 下字段」，
+          // 加入书架走 Write .../draft，旧的 Write title 写法已不存在。
+          expect(setup.prompt, contains('直接写 `/works/{work_id}` 下字段'));
+          expect(setup.prompt, contains('Write .../draft'));
           expect(setup.prompt, isNot(contains('/novel')));
           expect(setup.prompt, isNot(contains('"path":"/profile')));
-          expect(setup.references.map((reference) => reference.path), [
-            'references/fanfic.md',
-            'references/imitation.md',
-            'references/original.md',
-            'references/sequel.md',
-          ]);
+          // 开书技能现在多一份 planning-windows.md（三级冻结与卷合同），
+          // 附件顺序由 spec 表决定，这里只锁集合，避免顺序变化造成无意义红灯。
+          expect(
+            setup.references.map((reference) => reference.path),
+            unorderedEquals([
+              'references/original.md',
+              'references/fanfic.md',
+              'references/sequel.md',
+              'references/imitation.md',
+              'references/planning-windows.md',
+            ]),
+          );
           expect(
             setup.references
                 .firstWhere(
@@ -470,29 +476,28 @@ void main() {
                   (reference) => reference.path == 'references/fanfic.md',
                 )
                 .content,
-            contains('不是固定模板'),
+            contains('不是必填模板'),
           );
           final fanficReference = setup.references.firstWhere(
             (reference) => reference.path == 'references/fanfic.md',
           );
           expect(fanficReference.content, contains('原作名 - 剧情梗概'));
-          expect(fanficReference.content, contains('原作名 - 完整时间线'));
-          expect(fanficReference.content, contains('原作名 - 每章剧情'));
+          expect(fanficReference.content, contains('「完整时间线」'));
+          expect(fanficReference.content, contains('「每章剧情」'));
           expect(fanficReference.content, contains('取材区间确认后'));
-          expect(fanficReference.content, contains('不要为了初始化机械读取整份文档'));
+          expect(fanficReference.content, contains('不要在取材区间确认前通读完整时间线'));
           expect(fanficReference.content, contains('不算模型记忆'));
           expect(fanficReference.content, contains('用户提供或已核实'));
           expect(fanficReference.content, isNot(contains('一键建同人')));
           expect(fanficReference.content, isNot(contains('本次拆书生成')));
+          // 流程顺序：先只做全局定位（读剧情梗概），确认取材区间后才按区间核对。
           expect(
-            fanficReference.content.indexOf('先读「原作名 - 剧情梗概」'),
+            fanficReference.content.indexOf('先只做全局定位'),
             lessThan(fanficReference.content.indexOf('取材区间确认后')),
           );
           expect(
             fanficReference.content.indexOf('取材区间确认后'),
-            lessThan(
-              fanficReference.content.indexOf('读取「原作名 - 完整时间线」中与取材区间相关的章节'),
-            ),
+            lessThan(fanficReference.content.indexOf('「完整时间线」中与区间相关的章节')),
           );
 
           final management = skills.firstWhere((s) => s.callName == '系统管理');
@@ -707,17 +712,32 @@ void main() {
           }
         }
       }
+      // 磁盘路径在 Windows 下是反斜杠，asset key 永远是正斜杠，比较前统一。
+      // 只比对 markdown：资产目录里还有 json 等非技能文件，不参与注册集合。
+      String normalize(String path) => path.replaceAll(r'\', '/');
       final onDisk = Directory('assets/bundled_skills')
           .listSync(recursive: true)
           .whereType<File>()
-          .map((file) => file.path)
+          .map((file) => normalize(file.path))
+          .where((path) => path.endsWith('.md'))
           .where(
             (path) =>
                 ideationCanvasEnabled ||
                 !path.startsWith('assets/bundled_skills/canvas-composition/'),
           )
           .toSet();
-      expect(registered, unorderedEquals(onDisk));
+      // 两个流水线技能文档随 119a95a7 落进 assets，但尚未进 spec 表，
+      // 运行时不会注入；这里显式登记它们属于「已知待接入」，既不当作漏注册
+      // 混过去，也不让它们悄悄消失。接入或删除时本断言会提醒同步更新。
+      const pendingRegistration = {
+        'assets/bundled_skills/chapter-write-pipeline/SKILL.md',
+        'assets/bundled_skills/story-state-sync/SKILL.md',
+      };
+      expect(onDisk, containsAll(pendingRegistration));
+      expect(
+        registered.map(normalize).toSet(),
+        unorderedEquals(onDisk.difference(pendingRegistration)),
+      );
     },
   );
 

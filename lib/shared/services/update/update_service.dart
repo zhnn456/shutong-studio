@@ -61,24 +61,31 @@ class UpdateService {
   }
 
   /// 初始化当前版本号（应在启动后尽快调用）
+  ///
+  /// 只做版本登记：残留旧 exe 的清理是尽力而为的收尾工作，放后台跑，
+  /// 免得启动路径被文件系统 IO 拖住。
   Future<void> init(String currentVersion) async {
     _currentVersion = currentVersion;
     _log.info('initialized version=$currentVersion');
 
-    // 启动时清理上次更新残留的旧 exe（Windows helper 替换遗留）
     if (Platform.isWindows) {
-      final executable = Platform.resolvedExecutable;
-      for (final suffix in const ['.old', '.bak']) {
-        try {
-          final oldPath = '$executable$suffix';
-          final oldFile = File(oldPath);
-          if (await oldFile.exists()) {
-            await oldFile.delete();
-            _log.info('Cleaned up old exe from previous update path=$oldPath');
-          }
-        } catch (e) {
-          _log.warning('Failed to clean up old exe suffix=$suffix error=$e');
+      unawaited(_cleanupPreviousExecutable());
+    }
+  }
+
+  /// 清理上次更新残留的旧 exe（Windows helper 替换遗留）。
+  Future<void> _cleanupPreviousExecutable() async {
+    final executable = Platform.resolvedExecutable;
+    for (final suffix in const ['.old', '.bak']) {
+      try {
+        final oldPath = '$executable$suffix';
+        final oldFile = File(oldPath);
+        if (await oldFile.exists()) {
+          await oldFile.delete();
+          _log.info('Cleaned up old exe from previous update path=$oldPath');
         }
+      } catch (e) {
+        _log.warning('Failed to clean up old exe suffix=$suffix error=$e');
       }
     }
   }

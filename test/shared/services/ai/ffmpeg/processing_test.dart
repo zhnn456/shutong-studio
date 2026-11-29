@@ -6,6 +6,7 @@
 //   lib/shared/services/ai/ffmpeg/command.dart
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:reveric/shared/models/tool_permission.dart';
 import 'package:reveric/shared/services/ai/ffmpeg/arguments.dart';
 import 'package:reveric/shared/services/ai/ffmpeg/command.dart';
@@ -414,7 +415,7 @@ void main() {
     support = await Directory.systemTemp.createTemp('ffmpeg-input-test-');
     support = Directory(await support.resolveSymbolicLinks());
     root = await Directory(
-      '${support.path}/file_workspaces/work',
+      p.normalize(p.join(support.path, 'file_workspaces/work')),
     ).create(recursive: true);
     files = SessionFiles(root: support.path, novelId: 'work');
   });
@@ -424,13 +425,13 @@ void main() {
     'sequence changes invalidate approval instead of silently reading new files',
     () async {
       for (final n in [1, 2]) {
-        await File('${root.path}/frame-$n.png').writeAsBytes([n]);
+        await File(p.join(root.path, 'frame-$n.png')).writeAsBytes([n]);
       }
       final parsed = parse(['-i', 'frame-%d.png', '-f', 'null', '-']);
       final runner = _InputCaptureRunner();
       final command = FfmpegCommand(files, runner);
       final first = await command.inspect(parsed);
-      await File('${root.path}/frame-3.png').writeAsBytes([3]);
+      await File(p.join(root.path, 'frame-3.png')).writeAsBytes([3]);
       final second = await command.inspect(parsed);
       expect(first.identities, hasLength(2));
       expect(second.identities, hasLength(3));
@@ -452,7 +453,7 @@ void main() {
     'sequence start numbers resolve to original files without staging',
     () async {
       for (final n in [10, 11, 12]) {
-        await File('${root.path}/frame-$n.png').writeAsBytes([n]);
+        await File(p.join(root.path, 'frame-$n.png')).writeAsBytes([n]);
       }
       final parsed = parse([
         '-framerate',
@@ -468,13 +469,13 @@ void main() {
       expect(plan.identities, hasLength(3));
       final actual = parsed.args.toList();
       await plan.resolveArguments('session', actual, MediaCancellation());
-      expect(actual[5], '${root.path}/frame-%02d.png');
+      expect(actual[5], p.join(root.path, 'frame-%02d.png'));
       expect(await File(actual[5].replaceFirst('%02d', '10')).readAsBytes(), [
         10,
       ]);
-      await File('${root.path}/frame-11.png').writeAsBytes([0, 1]);
+      await File(p.join(root.path, 'frame-11.png')).writeAsBytes([0, 1]);
       await expectLater(plan.verify(), throwsA(isA<Exception>()));
-      await File('${root.path}/frame-11.png').delete();
+      await File(p.join(root.path, 'frame-11.png')).delete();
       await expectLater(
         FfmpegInputs.inspect(files, parsed),
         throwsFormatException,
@@ -485,9 +486,9 @@ void main() {
   test(
     'concat inspection resolves dependencies without rewriting the list or copying files',
     () async {
-      await File('${root.path}/a file.mp4').writeAsBytes([1]);
-      await File('${root.path}/b.mp4').writeAsBytes([2]);
-      await File('${root.path}/list.txt').writeAsString(
+      await File(p.join(root.path, 'a file.mp4')).writeAsBytes([1]);
+      await File(p.join(root.path, 'b.mp4')).writeAsBytes([2]);
+      await File(p.join(root.path, 'list.txt')).writeAsString(
         "ffconcat version 1.0\nfile 'a file.mp4'\ninpoint 0\noutpoint 1\nfile b.mp4\n",
       );
       final parsed = parse([
@@ -508,18 +509,18 @@ void main() {
       expect(text, contains('inpoint 0\noutpoint 1'));
       expect(text, contains("file 'a file.mp4'"));
       expect(text, isNot(contains('option format_whitelist')));
-      expect(actual[3], '${root.path}/list.txt');
+      expect(actual[3], p.join(root.path, 'list.txt'));
       expect((await root.list().toList()).whereType<File>(), hasLength(3));
       await File(
-        '${root.path}/nested.txt',
+        p.join(root.path, 'nested.txt'),
       ).writeAsString('ffconcat version 1.0\nfile b.mp4\n');
-      await File('${root.path}/list.txt').writeAsString('file nested.txt');
+      await File(p.join(root.path, 'list.txt')).writeAsString('file nested.txt');
       await expectLater(
         FfmpegInputs.inspect(files, parsed),
         throwsA(isA<ToolOperationException>()),
       );
       await File(
-        '${root.path}/list.txt',
+        p.join(root.path, 'list.txt'),
       ).writeAsString('file https://example.com/x.mp4');
       await expectLater(
         FfmpegInputs.inspect(files, parsed),
@@ -538,7 +539,7 @@ void main() {
         'text.txt',
         'look.cube',
       ]) {
-        await File('${root.path}/$name').writeAsString(name);
+        await File(p.join(root.path, '$name')).writeAsString(name);
       }
       final parsed = parse([
         '-i',
@@ -560,7 +561,7 @@ void main() {
         expect(path, startsWith(files.root));
         expect(await File(path).exists(), true);
       }
-      expect(actual[5], '${root.path}/font.ttf');
+      expect(actual[5], p.join(root.path, 'font.ttf'));
       final cancelled = MediaCancellation();
       await cancelled.cancel();
       await expectLater(
@@ -579,9 +580,9 @@ void main() {
         'sub.srt',
         'text.txt',
       ]) {
-        await File('${root.path}/$name').writeAsString('data');
+        await File(p.join(root.path, '$name')).writeAsString('data');
       }
-      await File('${root.path}/list.txt').writeAsString('file clip.mp4');
+      await File(p.join(root.path, 'list.txt')).writeAsString('file clip.mp4');
       var approvals = 0;
       final command = FfmpegCommand(files, FfmpegRunner());
       final plan = await command.inspect(
@@ -611,7 +612,7 @@ void main() {
   test(
     'absolute paths inside the current work still require approval',
     () async {
-      final source = await File('${root.path}/clip.mp4').writeAsString('data');
+      final source = await File(p.join(root.path, 'clip.mp4')).writeAsString('data');
       final batches = <List<String>>[];
       await FfmpegCommand(files, FfmpegRunner()).inspect(
         parse(['-i', source.path, 'out.mp4']),
@@ -677,7 +678,7 @@ void main() {
         '${outside.path}/second.mp4',
       ).writeAsString('data');
       final list = await File(
-        '${root.path}/list.txt',
+        p.join(root.path, 'list.txt'),
       ).writeAsString("file '${first.path}'");
       final requests = <List<String>>[];
       final command = FfmpegCommand(files, FfmpegRunner());

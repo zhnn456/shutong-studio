@@ -11,6 +11,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:file_selector/file_selector.dart';
+import 'package:path/path.dart' as p;
 
 import '../../localization/locale_keys.dart';
 import '../../logger/app_logger.dart';
@@ -79,7 +80,9 @@ Future<AiContextReference> loadChatContextFile(
   XFile file,
   Iterable<AiContextReference> existingReferences,
 ) async {
-  final fileName = file.name.trim();
+  // XFile.name 在部分平台/构造方式下会带目录，展示标签只保留文件名。
+  final rawName = file.name.trim();
+  final fileName = rawName.isEmpty ? rawName : p.basename(rawName);
   if (!_isSupportedChatContextFile(fileName)) {
     throw const ChatContextFileException(
       ChatContextFileFailure.unsupportedType,

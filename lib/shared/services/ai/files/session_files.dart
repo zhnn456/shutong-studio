@@ -41,7 +41,9 @@ class SessionFiles {
 
   Future<Directory> directory(String sessionId) async {
     validateId(sessionId);
-    final base = Directory(p.join(root, sessionsPath));
+    // sessionsPath 是 POSIX 相对路径，拼到宿主根目录后必须规范化，
+    // 否则 Windows 下会留出 `...\file_workspaces/work/sessions` 这类混合分隔符。
+    final base = Directory(p.normalize(p.join(root, sessionsPath)));
     await base.create(recursive: true);
     if (p.normalize(await base.resolveSymbolicLinks()) !=
         p.normalize(
@@ -141,7 +143,9 @@ class SessionFiles {
     for (final id in ids) {
       validateId(id);
     }
-    final base = Directory(p.join(root, sessionsPath));
+    // sessionsPath 是 POSIX 相对路径，拼到宿主根目录后必须规范化，
+    // 否则 Windows 下会留出 `...\file_workspaces/work/sessions` 这类混合分隔符。
+    final base = Directory(p.normalize(p.join(root, sessionsPath)));
     if (!await base.exists()) {
       return;
     }

@@ -122,10 +122,14 @@ class SystemNotificationService {
     if (shouldShow != null && !shouldShow()) {
       return;
     }
-    if (!_initialized) {
-      await initialize(onTap: _onTap);
-    }
     try {
+      if (!_initialized) {
+        await initialize(onTap: _onTap);
+      }
+      if (!_initialized) {
+        // 插件在当前环境不可用（测试宿主/精简安装包）：初始化已记过日志，直接放弃。
+        return;
+      }
       if (shouldShow != null && !shouldShow()) {
         return;
       }
@@ -143,7 +147,8 @@ class SystemNotificationService {
         payload: payload,
       );
     } catch (error) {
-      // 通知发送失败不影响核心功能，只记录日志
+      // 通知发送失败不影响核心功能，只记录日志。
+      // 这里的异常都吞掉：show 常以 unawaited 方式调用，逃出去会变成未捕获异步错误。
       _log.warning('Failed to show notification: $error');
     }
   }
