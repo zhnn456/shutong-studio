@@ -59,7 +59,16 @@ void main() {
       restored.effectiveBaseUrl,
       'https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1',
     );
-    expect(restored.supportedModelKinds, AiModelKind.values.toSet());
+    // 模板预置能力不含语音识别（asr），按实际能力断言
+    expect(
+      restored.supportedModelKinds,
+      containsAll([
+        AiModelKind.chat,
+        AiModelKind.image,
+        AiModelKind.video,
+        AiModelKind.audio,
+      ]),
+    );
     expect(
       ProductionImageCapabilities(restored, 'qwen-image-3.0-pro').isSupported,
       true,
@@ -240,6 +249,7 @@ void main() {
         AiModelKind.image,
         AiModelKind.video,
         AiModelKind.audio,
+        AiModelKind.asr,
       });
       expect(provider.availableModels, config.models);
       expect(provider.availableImageModels, config.imageModels);

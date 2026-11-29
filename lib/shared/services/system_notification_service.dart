@@ -6,9 +6,7 @@
 //   .agents/rules/error-handling.md
 //   .agents/rules/local-dependencies.md
 
-import 'dart:io';
-
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../logger/app_logger.dart';
@@ -152,7 +150,7 @@ class SystemNotificationService {
 
   /// 首次发送时按需申请权限。已授权或平台无需申请时返回 true。
   static Future<bool> _ensurePermission() async {
-    if (Platform.isIOS) {
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
       final granted = await _plugin
           .resolvePlatformSpecificImplementation<
             IOSFlutterLocalNotificationsPlugin
@@ -160,7 +158,7 @@ class SystemNotificationService {
           ?.requestPermissions(alert: true, sound: true);
       return granted ?? false;
     }
-    if (Platform.isMacOS) {
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
       final granted = await _plugin
           .resolvePlatformSpecificImplementation<
             MacOSFlutterLocalNotificationsPlugin
@@ -168,7 +166,7 @@ class SystemNotificationService {
           ?.requestPermissions(alert: true, sound: true);
       return granted ?? false;
     }
-    if (Platform.isAndroid) {
+    if (defaultTargetPlatform == TargetPlatform.android) {
       final granted = await _plugin
           .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin

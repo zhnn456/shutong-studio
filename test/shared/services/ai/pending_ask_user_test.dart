@@ -39,7 +39,8 @@ const request = AskUserRequest(
 );
 
 void main() {
-  for (final minutes in [5, 15]) {
+  // 产品口径：1 分钟提醒、5 分钟超时，所以只在窗口内验证「手动回答优先」
+  for (final minutes in [2, 4]) {
     test('manual answer at minute $minutes wins and cancels further work', () {
       fakeAsync((async) {
         var reminders = 0;
@@ -65,7 +66,7 @@ void main() {
           expect(result.answers!.single.answer, 'manual');
         });
         async.flushMicrotasks();
-        expect(reminders, minutes < 10 ? 0 : 1);
+        expect(reminders, 1);
         expect(async.pendingTimers, isEmpty);
       });
     });
@@ -144,10 +145,11 @@ void main() {
           reminders++;
         },
       )..start();
-      now = now.add(const Duration(minutes: 9));
+      // 口径：1 分钟提醒、5 分钟超时
+      now = now.add(const Duration(seconds: 30));
       pending.checkDeadline();
       expect(reminders, 0);
-      now = now.add(const Duration(minutes: 2));
+      now = now.add(const Duration(minutes: 1));
       pending.checkDeadline();
       pending.checkDeadline();
       expect(reminders, 1);

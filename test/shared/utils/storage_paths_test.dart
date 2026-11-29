@@ -336,7 +336,11 @@ void main() {
     // 写入路径必须是相对路径，否则 DB 又会被绝对路径污染。
     test('absolute path under current root collapses to relative', () {
       final abs = p.join(tempSupport.path, 'novel_covers', 'foo.png');
-      expect(RevericPaths.toRelative(abs), p.join('novel_covers', 'foo.png'));
+      // 相对路径统一 POSIX 分隔符
+      expect(
+        RevericPaths.toRelative(abs),
+        p.posix.join('novel_covers', 'foo.png'),
+      );
     });
 
     // 已经是相对路径不应再次拼接，保持幂等。

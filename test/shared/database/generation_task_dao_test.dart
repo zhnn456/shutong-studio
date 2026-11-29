@@ -58,6 +58,13 @@ void main() {
               originalPrompt: 'body',
             ),
           )
+        : kind == GenerationKind.transcription
+        ? const TranscriptionGenerationRequest(
+            modelId: 'model',
+            assetId: 'asset',
+            audioOffsetUs: 0,
+            channelFingerprint: 'fingerprint',
+          )
         : VideoGenerationRequest(
             const VideoRequest(
               modelId: 'model',

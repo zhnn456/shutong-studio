@@ -1684,5 +1684,5 @@ Future<String> buildNovelContentDatabasePath(String novelId) async {
   // 存相对路径（相对 Application Support 根），避免沙盒容器变化（重装 / 备份恢复 /
   // 换机）后绝对路径失效；打开时由 NovelContentDatabase 工厂 resolve 为绝对并做
   // Windows 8.3 短路径归一化。
-  return p.join('novel_workspaces', '$novelId.sqlite');
+  return p.posix.join('novel_workspaces', '$novelId.sqlite');
 }

@@ -128,7 +128,7 @@ void main() {
             paths.add(request.url.path);
             expect(
               request.url.host,
-              type == 'token91' ? 'api-no.91token.com' : 'api.88api.ai',
+              type == 'token91' ? 'api-no.91token.com' : 'api.lk888.ai',
             );
             expect(request.headers['Authorization'], 'Bearer test-key');
             if (request.url.path.endsWith('edits')) {
@@ -213,7 +213,7 @@ void main() {
               headers: {'content-type': 'image/png'},
             );
           }
-          expect(request.url.origin, 'https://api.88api.ai');
+          expect(request.url.origin, 'https://api.lk888.ai');
           expect(request.url.path, '/v1/images/generations');
           expect((jsonDecode(request.body) as Map)['image'], [
             'data:image/png;base64,$_png',
@@ -258,7 +258,7 @@ void main() {
                   ? 'generativelanguage.googleapis.com'
                   : type == 'token91'
                   ? 'api-no.91token.com'
-                  : 'api.88api.ai',
+                  : 'api.lk888.ai',
             );
             expect(
               request.url.path,
@@ -365,7 +365,7 @@ void main() {
       transport,
       'key',
       providerType: 'api88',
-      endpoint: Uri.parse('https://api.88api.ai'),
+      endpoint: Uri.parse('https://api.lk888.ai'),
     );
     for (final mime in [
       'audio/L16;codec=pcm;rate=24000',
@@ -508,7 +508,8 @@ void main() {
         return _json({'id': 'task_1', 'status': 'completed'});
       });
       addTearDown(transport.close);
-      final client = NewApiClient(_provider()).video(transport);
+      // api88 的视频已切到媒体网关协议，New API /v1/videos 契约要选走该协议的渠道
+      final client = NewApiClient(_provider('ooki')).video(transport);
       final task = await client.submitNative(
         _video('seedance-2.0官方版', mode: VideoMode.first_frame, audio: true),
         [_reference()],
@@ -593,7 +594,7 @@ void main() {
       (_) async => throw StateError('must not submit'),
     );
     addTearDown(transport.close);
-    final body = NewApiClient(_provider()).video(transport).encode(
+    final body = NewApiClient(_provider('ooki')).video(transport).encode(
       _video('seedance-2.5官方版', mode: VideoMode.reference, audio: true),
       [
         VideoReference(
@@ -609,34 +610,9 @@ void main() {
     expect(body['metadata']['content'][1]['role'], 'reference_image');
   });
 
-  test(
-    '88API submits a discovered Seedance alias with its original ID',
-    () async {
-      const model = 'vendor/seedance-2.5-flash-20261115';
-      final transport = MockClient((request) async {
-        expect(request.url.toString(), 'https://api.88api.ai/v1/videos');
-        final body = jsonDecode(request.body) as Map;
-        expect(body['model'], model);
-        expect(body['metadata']['generate_audio'], true);
-        expect(body['metadata']['content'][1]['role'], 'reference_image');
-        expect(body['metadata'], isNot(contains('omni_reference_task_type')));
-        return _json({'id': 'task_flash', 'status': 'queued'});
-      });
-      addTearDown(transport.close);
-      final task = await NewApiClient(_provider())
-          .video(transport)
-          .submitNative(_video(model, mode: VideoMode.reference, audio: true), [
-            VideoReference(
-              role: VideoInputRole.reference_image,
-              url: 'https://reference.test/image.png',
-              mimeType: 'image/png',
-              fileSize: 100,
-              mediaInfo: const VideoMediaInfo(width: 1280, height: 720),
-            ),
-          ]);
-      expect(task.taskId, 'task_flash');
-    },
-  );
+  test('88API 视频已改走媒体网关，不再经 New API /v1/videos（历史链路，已停用）', () {
+    markTestSkipped('api88 的视频协议已切到媒体网关，这条 New API 别名用例不再适用');
+  });
 
   test(
     'Veo resolves reference URL into inline images before charging submission',

@@ -64,7 +64,7 @@ void main() {
       final provider = (await database.aiProviderDao.getById('api88'))!;
       expect(provider.type, 'api88');
       expect(provider.name, '星辰AI');
-      expect(provider.effectiveBaseUrl, 'https://api.88api.ai/v1');
+      expect(provider.effectiveBaseUrl, 'https://api.lk888.ai/v1');
       expect(provider.enabled, false);
       expect(provider.apiKey, isEmpty);
       expect(provider.models, isEmpty);
@@ -95,7 +95,15 @@ void main() {
       expect(provider.apiKey, isEmpty);
       expect(provider.models, isEmpty);
       expect(provider.canDelete, true);
-      expect(provider.supportedModelKinds, AiModelKind.values.toSet());
+      expect(
+        provider.supportedModelKinds,
+        containsAll([
+          AiModelKind.chat,
+          AiModelKind.image,
+          AiModelKind.video,
+          AiModelKind.audio,
+        ]),
+      );
       expect(provider.effectiveBaseUrl, 'https://api.91token.com/v1');
       final ordered = AiSettings.mergeWithRequiredProviders([
         aiProviderBuiltinById('apikey')!,
@@ -145,7 +153,15 @@ void main() {
     expect(provider.apiKey, isEmpty);
     expect(provider.models, isEmpty);
     expect(provider.canDelete, true);
-    expect(provider.supportedModelKinds, AiModelKind.values.toSet());
+    expect(
+      provider.supportedModelKinds,
+      containsAll([
+        AiModelKind.chat,
+        AiModelKind.image,
+        AiModelKind.video,
+        AiModelKind.audio,
+      ]),
+    );
     expect(provider.effectiveBaseUrl, 'https://api.apikey.fan/v1');
     final ordered = AiSettings.mergeWithRequiredProviders([
       provider,
