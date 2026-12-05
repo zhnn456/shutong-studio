@@ -55,6 +55,7 @@ import '../../models/network_proxy.dart';
 import '../../models/image/channels.dart';
 import '../../models/audio/channels.dart';
 import '../../models/video/channels.dart';
+import '../../models/transcription/catalog.dart';
 import '../../agent/client/codex_client.dart';
 import '../../services/ai/codex/credentials.dart';
 import '../../providers/settings_providers.dart';
@@ -881,6 +882,12 @@ Future<List<String>> fetchProviderModels(
       config.typeEnum != AiProviderType.openrouter) {
     return audioModelsForProvider(config.type);
   }
+  // 语音识别：与 audio 一致，渠道有预置清单就直接用清单，不发请求
+  // （豆包语音的 asr 走本地清单，无凭据也能选）；只有 OpenRouter 走线上列表。
+  if (kind == AiModelKind.asr &&
+      config.typeEnum != AiProviderType.openrouter) {
+    return asrModelsForProvider(config.type);
+  }
   if (kind == AiModelKind.video) {
     return videoModelsForProvider(config.type);
   }
@@ -942,9 +949,14 @@ Future<List<String>> fetchProviderModels(
               ? {'output_modalities': 'text'}
               : kind == AiModelKind.audio
               ? {'output_modalities': 'speech'}
+              : kind == AiModelKind.asr
+              ? {'output_modalities': 'transcription'}
               : null,
         );
-        headers = {'Authorization': 'Bearer ${config.effectiveApiKey}'};
+        // 公开模型列表不要求凭据；没有 Key 时不要发空 Bearer。
+        headers = config.effectiveApiKey.trim().isEmpty
+            ? <String, String>{}
+            : {'Authorization': 'Bearer ${config.effectiveApiKey}'};
       case AiProviderType.atlascloud when kind == AiModelKind.image:
         final rootPath = basePath.replaceFirst(RegExp(r'/v1/?$'), '');
         url = baseUri.replace(
