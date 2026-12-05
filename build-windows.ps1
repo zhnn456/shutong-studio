@@ -67,11 +67,36 @@ if (-not $hasDart) {
   exit 1
 }
 
+# ----- 补齐工具链 PATH（flutter build windows 需要 cmake / ninja；fastforge 在 pub 全局 bin）-----
+$extraPaths = @(
+  (Join-Path $env:LOCALAPPDATA "Pub\Cache\bin")
+)
+# cmake：优先复用已装工具，其次从 Visual Studio BuildTools 里找
+$hasCmake = Get-Command "cmake" -ErrorAction SilentlyContinue
+if (-not $hasCmake) {
+  $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+  if (Test-Path $vswhere) {
+    $vsRoots = & $vswhere -latest -products * -property installationPath 2>$null
+    foreach ($root in $vsRoots) {
+      $candidate = Join-Path $root "Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin"
+      if (Test-Path (Join-Path $candidate "cmake.exe")) { $extraPaths += $candidate; break }
+    }
+  }
+  foreach ($fallback in @("C:\Program Files\CMake\bin", "C:\Program Files (x86)\CMake\bin")) {
+    if (Test-Path (Join-Path $fallback "cmake.exe")) { $extraPaths += $fallback; break }
+  }
+}
+foreach ($p in $extraPaths) {
+  if ((Test-Path $p) -and ($env:PATH -notlike "*$p*")) { $env:PATH = "$p;$env:PATH" }
+}
+
 # 检查 fastforge
 $hasFastforge = Get-Command "fastforge" -ErrorAction SilentlyContinue
 if (-not $hasFastforge) {
   Write-Step "安装 fastforge..."
   dart pub global activate fastforge
+  $pubBin = Join-Path $env:LOCALAPPDATA "Pub\Cache\bin"
+  if (($env:PATH -notlike "*$pubBin*") -and (Test-Path $pubBin)) { $env:PATH = "$pubBin;$env:PATH" }
 }
 
 # 确保 pubspec.yaml 存在
