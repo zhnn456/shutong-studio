@@ -123,7 +123,9 @@ class ChatComposerController extends TextEditingController {
     bool preserveImageNumber = false,
   }) {
     if (_nextToken > 0xf8ff) {
-      throw const ChatAttachmentException('too_many');
+      throw const ChatAttachmentException(
+        ChatAttachmentFailure.too_many_attachments,
+      );
     }
     if (attachment.isImage) {
       final number = preserveImageNumber && (attachment.imageNumber ?? 0) > 0
@@ -145,7 +147,7 @@ class ChatComposerController extends TextEditingController {
       if (!chatFileExtensions.contains(
         p.extension(file.name).toLowerCase().replaceFirst('.', ''),
       )) {
-        throw const ChatAttachmentException('unsupported');
+        throw const ChatAttachmentException(ChatAttachmentFailure.unsupported);
       }
     }
     final existingCount = snapshot().attachments.values
@@ -154,7 +156,9 @@ class ChatComposerController extends TextEditingController {
     if (existingCount +
             selected.where((f) => ChatDraftAttachment(f).isImage).length >
         chatImageMaxCount) {
-      throw const ChatAttachmentException('too_many');
+      throw const ChatAttachmentException(
+        ChatAttachmentFailure.too_many_images,
+      );
     }
     insertText(
       selected.map((file) => register(ChatDraftAttachment(file))).join(),
