@@ -92,3 +92,32 @@ git worktree add --detach $env:TEMP\reveric-probe HEAD
 
 - 上述「0 冲突」结论只对 HEAD `81fc712a` 成立。只要本地再动过 `agent.dart`、`chapter_editor.dart`、`tools_run.dart`，须重新实测。
 - 上游 `HEAD...origin/unstable` 的 135 条不能当待摘清单：重写历史后已摘内容以新 SHA 存在，旧 SHA 仍在区间内。
+## 第 3 批：事务卡顿 + 免 ffprobe 取图尺寸 + 聊天错误说明（2026-12-05）
+
+三条一起摘，对应提交 `2e2c6831`（前两条）与 `03e9e275`（第三条），对外版本 `0.6.24+1`。
+
+### 摘取内容
+
+| 上游 SHA | 主题 | 规模 |
+| --- | --- | --- |
+| `dddca46d` | 生成任务与工具调用改为事务提交，长事务不再卡界面 | 生产任务 + 图片生成链路 |
+| `919570b2` | 参考图尺寸改由 `readImageDimensions` 直读文件头，不再调用 ffprobe | `reference_storage_service.dart`、新增 `image_dimensions.dart`、`import_orchestrator.dart` |
+| `69048969` | 聊天错误可读化：provider / 附件 / 会话三类失败分开说明 | 24 文件 +517/−157 |
+
+### 冲突处理
+
+- `test/shared/production/image_generation_test.dart`：ours 侧为空、theirs 侧新增 `onGenerationAttempt` 参数 → 取 theirs。
+- `test/shared/services/ai/video/reference_storage_service_test.dart`：ours 侧含自研的「星辰AI 域名」用例，theirs 侧 3 个新用例 → 保留 ours 全部用例，另手工跟随 2 个（超限提前拒绝、`readImageDimensions` 返回 null）；取消场景已由本项目自有 API 形态覆盖，未跟随第 3 个。**踩坑**：新用例依赖 `group('image preparation without a media runtime')` 内的局部变量 `references`/`scope`/`png`，必须放进该 group 才能编译，初次追加到 group 外导致 5 个 `undefined_identifier`，且少一个 `});` 使花括号 51/50。
+- `lib/shared/widgets/ai/chat/attachment_input.dart`：ours 为 `Completer` 版 `readChatAttachmentData`，theirs 为 `async` + `useLocalFilePath` 直读路径版 → **保留 ours**（本项目无调用方传 `useLocalFilePath`，跟随即引入死代码），仅跟随该提交的 `_report(..., fallbackKey)` 与 `ChatAttachmentFailure` 枚举化。
+- `lib/shared/widgets/ai/chat/composer_controller.dart`：theirs 的 `insertFiles(..., allowPathReferences:)` 会改造 `selected` 为 record 列表，与后半段本地实现（`ChatDraftAttachment(f)`）不兼容 → **保留 ours**，只把 `ChatAttachmentException('unsupported')` 改为 `ChatAttachmentFailure.unsupported` 以适配新构造函数。
+
+### 验证
+
+- `dart analyze lib test` → **0 error**
+- 本批 3 个测试文件：`reference_storage_service_test` 19 passed；`image_generation_test` + `video/` 目录 395 passed / 1 failed（失败用例为**既有问题**，见下）
+- 聊天相关面：`test/shared/services/ai` + `test/shared/widgets/ai` + `chat_composer_test` + `agent_test` + `localization` → 2760 passed / 17 failed，17 条全部在基线 `4f012fa1` 上同样失败（Windows 无符号链接权限、缺 ffmpeg、既有生产工具断言），与本批无关
+
+### 已知缺口（未跟随）
+
+- `image_generation_test.dart` 的 `image task consumes media part and retains the actual image extension` 断言 `^ast_[A-Za-z0-9]{16}$`，但本项目 `import_orchestrator` 生成 12 位 id → 该用例在基线即红，**既有问题**，未在本次修改（避免掩盖真实差异）。
+- `production_nodes_test` 的「画布转写恢复视频偏移」仍未跟随（本地缺 `FfmpegRunner.audioOffsetSeconds`）。
