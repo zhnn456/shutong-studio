@@ -27,6 +27,30 @@ git worktree add --detach $env:TEMP\reveric-probe HEAD
 
 合并提交 `6b84ede2`：32 文件 +1043/−180（与三条测算之和完全一致）。
 
+## 第 2 批：豆包语音 provider（`5549d45b`）
+
+提交 `a85b57e9`，36 文件 +700/−95。新增 `doubao_audio` 渠道（固定 `https://openspeech.bytedance.com/api/v3`）、Seed-Audio TTS（`services/ai/audio/doubao_tts.dart`）与 standard ASR；`volcengine` 不再兼任语音，`volcengine_flash` 协议更名为 `volcengine_standard`。
+
+5 个冲突文件的处理：
+
+| 文件 | 处理 |
+| --- | --- |
+| `test/shared/models/ai_provider_test.dart` | qwen_token_plan 保留本地 `containsAll` 断言；volcengine 段取上游（不再含 audio/asr） |
+| `test/shared/widgets/settings/provider_layout_test.dart` | 两处保留本地 `containsAll` 断言 |
+| `test/shared/widgets/settings/provider_config_panel_test.dart` | 上游新增 ASR 用例依赖面板 asr 分支，补齐后通过 |
+| `test/shared/services/ai/production_nodes_test.dart` | 上游新增用例依赖 `FfmpegRunner.audioOffsetSeconds`，本地无此能力且不在本提交内；整文件保留 HEAD 版本，不引入不可编译用例 |
+| `test/shared/models/transcription/client_test.dart` | 本地历史上从未有过该文件（DU 冲突）；按上游新增保留，198 行用例全部通过 |
+
+为让 ASR 清单真正可用，另补三处（属该功能的必要接线，非新造能力）：
+
+- `fetchProviderModels` 增加 asr 分支，与 audio 同构走 `asrModelsForProvider` —— 无凭据也能列出豆包 ASR 型号，且不发请求
+- OpenRouter 的 asr 走线上列表时带 `output_modalities=transcription`；无 Key 时不再发送空 `Bearer`
+- 补 `import '../../models/transcription/catalog.dart'`
+
+验证：`dart analyze lib` 0 error；本批 254 用例全绿；`test/shared/widgets/settings` 整目录 188 用例全绿（首次整目录运行时 backup 用例偶发失败一次，单独跑与二次整目录跑均通过，与本改动无关）。
+
+**已知未跟随**：上游该提交在 `production_nodes_test` 里新增的「画布转写恢复视频偏移」用例，等 `FfmpegRunner` 支持音频偏移后再补。
+
 ## 本轮未摘（候选，已实测冲突规模）
 
 | 上游提交 | 内容 | 冲突 | 结论 |
