@@ -22,7 +22,8 @@ import '../../app_config.dart'
     show
         appVersion,
         revericAttribution,
-        revericGitHubRepoUrl;
+        revericUpstreamBaselineVersion,
+        revericUpstreamFrozenSince;
 import '../../components/dialog_feedback.dart';
 import '../../localization/app_localization.dart';
 import '../../localization/locale_keys.dart';
@@ -105,16 +106,140 @@ class AboutSettingsSection extends HookConsumerWidget {
               colors,
             ).copyWith(color: colors.textPrimary),
           ),
-          SizedBox(height: actionGap),
-          _buildExternalLinkButton(
-            colors,
-            typo,
-            label: revericGitHubRepoUrl,
-            onTap: () => openGitHubRepo(context),
+          SizedBox(height: sectionGap),
+          _buildLineageSection(context, colors, typo),
+        ],
+      ),
+    );
+  }
+
+  /// 来源与维护声明：写清基于哪个上游项目、哪个上游版本、自哪天起停止跟进、此后由谁维护。
+  Widget _buildLineageSection(
+    BuildContext context,
+    RevericColors colors,
+    RevericTypography typo,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionTitle(
+          context,
+          typo,
+          colors,
+          LocaleKeys.settingsAboutLineage,
+        ),
+        SizedBox(height: compact ? RevericSpacing.sm : RevericSpacing.md),
+        Text(
+          context.t(LocaleKeys.settingsAboutLineageIntro),
+          style: _descriptionStyle(typo, colors),
+        ),
+        SizedBox(height: compact ? RevericSpacing.md : RevericSpacing.lg),
+        Container(
+          decoration: BoxDecoration(
+            color: colors.surfaceDim,
+            borderRadius: BorderRadius.circular(RevericRadius.medium),
+            border: Border.all(color: colors.border),
+          ),
+          padding: const EdgeInsets.symmetric(
+            horizontal: RevericSpacing.lg,
+            vertical: RevericSpacing.sm,
+          ),
+          child: Column(
+            children: [
+              _buildLineageRow(
+                colors,
+                typo,
+                label: context.t(LocaleKeys.settingsAboutLineageUpstream),
+                value: 'looplj/reveric',
+              ),
+              _buildLineageDivider(colors),
+              _buildLineageRow(
+                colors,
+                typo,
+                label: context.t(LocaleKeys.settingsAboutLineageBaseline),
+                value: 'Reveric $revericUpstreamBaselineVersion',
+              ),
+              _buildLineageDivider(colors),
+              _buildLineageRow(
+                colors,
+                typo,
+                label: context.t(LocaleKeys.settingsAboutLineageFrozen),
+                value: revericUpstreamFrozenSince,
+              ),
+              _buildLineageDivider(colors),
+              _buildLineageRow(
+                colors,
+                typo,
+                label: context.t(LocaleKeys.settingsAboutLineageMaintainer),
+                value: context.t(
+                  LocaleKeys.settingsAboutLineageMaintainerValue,
+                ),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(height: compact ? RevericSpacing.md : RevericSpacing.lg),
+        Text(
+          context.t(
+            LocaleKeys.settingsAboutLineageNotice,
+            namedArgs: {'date': revericUpstreamFrozenSince},
+          ),
+          style: _descriptionStyle(typo, colors),
+        ),
+        SizedBox(height: compact ? RevericSpacing.md : RevericSpacing.lg),
+        _buildExternalLinkButton(
+          colors,
+          typo,
+          label: context.t(LocaleKeys.settingsAboutUpstreamRepository),
+          onTap: () => openUpstreamRepo(context),
+        ),
+        SizedBox(height: compact ? RevericSpacing.sm : RevericSpacing.md),
+        _buildExternalLinkButton(
+          colors,
+          typo,
+          label: context.t(LocaleKeys.settingsAboutOwnRepository),
+          onTap: () => openGitHubRepo(context),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLineageRow(
+    RevericColors colors,
+    RevericTypography typo, {
+    required String label,
+    required String value,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: RevericSpacing.md),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: compact ? 120 : 160,
+            child: Text(
+              label,
+              style: typo.ui.copyWith(color: colors.textSecondary),
+            ),
+          ),
+          const SizedBox(width: RevericSpacing.md),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: typo.uiSemibold.copyWith(
+                color: colors.textPrimary,
+                height: 1.4,
+              ),
+            ),
           ),
         ],
       ),
     );
+  }
+
+  Widget _buildLineageDivider(RevericColors colors) {
+    return Container(height: 1, color: colors.border);
   }
 
   Widget _buildSectionTitle(

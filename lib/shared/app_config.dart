@@ -10,7 +10,7 @@
 /// 应用版本号。
 /// 与 pubspec.yaml 的 version 字段保持同步，由 release.sh 一同更新。
 /// 供需要同步获取版本号的场景使用（如匿名上报），避免 PackageInfo 异步调用。
-const appVersion = '0.6.21';
+const appVersion = '0.6.24';
 
 /// 匿名诊断接收地址，包含完整路径；请求不追加业务 API 后缀。
 /// 为空表示本构建不接匿名诊断：不上报，也不展示 opt-in 入口。
@@ -39,6 +39,17 @@ const revericRulePackManifestUrl =
 /// AGPLv3 第 7 条附加条款要求修改版保留的作者署名，与 NOTICES 保持一致，不做本地化。
 const revericAttribution = 'Based on Reveric by looplj.';
 
+/// 上游原项目地址：AGPLv3 第 7 条附加条款要求修改版保留的可见链接，指向 looplj/reveric 本身。
+const revericUpstreamUrl = 'https://github.com/looplj/reveric';
+
+/// 本软件所基于的上游版本基线（上游 tag v0.10.8 / commit c665d47e，2026-12-01）。
+/// 该基线及更早的上游代码为 AGPLv3；上游自 v0.11.0 起改用非开源的 Source Available 许可，
+/// 我们不再取用，详见仓库根目录 UPSTREAM.md。
+const revericUpstreamBaselineVersion = 'v0.10.8';
+
+/// 停止跟进上游的起始日期。此后本软件由本项目开发者独立维护，不再合并或摘取上游代码。
+const revericUpstreamFrozenSince = '2026-12-06';
+
 /// 接收私下反馈的邮箱；诊断文件含作品内容，只通过邮件而非公开 Issue 发送。
 const revericFeedbackEmail = '282063152@qq.com';
 
@@ -64,4 +75,3 @@ const ideationCanvasEnabled = bool.fromEnvironment(
   'ENABLE_IDEATION_CANVAS',
   defaultValue: false,
 );
-

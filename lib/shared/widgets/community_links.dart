@@ -16,7 +16,11 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app_config.dart'
-    show revericGitHubRepoUrl, revericQqGroupJoinUrl, revericQqGroupNumber;
+    show
+        revericGitHubRepoUrl,
+        revericQqGroupJoinUrl,
+        revericQqGroupNumber,
+        revericUpstreamUrl;
 import '../components/dialog_feedback.dart';
 import '../localization/app_localization.dart';
 import '../localization/locale_keys.dart';
@@ -34,6 +38,13 @@ Future<void> openGitHubRepo(BuildContext context) => openExternalLink(
   context,
   Uri.parse(revericGitHubRepoUrl),
   LocaleKeys.settingsAboutOpenRepositoryFailed,
+);
+
+/// 打开上游原项目 looplj/reveric，用于满足 AGPLv3 第 7 条「保留原项目可见链接」的附加条款。
+Future<void> openUpstreamRepo(BuildContext context) => openExternalLink(
+  context,
+  Uri.parse(revericUpstreamUrl),
+  LocaleKeys.settingsAboutOpenUpstreamFailed,
 );
 
 Future<void> copyQqGroupNumber(BuildContext context) async {

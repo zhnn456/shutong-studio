@@ -1205,7 +1205,8 @@ abstract final class LocaleKeys {
   static const agentStudioReview = 'agent_studio.review';
   static const agentStudioReviewDescription = 'agent_studio.review_description';
   static const agentStudioSearchExperts = 'agent_studio.search_experts';
-  static const agentStudioStylePolish = 'agent_studio.style_polish';  static const agentStudioStylePolishDescription =
+  static const agentStudioStylePolish = 'agent_studio.style_polish';
+  static const agentStudioStylePolishDescription =
       'agent_studio.style_polish_description';
   static const agentStudioWriter = 'agent_studio.writer';
   static const agentStudioWriterDescription = 'agent_studio.writer_description';
@@ -5168,6 +5169,21 @@ abstract final class LocaleKeys {
       'settings.about_open_source_description';
   static const settingsAboutOpenRepositoryFailed =
       'settings.about_open_repository_failed';
+  static const settingsAboutOpenUpstreamFailed =
+      'settings.about_open_upstream_failed';
+  static const settingsAboutLineage = 'settings.about_lineage';
+  static const settingsAboutLineageIntro = 'settings.about_lineage_intro';
+  static const settingsAboutLineageUpstream = 'settings.about_lineage_upstream';
+  static const settingsAboutLineageBaseline = 'settings.about_lineage_baseline';
+  static const settingsAboutLineageFrozen = 'settings.about_lineage_frozen';
+  static const settingsAboutLineageMaintainer =
+      'settings.about_lineage_maintainer';
+  static const settingsAboutLineageMaintainerValue =
+      'settings.about_lineage_maintainer_value';
+  static const settingsAboutLineageNotice = 'settings.about_lineage_notice';
+  static const settingsAboutOwnRepository = 'settings.about_own_repository';
+  static const settingsAboutUpstreamRepository =
+      'settings.about_upstream_repository';
   static const settingsDebug = 'settings.debug';
   static const settingsDebugDescription = 'settings.debug_description';
   static const settingsDebugCloseSection = 'settings.debug_close_section';
@@ -6300,7 +6316,8 @@ abstract final class LocaleKeys {
   static const flowStyleDialogBody = 'flow.style_dialog_body';
   static const flowStyleHint = 'flow.style_hint';
   static const flowPlanChaptersPrompt = 'flow.plan_chapters_prompt';
-  static const flowPlanVolumeChaptersPrompt = 'flow.plan_volume_chapters_prompt';
+  static const flowPlanVolumeChaptersPrompt =
+      'flow.plan_volume_chapters_prompt';
   // ── flow.tools：页尾工具行（低频动作的固定归属地）─────────
   static const flowToolsLabel = 'flow.tools_label';
   static const flowToolsGoal = 'flow.tools_goal';

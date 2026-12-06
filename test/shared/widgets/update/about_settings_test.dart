@@ -238,7 +238,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Open Source License'), findsOneWidget);
       expect(find.text(revericAttribution), findsOneWidget);
-      expect(find.text(revericGitHubRepoUrl), findsOneWidget);
+      expect(find.text('Upstream repository'), findsOneWidget);
+      expect(find.text("This project's repository"), findsOneWidget);
+      expect(find.text('looplj/reveric'), findsOneWidget);
+      expect(
+        find.text('Reveric $revericUpstreamBaselineVersion'),
+        findsOneWidget,
+      );
+      expect(find.text(revericUpstreamFrozenSince), findsOneWidget);
+      expect(find.text("This project's own developers"), findsOneWidget);
+      expect(
+        find.textContaining('no longer syncs code with the upstream project'),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();

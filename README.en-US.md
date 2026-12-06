@@ -29,6 +29,17 @@
 
 ---
 
+> **Maintenance status: no longer tracking upstream since 2026-12-06**
+>
+> This repository is **independently maintained**. It is not a sync mirror of the upstream project and makes no promise to stay aligned with it. This project is a modified version of the open-source project [Reveric](https://github.com/looplj/reveric) by looplj, based on upstream **v0.10.8**. Since **2026-12-06** we no longer track upstream: no upstream branches are merged, no upstream commits are picked, no upstream code is synced.
+>
+> All new features, bug fixes and releases after that date are produced independently by this repository's own developers and are unrelated to the upstream project and its author. Any upstream release published later is not part of this project's source.
+>
+> - Upstream baseline: Reveric `v0.10.8` (upstream commit `c665d47e`, 2026-12-01)
+> - Upstream sync stopped: 2026-12-06
+> - This repository's versions: see [Releases](https://github.com/zhnn456/shutong-studio/releases) — our own version sequence, unrelated to upstream version numbers
+> - Full provenance and license record: see [UPSTREAM.md](./UPSTREAM.md)
+
 ## Sponsors
 
 <table width="100%">
