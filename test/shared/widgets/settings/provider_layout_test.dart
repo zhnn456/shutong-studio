@@ -74,6 +74,30 @@ void main() {
       AiModelKind.video,
     ]);
   });
+  testWidgets('供应商列表默认只露推荐平台，点「显示全部」才铺开', (tester) async {
+    final configs = [
+      aiProviderBuiltinById('api88')!,
+      aiProviderBuiltinById('metaso')!,
+      aiProviderBuiltinById('deepseek')!,
+    ];
+    await tester.pumpWidget(
+      _wrap(
+        ProviderList(
+          configs: configs,
+          selectedId: 'api88',
+          onSelect: (_) {},
+          onAddCustom: (_) {},
+        ),
+        false,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ProviderListItem), findsNWidgets(2));
+    expect(find.textContaining('Show all platforms'), findsOneWidget);
+    await tester.tap(find.textContaining('Show all platforms'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProviderListItem), findsNWidgets(3));
+  });
   test('预设位只推三家：星辰AI、硅基流动、DeepSeek', () {
     final types = providerTypePickerTypes();
     expect(types.take(3), ['api88', 'siliconflow', 'deepseek']);
@@ -584,6 +608,12 @@ void main() {
           await tester.pump();
           expect(find.text('DeepSeek'), findsOneWidget);
           if (mobile) {
+            // 非推荐平台默认折叠，先展开再点。
+            final expand = find.textContaining('Show all platforms');
+            if (expand.evaluate().isNotEmpty) {
+              await tester.tap(expand);
+              await tester.pumpAndSettle();
+            }
             await tester.tap(find.text('METASO'));
             await tester.pumpAndSettle();
           }

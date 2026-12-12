@@ -19,6 +19,8 @@
 //   .agents/rules/hooks.md
 
 import 'package:flutter/material.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
+import '../../components/reveric_button.dart';
 import '../../components/reveric_search_field.dart';
 import '../../components/reveric_icon_button.dart';
 import 'provider_logo.dart';
@@ -37,6 +39,7 @@ import '../../theme/theme.dart';
 import '../guide/trigger.dart';
 import 'ai_providers_section.dart';
 import 'provider_actions.dart';
+import 'provider_type_picker.dart';
 
 /// 移动端供应商列表：全宽分组卡片，每行下钻到配置页。
 /// 与 `lib/mobile/pages/settings_page.dart` 主设置列表保持一致的视觉规范。
@@ -69,7 +72,9 @@ class MobileProviderList extends HookConsumerWidget {
     final colors = RevericTheme.colorsOf(context);
     final typo = RevericTheme.typographyOf(context);
     final search = useDebouncedSearch();
-    final filtered = configs
+    // 与桌面端一致：默认只露推荐平台，点「显示全部」或输入搜索才铺开。
+    final showAll = useState(false);
+    final matched = configs
         .where(
           (config) =>
               '${localizedAiProviderName(context, config)} ${config.type} ${config.videoModels.join(' ')}'
@@ -77,6 +82,11 @@ class MobileProviderList extends HookConsumerWidget {
                   .contains(search.query),
         )
         .toList();
+    final folded = !showAll.value && search.query.isEmpty;
+    final filtered = folded
+        ? matched.where((config) => !isFoldedProviderType(config.type)).toList()
+        : matched;
+    final hiddenCount = matched.length - filtered.length;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -108,6 +118,19 @@ class MobileProviderList extends HookConsumerWidget {
           ],
         ),
         const SizedBox(height: RevericSpacing.lg),
+        if (hiddenCount > 0 || showAll.value) ...[
+          RevericButton.text(
+            label: showAll.value
+                ? context.t(LocaleKeys.settingsProviderShowPrimary)
+                : context.t(
+                    LocaleKeys.settingsProviderShowAll,
+                    namedArgs: {'count': '$hiddenCount'},
+                  ),
+            size: RevericButtonSize.compact,
+            onPressed: () => showAll.value = !showAll.value,
+          ),
+          const SizedBox(height: RevericSpacing.sm),
+        ],
         if (filtered.isEmpty)
           Padding(
             padding: const EdgeInsets.all(RevericSpacing.x4l),

@@ -35,7 +35,22 @@ enum _ProviderGroup { presets, protocols, plugins }
 
 /// 首屏只推荐的三个平台；其余固定域名平台收进「自定义」，不删能力。
 /// 顺序即展示顺序：先把用户主推的星辰AI 放在最前。
-const _primaryPresetTypes = ['api88', 'siliconflow', 'deepseek'];
+const primaryPresetTypes = ['api88', 'siliconflow', 'deepseek'];
+
+/// 不在推荐位、默认从供应商列表折叠起来的类型。
+bool isPrimaryPresetType(String type) => primaryPresetTypes.contains(type);
+
+/// 内置的固定域名平台里，非主推的那些默认折叠；用户自定义与插件类型始终可见。
+bool isFoldedProviderType(String type) {
+  if (isPrimaryPresetType(type)) {
+    return false;
+  }
+  final config = aiProviderTypeConfigs[type];
+  if (config == null) {
+    return false;
+  }
+  return config.fixedBaseUrl;
+}
 
 _ProviderGroup _groupFor(String type) {
   if (type.startsWith('plugin:')) {
@@ -44,7 +59,7 @@ _ProviderGroup _groupFor(String type) {
   if (!aiProviderTypeConfigs[type]!.fixedBaseUrl) {
     return _ProviderGroup.protocols;
   }
-  return _primaryPresetTypes.contains(type)
+  return isPrimaryPresetType(type)
       ? _ProviderGroup.presets
       : _ProviderGroup.protocols;
 }
@@ -70,7 +85,7 @@ List<String> providerTypePickerTypes() {
   bool fixed(String type) => aiProviderTypeConfigs[type]?.fixedBaseUrl ?? false;
   int rank(String type) {
     // 0–2：主推的三个平台。
-    final presetIndex = _primaryPresetTypes.indexOf(type);
+    final presetIndex = primaryPresetTypes.indexOf(type);
     if (presetIndex >= 0) {
       return presetIndex;
     }

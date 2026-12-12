@@ -4232,6 +4232,8 @@ abstract final class LocaleKeys {
   static const settingsMcpCallback = 'settings.mcp_callback';
   static const settingsMcpUnknown = 'settings.mcp_unknown';
   // ── settings ────────────────────────────────────────
+  static const settingsProviderShowAll = 'settings.providerShowAll';
+  static const settingsProviderShowPrimary = 'settings.providerShowPrimary';
   static const settingsAddCustomProvider = 'settings.add_custom_provider';
   static const settingsAi = 'settings.ai';
   static const settingsAiAgentAvatar = 'settings.ai_agent_avatar';

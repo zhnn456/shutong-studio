@@ -643,8 +643,10 @@ class ProviderList extends HookWidget {
   Widget build(BuildContext context) {
     final colors = RevericTheme.colorsOf(context);
     final search = useDebouncedSearch();
+    // 默认只露推荐平台；用户在搜索或点「显示全部」时才铺开所有已添加的供应商。
+    final showAll = useState(false);
     final draft = this.draft;
-    final filtered = configs
+    final matched = configs
         .where(
           (config) =>
               '${localizedAiProviderName(context, config)} ${config.type} ${config.videoModels.join(' ')}'
@@ -652,7 +654,18 @@ class ProviderList extends HookWidget {
                   .contains(search.query),
         )
         .toList();
-    final items = [?draft, ...filtered];
+    final folded = !showAll.value &&
+        search.query.isEmpty;
+    final visible = folded
+        ? matched
+              .where(
+                (config) =>
+                    !isFoldedProviderType(config.type) || config.id == selectedId,
+              )
+              .toList()
+        : matched;
+    final hiddenCount = matched.length - visible.length;
+    final items = [?draft, ...visible];
     return ColoredBox(
       color: colors.surfaceDim,
       child: Column(
@@ -688,6 +701,28 @@ class ProviderList extends HookWidget {
               ],
             ),
           ),
+          if (hiddenCount > 0 || showAll.value)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                RevericSpacing.sm,
+                0,
+                RevericSpacing.sm,
+                RevericSpacing.xxs,
+              ),
+              child: SizedBox(
+                width: double.infinity,
+                child: RevericButton.text(
+                  label: showAll.value
+                      ? context.t(LocaleKeys.settingsProviderShowPrimary)
+                      : context.t(
+                          LocaleKeys.settingsProviderShowAll,
+                          namedArgs: {'count': '$hiddenCount'},
+                        ),
+                  size: RevericButtonSize.compact,
+                  onPressed: () => showAll.value = !showAll.value,
+                ),
+              ),
+            ),
           Expanded(
             key: listKey,
             child: items.isEmpty

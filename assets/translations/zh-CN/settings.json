@@ -114,6 +114,8 @@
   "settings.ai_enable_temperature_description": "关闭后，请求不带温度参数。",
   "settings.ai_config_valid": "配置有效",
   "settings.ai_config_invalid": "请填写 API 密钥和模型",
+  "settings.providerShowAll": "显示全部平台（{count}）",
+  "settings.providerShowPrimary": "只看推荐平台",
   "settings.add_custom_provider": "添加自定义",
   "settings.delete_provider_confirm": "确定要删除\"{name}\"吗？",
   "settings.model_defaults_unset": "未设置",

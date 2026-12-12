@@ -114,6 +114,8 @@
   "settings.ai_enable_temperature_description": "When off, requests omit the temperature parameter.",
   "settings.ai_config_valid": "Configuration valid",
   "settings.ai_config_invalid": "Please fill in API key and model",
+  "settings.providerShowAll": "Show all platforms ({count})",
+  "settings.providerShowPrimary": "Recommended only",
   "settings.add_custom_provider": "Add Custom",
   "settings.delete_provider_confirm": "Are you sure you want to delete \"{name}\"?",
   "settings.model_defaults_unset": "Not set",
