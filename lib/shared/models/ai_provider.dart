@@ -52,6 +52,7 @@ enum AiProviderType {
   qwen_token_plan,
   gemini,
   deepseek,
+  siliconflow,
   moonshot,
   zhipu,
   doubao,
@@ -331,6 +332,12 @@ final Map<String, AiProviderTypeConfig> aiProviderTypeConfigs = {
     videoProtocol: VideoProtocol.purefox_media,
     fixedBaseUrl: true,
   ),
+  'siliconflow': AiProviderTypeConfig(
+    displayName: '硅基流动',
+    modelIdSource: ModelIdSource.open,
+    textModelKinds: _chatOnlyKinds,
+    fixedBaseUrl: true,
+  ),
 };
 
 /// Persisted type identity is shared by built-ins and plugin instances.
@@ -381,6 +388,7 @@ String aiProviderFixedBaseUrl(AiProviderType type) => switch (type) {
   AiProviderType.openrouter => 'https://openrouter.ai/api/v1',
   AiProviderType.volcengine => 'https://ark.cn-beijing.volces.com/api/v3',
   AiProviderType.doubao_audio => 'https://openspeech.bytedance.com/api/v3',
+  AiProviderType.siliconflow => 'https://api.siliconflow.cn/v1',
   AiProviderType.purefox => 'https://purefox.org/v1',
   AiProviderType.purefox_media => 'https://img.purefox.org/v1',
   _ => '',

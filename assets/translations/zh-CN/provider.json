@@ -95,6 +95,7 @@
   "provider.description_qwen": "接入千问平台，支持对话、图像、视频和语音生成。",
   "provider.description_qwen_token_plan": "使用套餐专属 API Key 接入千问 Token Plan，支持对话、图像、视频和语音生成。",
   "provider.description_gemini": "接入 Google Gemini 模型，支持对话和图像生成。",
+  "provider.description_siliconflow": "接入硅基流动的百款开源模型，国内直连、按量计费；新账号有赠金，注册即得。",
   "provider.description_deepseek": "接入 DeepSeek 的对话与推理模型。",
   "provider.description_moonshot": "接入 Moonshot 的 Kimi 系列对话模型。",
   "provider.description_zhipu": "接入智谱的 GLM 系列对话模型。",

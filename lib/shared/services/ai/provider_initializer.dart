@@ -154,6 +154,7 @@ class AiProviderInitializer {
       case AiProviderType.openai_compatible:
       case AiProviderType.xai:
       case AiProviderType.deepseek:
+      case AiProviderType.siliconflow:
       case AiProviderType.moonshot:
       case AiProviderType.zhipu:
       case AiProviderType.doubao:

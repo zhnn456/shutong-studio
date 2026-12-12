@@ -74,6 +74,20 @@ void main() {
       AiModelKind.video,
     ]);
   });
+  test('预设位只推三家：星辰AI、硅基流动、DeepSeek', () {
+    final types = providerTypePickerTypes();
+    expect(types.take(3), ['api88', 'siliconflow', 'deepseek']);
+    expect(aiProviderTypeConfigs['siliconflow']!.displayName, '硅基流动');
+    expect(
+      aiProviderFixedBaseUrl(AiProviderType.siliconflow),
+      'https://api.siliconflow.cn/v1',
+    );
+    expect(
+      providerChannelUrls['siliconflow'],
+      'https://cloud.siliconflow.cn/i/nexFhbvV',
+    );
+    expect(providerTypePickerKinds('siliconflow'), [AiModelKind.chat]);
+  });
   for (final platform in [
     TargetPlatform.windows,
     TargetPlatform.macOS,
@@ -323,14 +337,9 @@ void main() {
   ]),
             );
             final types = providerTypePickerTypes();
-            expect(
-              types.indexOf(type),
-              types.indexOf(type == 'apikey' ? 'api88' : 'token91') + 1,
-            );
-            if (type == 'infistar') {
-              expect(types.indexOf('token91'), types.indexOf('apikey') + 1);
-              expect(types.indexOf('ooki'), types.indexOf('infistar') + 1);
-            }
+            // 预设位只留三个主推平台，其余平台按原顺序排在自定义里。
+            expect(types.take(3), ['api88', 'siliconflow', 'deepseek']);
+            expect(types.indexOf(type), greaterThan(2));
             expect(find.text('Claude · GPT · Gemini'), findsOneWidget);
             final buttons = find.byType(RevericButton);
             expect(buttons, findsNWidgets(2));

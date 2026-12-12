@@ -3954,6 +3954,7 @@ abstract final class LocaleKeys {
       'provider.description_qwen_token_plan';
   static const providerDescriptionGemini = 'provider.description_gemini';
   static const providerDescriptionDeepseek = 'provider.description_deepseek';
+  static const providerDescriptionSiliconflow = 'provider.description_siliconflow';
   static const providerDescriptionMoonshot = 'provider.description_moonshot';
   static const providerDescriptionZhipu = 'provider.description_zhipu';
   static const providerDescriptionDoubao = 'provider.description_doubao';

@@ -95,6 +95,7 @@
   "provider.description_qwen": "Access the Qwen platform for chat, image, video, and speech generation.",
   "provider.description_qwen_token_plan": "Access Qwen Token Plan for chat, image, video, and speech generation using your plan API key.",
   "provider.description_gemini": "Access Google Gemini models for chat and image generation.",
+  "provider.description_siliconflow": "Use the models hosted by SiliconFlow, a China-based token platform with direct access and pay-as-you-go pricing.",
   "provider.description_deepseek": "Access DeepSeek chat and reasoning models.",
   "provider.description_moonshot": "Access the Kimi family of chat models from Moonshot.",
   "provider.description_zhipu": "Access the GLM family of chat models from Zhipu.",

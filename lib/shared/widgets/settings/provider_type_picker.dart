@@ -33,11 +33,18 @@ import 'provider_logo.dart';
 
 enum _ProviderGroup { presets, protocols, plugins }
 
+/// 首屏只推荐的三个平台；其余固定域名平台收进「自定义」，不删能力。
+/// 顺序即展示顺序：先把用户主推的星辰AI 放在最前。
+const _primaryPresetTypes = ['api88', 'siliconflow', 'deepseek'];
+
 _ProviderGroup _groupFor(String type) {
   if (type.startsWith('plugin:')) {
     return _ProviderGroup.plugins;
   }
-  return aiProviderTypeConfigs[type]!.fixedBaseUrl
+  if (!aiProviderTypeConfigs[type]!.fixedBaseUrl) {
+    return _ProviderGroup.protocols;
+  }
+  return _primaryPresetTypes.contains(type)
       ? _ProviderGroup.presets
       : _ProviderGroup.protocols;
 }
@@ -62,17 +69,24 @@ List<String> providerTypePickerTypes() {
   const trailingPlatforms = ['moss', 'atlascloud', 'agnes', 'openrouter'];
   bool fixed(String type) => aiProviderTypeConfigs[type]?.fixedBaseUrl ?? false;
   int rank(String type) {
+    // 0–2：主推的三个平台。
+    final presetIndex = _primaryPresetTypes.indexOf(type);
+    if (presetIndex >= 0) {
+      return presetIndex;
+    }
+    // 5–：通用协议与收进自定义的其它平台，保持固定顺序。
+    if (!fixed(type)) {
+      return type == 'openai_compatible' ? 5 : 6;
+    }
     final trailingIndex = trailingPlatforms.indexOf(type);
     if (trailingIndex >= 0) {
-      return 2 + trailingIndex;
+      return 7 + trailingIndex;
     }
-    return fixed(type)
-        ? (type == 'codex' ? 1 : 0)
-        : (type == 'openai_compatible' ? 6 : 7);
+    return 7;
   }
 
   return [
-    for (var r = 0; r < 8; r++)
+    for (var r = 0; r <= 10; r++)
       for (final type in types)
         if (rank(type) == r) type,
   ];

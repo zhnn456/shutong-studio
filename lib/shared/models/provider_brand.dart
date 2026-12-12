@@ -22,6 +22,7 @@ const providerChannelUrls = {
       'https://www.qianwenai.com/benefits/tokenplan?shareCode=subTask..12980046..10274..,subTask..12980046..10274..',
   'gemini': 'https://aistudio.google.com/apikey',
   'deepseek': 'https://platform.deepseek.com/api_keys',
+  'siliconflow': 'https://cloud.siliconflow.cn/i/nexFhbvV',
   'moonshot': 'https://platform.kimi.com/console/api-keys',
   'zhipu': 'https://z.ai/manage-apikey/apikey-list',
   'doubao': 'https://console.volcengine.com/ark/region:cn-beijing/apiKey',

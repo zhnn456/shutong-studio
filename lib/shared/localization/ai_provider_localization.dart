@@ -77,6 +77,7 @@ String localizedProviderTypeDescription(
       LocaleKeys.providerDescriptionQwenTokenPlan,
     AiProviderType.gemini => LocaleKeys.providerDescriptionGemini,
     AiProviderType.deepseek => LocaleKeys.providerDescriptionDeepseek,
+    AiProviderType.siliconflow => LocaleKeys.providerDescriptionSiliconflow,
     AiProviderType.moonshot => LocaleKeys.providerDescriptionMoonshot,
     AiProviderType.zhipu => LocaleKeys.providerDescriptionZhipu,
     AiProviderType.doubao => LocaleKeys.providerDescriptionDoubao,
