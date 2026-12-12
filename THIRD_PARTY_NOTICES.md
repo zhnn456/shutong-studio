@@ -27,7 +27,7 @@
 | `lib/shared/services/review/script_gates.dart` | `skills/novel-script/scripts/novel-script.mjs` 的 `gateReport()` | 判定逻辑改写为 Dart；台词秒数按「非空白字符 ÷ 4.5」确定性折算；新增「跳过」状态 |
 | `lib/shared/services/review/script_gate_loader.dart` | 同上（其输入来自 `script.json`） | 新增：从本项目数据库装载剧本门输入（含说话人回溯、场号排队） |
 | `test/shared/services/review/script_gates_test.dart` | 同上（其 `selftest.mjs`） | 新增：按本项目数据形状重写的规则测试 |
-| `lib/shared/services/review/storyboard_gates.dart` | `skills/novel-storyboard/scripts/novel-storyboard.mjs` 的 `gateReport()` | 判定逻辑改写为 Dart；输入改为生产库镜头行（一条视频镜头＝一个分镜）；依赖 H3 提示词结构、配方卡库、景别/运镜枚举的 13 门无数据源，统一返回「跳过」并说明原因 |
+| `lib/shared/services/review/storyboard_gates.dart` | `skills/novel-storyboard/scripts/novel-storyboard.mjs` 的 `gateReport()` | 判定逻辑改写为 Dart；输入改为生产库镜头行（一条视频镜头＝一个分镜）；依赖 H3 提示词结构、段结构与配方卡库的 10 门无数据源，统一返回「跳过」并说明原因 |
 | `lib/shared/services/review/storyboard_gate_loader.dart` | 同上（其输入来自 `storyboard.json`） | 新增：从 `production_clips` + `screenplay_episodes` 装配门输入 |
 | `test/shared/services/review/storyboard_gates_test.dart` | 同上（其 `selftest.mjs`） | 新增：按本项目数据形状重写的规则测试 |
 

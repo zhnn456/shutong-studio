@@ -5,7 +5,7 @@
 //   novel-storyboard.mjs 的 gateReport()（Copyright 2026 烁皓，Apache-2.0）。
 //   改动：JS→Dart 重写；输入从 storyboard.json（含 segment / h3Prompt / 配方卡）
 //   改为我方生产库里的镜头行（production_clips，一条视频镜头=一个分镜）。
-//   依赖 H3 提示词结构、配方卡库、景别/运镜枚举的 13 门在我方暂无数据源，
+//   依赖 H3 提示词结构、段结构与配方卡库的 10 门在我方暂无数据源，
 //   统一按 skipped 返回并说明原因，不伪造通过。
 //
 // 关联文件:
@@ -101,6 +101,9 @@ List<OutlineGateResult> evaluateStoryboardGates(StoryboardGateInput input) {
   final emptyPrompt = <String>[];
   final noScene = <String>[];
   final order = <String>[];
+  final noSize = <String>[];
+  final noCamera = <String>[];
+  final protocol = <String>[];
 
   for (final shot in shots) {
     final label = 'E${shot.episodeNumber.toString().padLeft(2, '0')}';
@@ -111,6 +114,21 @@ List<OutlineGateResult> evaluateStoryboardGates(StoryboardGateInput input) {
     }
     if (shot.prompt.trim().isEmpty) {
       emptyPrompt.add('$label ${shot.id}');
+    } else {
+      final prompt = shot.prompt;
+      if (!shotSizeWords.any(prompt.contains)) {
+        noSize.add('$label ${shot.id}');
+      }
+      if (!cameraMoveWords.any(prompt.contains)) {
+        noCamera.add('$label ${shot.id}');
+      }
+      final hit = seedanceForbidden
+          .where((rule) => rule.pattern.hasMatch(prompt))
+          .map((rule) => rule.what)
+          .toSet();
+      if (hit.isNotEmpty) {
+        protocol.add('$label ${shot.id} 写了${hit.join('、')}');
+      }
     }
     if (!shot.hasScene) {
       noScene.add('$label ${shot.id} 未挂场次');
@@ -207,8 +225,22 @@ List<OutlineGateResult> evaluateStoryboardGates(StoryboardGateInput input) {
       skip: !hasShots,
       skipReason: _skipNoShots,
     ),
-    gate('size-phrase', '景别中文词写进分镜图提示词', false, skip: true, skipReason: _skipShotLanguage),
-    gate('camera-phrase', '运镜用官方词表，且出现在自己的镜头段落里', false, skip: true, skipReason: _skipShotLanguage),
+    gate(
+      'size-phrase',
+      '分镜提示词写了景别（特写/近景/中景/全景/远景）',
+      hasShots && noSize.isEmpty,
+      detail: hasShots ? '这些镜头没写景别：${noSize.join('、')}' : '',
+      skip: !hasShots,
+      skipReason: _skipNoShots,
+    ),
+    gate(
+      'camera-phrase',
+      '分镜提示词写了运镜（推/拉/摇/移/跟/升降/固定）',
+      hasShots && noCamera.isEmpty,
+      detail: hasShots ? '这些镜头没写运镜：${noCamera.join('、')}' : '',
+      skip: !hasShots,
+      skipReason: _skipNoShots,
+    ),
     gate('h3-structure', 'H3 首行对齐指令逐字对账，切点时刻逐个对', false, skip: true, skipReason: _skipShotLanguage),
     gate('h3-dialogue', '认领节拍的台词逐字进 H3 提示词', false, skip: true, skipReason: _skipShotLanguage),
     gate('h3-lang', 'H3 提示词语言与设定一致', false, skip: true, skipReason: _skipShotLanguage),
@@ -222,7 +254,14 @@ List<OutlineGateResult> evaluateStoryboardGates(StoryboardGateInput input) {
     ),
     gate('prompt-no-names', '视频提示词不含角色名', false, skip: true, skipReason: _skipPromptNames),
     gate('composition', '构图量化字段齐全', false, skip: true, skipReason: _skipShotLanguage),
-    gate('seedance-shot', 'Seedance 镜头正文中文非空，不写时间与协议符号', false, skip: true, skipReason: _skipShotLanguage),
+    gate(
+      'seedance-shot',
+      '镜头提示词不写时间码、镜头编号和协议符号',
+      hasShots && protocol.isEmpty,
+      detail: protocol.join('；'),
+      skip: !hasShots,
+      skipReason: _skipNoShots,
+    ),
     gate(
       // 上游门 id 为 refs；我方大纲门已占用 refs，这里改成 shot-refs 以免重名。
       'shot-refs',
@@ -235,6 +274,49 @@ List<OutlineGateResult> evaluateStoryboardGates(StoryboardGateInput input) {
     gate('shot-recipe', '引用的配方存在、必备短语进了提示词', false, skip: true, skipReason: _skipRecipe),
   ];
 }
+
+/// 景别中文词（与上游 SHOT_SIZES 的 zh 值一致）：分镜提示词里必须出现一个。
+const shotSizeWords = [
+  '大特写',
+  '特写',
+  '近景',
+  '中近景',
+  '中景',
+  '中全景',
+  '全景',
+  '远景',
+  '大全景',
+];
+
+/// 运镜中文词（与上游 H3 词表同口径）：分镜提示词里必须出现一个。
+const cameraMoveWords = [
+  '固定',
+  '推近',
+  '推进',
+  '推镜',
+  '拉远',
+  '拉出',
+  '摇镜',
+  '横移',
+  '跟拍',
+  '跟随',
+  '升降',
+  '环绕',
+  '手持',
+];
+
+/// 提示词里不许出现的写法：模型会把它当画面内容或作弊指令。
+final seedanceForbidden = <({String what, RegExp pattern})>[
+  (what: '时间码', pattern: _timecode),
+  (what: '镜头编号', pattern: _shotLabel),
+  (what: '协议符号（<> 之类）', pattern: _angleBrackets),
+  (what: '图片引用（@image 之类）', pattern: _imageRef),
+];
+
+final _timecode = RegExp(r'\b\d{1,2}:\d{2}\b');
+final _shotLabel = RegExp(r'\[Shot\s*\d+\]|镜头\s*\d+|第\s*\d+\s*镜');
+final _angleBrackets = RegExp(r'[<>]');
+final _imageRef = RegExp(r'@(image|video|audio)\b', caseSensitive: false);
 
 String _r1(double value) {
   final rounded = (value * 10).round() / 10;

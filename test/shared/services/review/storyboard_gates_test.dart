@@ -99,7 +99,7 @@ void main() {
     expect(_find(gates, 'ep-duration').status, OutlineGateStatus.pass);
     expect(_find(gates, 'cut-length').status, OutlineGateStatus.pass);
     expect(_find(gates, 'segment-id').status, OutlineGateStatus.pass);
-    expect(_find(gates, 'refs').status, OutlineGateStatus.pass);
+    expect(_find(gates, 'shot-refs').status, OutlineGateStatus.pass);
     expect(_find(gates, 'frame-prompt').status, OutlineGateStatus.pass);
   });
 
@@ -135,8 +135,66 @@ void main() {
     );
     expect(_find(gates, 'frame-prompt').failed, isTrue);
     expect(_find(gates, 'frame-prompt').detail, contains('a'));
-    expect(_find(gates, 'refs').failed, isTrue);
-    expect(_find(gates, 'refs').detail, contains('b'));
+    expect(_find(gates, 'shot-refs').failed, isTrue);
+    expect(_find(gates, 'shot-refs').detail, contains('b'));
+  });
+
+  test('提示词缺景别或缺运镜都要点名', () {
+    final gates = evaluateStoryboardGates(
+      StoryboardGateInput(
+        episodes: [
+          StoryboardGateEpisode(
+            number: 1,
+            shots: [
+              _shot(id: 'a', prompt: '茶馆内，热茶升烟'),
+              _shot(id: 'b', prompt: '中景，茶馆内，镜头推近茶碗', order: 2),
+            ],
+          ),
+        ],
+      ),
+    );
+    expect(_find(gates, 'size-phrase').failed, isTrue);
+    expect(_find(gates, 'size-phrase').detail, contains('a'));
+    expect(_find(gates, 'camera-phrase').failed, isTrue);
+    expect(_find(gates, 'camera-phrase').detail, contains('a'));
+    expect(_find(gates, 'camera-phrase').detail, isNot(contains('b')));
+  });
+
+  test('景别与运镜都写全时这两门通过', () {
+    final gates = evaluateStoryboardGates(
+      StoryboardGateInput(
+        episodes: [
+          StoryboardGateEpisode(
+            number: 1,
+            shots: [_shot(prompt: '中景，茶馆内，镜头缓慢推近茶碗')],
+          ),
+        ],
+      ),
+    );
+    expect(_find(gates, 'size-phrase').status, OutlineGateStatus.pass);
+    expect(_find(gates, 'camera-phrase').status, OutlineGateStatus.pass);
+  });
+
+  test('提示词写了时间码、镜头编号或协议符号即失败', () {
+    final gates = evaluateStoryboardGates(
+      StoryboardGateInput(
+        episodes: [
+          StoryboardGateEpisode(
+            number: 1,
+            shots: [
+              _shot(id: 'a', prompt: '中景，0:03 茶碗轻晃，镜头固定'),
+              _shot(id: 'b', prompt: '中景，[Shot 1] 茶碗轻晃，镜头固定', order: 2),
+              _shot(id: 'c', prompt: '中景，<d>茶凉了</d>，镜头固定', order: 3),
+            ],
+          ),
+        ],
+      ),
+    );
+    final gate = _find(gates, 'seedance-shot');
+    expect(gate.failed, isTrue);
+    expect(gate.detail, contains('时间码'));
+    expect(gate.detail, contains('镜头编号'));
+    expect(gate.detail, contains('协议符号'));
   });
 
   test('依赖上游结构的门保持跳过，不伪造通过', () {
