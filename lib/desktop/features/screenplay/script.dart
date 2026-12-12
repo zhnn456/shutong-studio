@@ -12,9 +12,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../../shared/database/app_database.dart';
+import '../../../shared/components/reveric_button.dart';
+import '../../../shared/localization/app_localization.dart';
+import '../../../shared/localization/locale_keys.dart';
 import '../../../shared/providers/screenplay_workspace_state_provider.dart';
+import '../../../shared/theme/theme.dart';
 import '../../../shared/widgets/screenplay/document_editor.dart';
 import 'character_picker.dart';
+import 'review_dialog.dart';
 import '../narration/button.dart';
 export 'script_status.dart';
 
@@ -54,10 +59,24 @@ class ScreenplayScriptRegion extends HookConsumerWidget {
       scope: ScreenplayEditorScope(episode, selectedSceneId: workspace.sceneId),
       registerFlush: registerFlush,
       onVisibleSceneChanged: onVisibleSceneChanged,
-      toolbarTrailingBuilder: (context, session) => NarrationButton(
-        workId: novel.id,
-        session: session,
-        sceneId: workspace.sceneId,
+      toolbarTrailingBuilder: (context, session) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          RevericButton.text(
+            key: const ValueKey('screenplay-review'),
+            size: RevericButtonSize.compact,
+            label: context.t(LocaleKeys.screenplayReviewAction),
+            icon: RevericIcons.checklist_rounded,
+            onPressed: () =>
+                showScreenplayReviewDialog(context, databasePath: path),
+          ),
+          const SizedBox(width: RevericSpacing.sm),
+          NarrationButton(
+            workId: novel.id,
+            session: session,
+            sceneId: workspace.sceneId,
+          ),
+        ],
       ),
       pickCharacter: (context, element) async {
         final box = context.findRenderObject()! as RenderBox;

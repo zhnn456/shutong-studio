@@ -724,5 +724,12 @@
   "screenplay.editing.horizontal": "Horizontal",
   "screenplay.editing.vertical": "Vertical",
   "screenplay.editing.exportWatermark": "Watermark",
-  "screenplay.editing.exportWatermarkDetail": "Show the Reveric watermark"
+  "screenplay.editing.exportWatermarkDetail": "Show the Reveric watermark",
+  "screenplay.review.action": "Checkup",
+  "screenplay.review.title": "Script checkup",
+  "screenplay.review.summary": "{passed} passed · {failed} failed · {skipped} skipped",
+  "screenplay.review.empty": "Nothing to check yet",
+  "screenplay.review.close": "Close",
+  "screenplay.review.groupOutline": "Outline",
+  "screenplay.review.groupScript": "Script"
 }

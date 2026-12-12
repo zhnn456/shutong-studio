@@ -724,5 +724,12 @@
   "screenplay.editing.horizontal": "水平",
   "screenplay.editing.vertical": "垂直",
   "screenplay.editing.exportWatermark": "水印",
-  "screenplay.editing.exportWatermarkDetail": "显示 Reveric 水印"
+  "screenplay.editing.exportWatermarkDetail": "显示 Reveric 水印",
+  "screenplay.review.action": "剧本体检",
+  "screenplay.review.title": "剧本体检",
+  "screenplay.review.summary": "通过 {passed} · 失败 {failed} · 跳过 {skipped}",
+  "screenplay.review.empty": "还没有可体检的剧本内容",
+  "screenplay.review.close": "关闭",
+  "screenplay.review.groupOutline": "大纲",
+  "screenplay.review.groupScript": "剧本"
 }

@@ -6979,4 +6979,13 @@ abstract final class LocaleKeys {
   static const toolRunEditingDuplicate = 'tool.run_editing_duplicate';
   static const toolRunEditingInspectAudio = 'tool.run_editing_inspect_audio';
   static const toolRunFfmpegInspectAudio = 'tool.run_ffmpeg_inspect_audio';
+
+  // ── 剧本体检 ──
+  static const screenplayReviewAction = 'screenplay.review.action';
+  static const screenplayReviewTitle = 'screenplay.review.title';
+  static const screenplayReviewSummary = 'screenplay.review.summary';
+  static const screenplayReviewEmpty = 'screenplay.review.empty';
+  static const screenplayReviewClose = 'screenplay.review.close';
+  static const screenplayReviewGroupOutline = 'screenplay.review.groupOutline';
+  static const screenplayReviewGroupScript = 'screenplay.review.groupScript';
 }
