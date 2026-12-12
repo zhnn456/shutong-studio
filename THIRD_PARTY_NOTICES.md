@@ -1,0 +1,38 @@
+# 第三方组件与许可声明
+
+本文件记录「书童AI写作」分发的第三方代码归属。安装包的 `licenses` 目录随包附带下列全文。
+
+## 本项目自身的许可
+
+本项目基于 `looplj/reveric`（AGPL-3.0，基线 v0.10.8 / `c665d47e`，2026-12-06 起不再跟进上游）二次开发，
+整体以 **AGPL-3.0** 分发，全文见仓库根 `LICENSE`。上游关系与冻结说明见 `UPSTREAM.md`。
+
+---
+
+## 1. shuohao-skills
+
+- 项目：`shuohao-skills`
+- 版权：Copyright 2026 烁皓
+- 许可：**Apache License 2.0**（全文：`licenses/LICENSE-Apache-2.0.txt`，归属：`licenses/NOTICE-shuohao-skills.txt`）
+- 用途：剧本大纲质量门的规则与判定口径
+
+按 Apache-2.0 第 4 条，以下文件是上述项目的**翻译改写**（JavaScript → Dart），
+已注明改动，并保留门 id 与中文标签以便与上游报告逐条对账：
+
+| 本项目文件 | 上游来源 | 改动说明 |
+| --- | --- | --- |
+| `lib/shared/services/review/outline_gates.dart` | `skills/novel-outline/scripts/novel-outline.mjs` 的 `gateReport()` | 判定逻辑改写为 Dart；输入改为本项目剧本数据结构（剧集/场次/爽点/角色/地点/道具）；新增「跳过」状态用于数据未建的字段 |
+| `lib/shared/services/review/outline_gate_loader.dart` | 同上（其输入来自 `outline.json`） | 新增：从本项目数据库装载门输入快照，本项目没有的字段一律传 `null` |
+| `test/shared/services/review/outline_gates_test.dart` | 同上（其 `selftest.mjs`） | 新增：按本项目数据形状重写的规则测试 |
+
+未搬入的部分（有意为之）：上游的 Node 运行时、`metadata.shuohao.*` 打包方式、H3/Seedance/Agnes 供应商词表。
+上游样例故事 `渡口.txt` 未随本项目分发。
+
+后续若移植 `novel-script`（剧本 10 门）、`novel-storyboard`（分镜 18 门）、`novel-art`（美术 8 门），
+在本表续行登记，同样保留门 id 与中文标签。
+
+---
+
+## 2. 待登记
+
+其余第三方依赖（Dart/Flutter 包）由 `pubspec.yaml` 管理，其许可证见各自仓库。
