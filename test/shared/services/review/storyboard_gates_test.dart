@@ -197,6 +197,110 @@ void main() {
     expect(gate.detail, contains('协议符号'));
   });
 
+  test('填了景别却没写进提示词，点名说清是哪个词', () {
+    final gates = evaluateStoryboardGates(
+      StoryboardGateInput(
+        episodes: [
+          StoryboardGateEpisode(
+            number: 1,
+            shots: [
+              StoryboardGateShot(
+                id: 'c1',
+                episodeNumber: 1,
+                seconds: 3,
+                prompt: '茶馆内，镜头固定，热茶升烟',
+                hasScene: true,
+                sortOrder: 1,
+                size: 'close',
+                camera: 'static',
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    final size = _find(gates, 'size-phrase');
+    expect(size.failed, isTrue);
+    expect(size.detail, contains('特写'));
+    expect(_find(gates, 'camera-phrase').status, OutlineGateStatus.pass);
+  });
+
+  test('同框超限且没有拆解说明即失败，写了说明就通过', () {
+    StoryboardGateInput input(String note) => StoryboardGateInput(
+      episodes: [
+        StoryboardGateEpisode(
+          number: 1,
+          shots: [
+            StoryboardGateShot(
+              id: 'c1',
+              episodeNumber: 1,
+              seconds: 3,
+              prompt: '中景，镜头固定',
+              hasScene: true,
+              sortOrder: 1,
+              onScreenCount: 5,
+              hasOnScreenData: true,
+              crowdNote: note,
+            ),
+          ],
+        ),
+      ],
+    );
+
+    final bad = _find(evaluateStoryboardGates(input('')), 'crowd');
+    expect(bad.failed, isTrue);
+    expect(bad.detail, contains('同框 5 人'));
+
+    final ok = _find(evaluateStoryboardGates(input('分两组反打')), 'crowd');
+    expect(ok.status, OutlineGateStatus.pass);
+  });
+
+  test('节拍认领：连续通过，断档与重复都要点名', () {
+    StoryboardGateShot claim(String id, int from, int to, int order) =>
+        StoryboardGateShot(
+          id: id,
+          episodeNumber: 1,
+          seconds: 3,
+          prompt: '中景，镜头固定',
+          hasScene: true,
+          sortOrder: order,
+          beatFrom: from,
+          beatTo: to,
+        );
+
+    StoryboardGateInput input(List<StoryboardGateShot> shots) =>
+        StoryboardGateInput(
+          episodes: [
+            StoryboardGateEpisode(number: 1, beatCount: 4, shots: shots),
+          ],
+        );
+
+    final ok = _find(
+      evaluateStoryboardGates(
+        input([claim('a', 1, 2, 1), claim('b', 3, 4, 2)]),
+      ),
+      'coverage',
+    );
+    expect(ok.status, OutlineGateStatus.pass);
+
+    final gap = _find(
+      evaluateStoryboardGates(
+        input([claim('a', 1, 1, 1), claim('b', 3, 4, 2)]),
+      ),
+      'coverage',
+    );
+    expect(gap.failed, isTrue);
+    expect(gap.detail, contains('第 2 拍没人认领'));
+
+    final dup = _find(
+      evaluateStoryboardGates(
+        input([claim('a', 1, 2, 1), claim('b', 2, 4, 2)]),
+      ),
+      'coverage',
+    );
+    expect(dup.failed, isTrue);
+    expect(dup.detail, contains('重复认领'));
+  });
   test('依赖上游结构的门保持跳过，不伪造通过', () {
     final gates = evaluateStoryboardGates(
       StoryboardGateInput(

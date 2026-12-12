@@ -6988,5 +6988,11 @@ abstract final class LocaleKeys {
   static const screenplayReviewClose = 'screenplay.review.close';
   static const screenplayReviewGroupOutline = 'screenplay.review.groupOutline';
   static const screenplayReviewGroupScript = 'screenplay.review.groupScript';
-  static const screenplayReviewGroupStoryboard = 'screenplay.review.groupStoryboard';
+  static const storyboardShotSize = 'screenplay.storyboard.shotSize';
+  static const storyboardCameraMove = 'screenplay.storyboard.cameraMove';
+  static const storyboardOnScreen = 'screenplay.storyboard.onScreen';
+  static const storyboardBeatFrom = 'screenplay.storyboard.beatFrom';
+  static const storyboardBeatTo = 'screenplay.storyboard.beatTo';
+  static const storyboardCrowdNote = 'screenplay.storyboard.crowdNote';
+  static const storyboardNotSet = 'screenplay.storyboard.notSet';  static const screenplayReviewGroupStoryboard = 'screenplay.review.groupStoryboard';
 }

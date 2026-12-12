@@ -22064,6 +22064,70 @@ class $ProductionClipsTable extends ProductionClips
     requiredDuringInsert: false,
     defaultValue: const Constant('720p'),
   );
+  static const VerificationMeta _shotSizeMeta = const VerificationMeta(
+    'shotSize',
+  );
+  @override
+  late final GeneratedColumn<String> shotSize = GeneratedColumn<String>(
+    'shot_size',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _cameraMoveMeta = const VerificationMeta(
+    'cameraMove',
+  );
+  @override
+  late final GeneratedColumn<String> cameraMove = GeneratedColumn<String>(
+    'camera_move',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _onScreenCharactersMeta =
+      const VerificationMeta('onScreenCharacters');
+  @override
+  late final GeneratedColumn<String> onScreenCharacters =
+      GeneratedColumn<String>(
+        'on_screen_characters',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _beatFromMeta = const VerificationMeta(
+    'beatFrom',
+  );
+  @override
+  late final GeneratedColumn<int> beatFrom = GeneratedColumn<int>(
+    'beat_from',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _beatToMeta = const VerificationMeta('beatTo');
+  @override
+  late final GeneratedColumn<int> beatTo = GeneratedColumn<int>(
+    'beat_to',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _crowdNoteMeta = const VerificationMeta(
+    'crowdNote',
+  );
+  @override
+  late final GeneratedColumn<String> crowdNote = GeneratedColumn<String>(
+    'crowd_note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _adoptedAssetIdMeta = const VerificationMeta(
     'adoptedAssetId',
   );
@@ -22135,6 +22199,12 @@ class $ProductionClipsTable extends ProductionClips
     durationMs,
     ratio,
     resolution,
+    shotSize,
+    cameraMove,
+    onScreenCharacters,
+    beatFrom,
+    beatTo,
+    crowdNote,
     adoptedAssetId,
     createdAt,
     updatedAt,
@@ -22293,6 +22363,45 @@ class $ProductionClipsTable extends ProductionClips
         resolution.isAcceptableOrUnknown(data['resolution']!, _resolutionMeta),
       );
     }
+    if (data.containsKey('shot_size')) {
+      context.handle(
+        _shotSizeMeta,
+        shotSize.isAcceptableOrUnknown(data['shot_size']!, _shotSizeMeta),
+      );
+    }
+    if (data.containsKey('camera_move')) {
+      context.handle(
+        _cameraMoveMeta,
+        cameraMove.isAcceptableOrUnknown(data['camera_move']!, _cameraMoveMeta),
+      );
+    }
+    if (data.containsKey('on_screen_characters')) {
+      context.handle(
+        _onScreenCharactersMeta,
+        onScreenCharacters.isAcceptableOrUnknown(
+          data['on_screen_characters']!,
+          _onScreenCharactersMeta,
+        ),
+      );
+    }
+    if (data.containsKey('beat_from')) {
+      context.handle(
+        _beatFromMeta,
+        beatFrom.isAcceptableOrUnknown(data['beat_from']!, _beatFromMeta),
+      );
+    }
+    if (data.containsKey('beat_to')) {
+      context.handle(
+        _beatToMeta,
+        beatTo.isAcceptableOrUnknown(data['beat_to']!, _beatToMeta),
+      );
+    }
+    if (data.containsKey('crowd_note')) {
+      context.handle(
+        _crowdNoteMeta,
+        crowdNote.isAcceptableOrUnknown(data['crowd_note']!, _crowdNoteMeta),
+      );
+    }
     if (data.containsKey('adopted_asset_id')) {
       context.handle(
         _adoptedAssetIdMeta,
@@ -22415,6 +22524,30 @@ class $ProductionClipsTable extends ProductionClips
         DriftSqlType.string,
         data['${effectivePrefix}resolution'],
       )!,
+      shotSize: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}shot_size'],
+      ),
+      cameraMove: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}camera_move'],
+      ),
+      onScreenCharacters: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}on_screen_characters'],
+      ),
+      beatFrom: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}beat_from'],
+      ),
+      beatTo: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}beat_to'],
+      ),
+      crowdNote: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}crowd_note'],
+      ),
       adoptedAssetId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}adopted_asset_id'],
@@ -22470,6 +22603,15 @@ class ProductionClipRow extends DataClass
   final String ratio;
   final String resolution;
 
+  /// 分镜质量门用的结构化字段（v4）：景别与运镜用枚举名，同框角色存 id 数组 JSON，
+  /// 节拍区间是该镜头认领的剧本节拍（1 基，闭区间），拆解说明给同框超限时用。
+  final String? shotSize;
+  final String? cameraMove;
+  final String? onScreenCharacters;
+  final int? beatFrom;
+  final int? beatTo;
+  final String? crowdNote;
+
   /// 采用的生成结果或上传素材；文件路径从资产读取。
   final String? adoptedAssetId;
   final DateTime createdAt;
@@ -22497,6 +22639,12 @@ class ProductionClipRow extends DataClass
     this.durationMs,
     required this.ratio,
     required this.resolution,
+    this.shotSize,
+    this.cameraMove,
+    this.onScreenCharacters,
+    this.beatFrom,
+    this.beatTo,
+    this.crowdNote,
     this.adoptedAssetId,
     required this.createdAt,
     required this.updatedAt,
@@ -22554,6 +22702,24 @@ class ProductionClipRow extends DataClass
     }
     map['ratio'] = Variable<String>(ratio);
     map['resolution'] = Variable<String>(resolution);
+    if (!nullToAbsent || shotSize != null) {
+      map['shot_size'] = Variable<String>(shotSize);
+    }
+    if (!nullToAbsent || cameraMove != null) {
+      map['camera_move'] = Variable<String>(cameraMove);
+    }
+    if (!nullToAbsent || onScreenCharacters != null) {
+      map['on_screen_characters'] = Variable<String>(onScreenCharacters);
+    }
+    if (!nullToAbsent || beatFrom != null) {
+      map['beat_from'] = Variable<int>(beatFrom);
+    }
+    if (!nullToAbsent || beatTo != null) {
+      map['beat_to'] = Variable<int>(beatTo);
+    }
+    if (!nullToAbsent || crowdNote != null) {
+      map['crowd_note'] = Variable<String>(crowdNote);
+    }
     if (!nullToAbsent || adoptedAssetId != null) {
       map['adopted_asset_id'] = Variable<String>(adoptedAssetId);
     }
@@ -22609,6 +22775,24 @@ class ProductionClipRow extends DataClass
           : Value(durationMs),
       ratio: Value(ratio),
       resolution: Value(resolution),
+      shotSize: shotSize == null && nullToAbsent
+          ? const Value.absent()
+          : Value(shotSize),
+      cameraMove: cameraMove == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cameraMove),
+      onScreenCharacters: onScreenCharacters == null && nullToAbsent
+          ? const Value.absent()
+          : Value(onScreenCharacters),
+      beatFrom: beatFrom == null && nullToAbsent
+          ? const Value.absent()
+          : Value(beatFrom),
+      beatTo: beatTo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(beatTo),
+      crowdNote: crowdNote == null && nullToAbsent
+          ? const Value.absent()
+          : Value(crowdNote),
       adoptedAssetId: adoptedAssetId == null && nullToAbsent
           ? const Value.absent()
           : Value(adoptedAssetId),
@@ -22647,6 +22831,14 @@ class ProductionClipRow extends DataClass
       durationMs: serializer.fromJson<int?>(json['durationMs']),
       ratio: serializer.fromJson<String>(json['ratio']),
       resolution: serializer.fromJson<String>(json['resolution']),
+      shotSize: serializer.fromJson<String?>(json['shotSize']),
+      cameraMove: serializer.fromJson<String?>(json['cameraMove']),
+      onScreenCharacters: serializer.fromJson<String?>(
+        json['onScreenCharacters'],
+      ),
+      beatFrom: serializer.fromJson<int?>(json['beatFrom']),
+      beatTo: serializer.fromJson<int?>(json['beatTo']),
+      crowdNote: serializer.fromJson<String?>(json['crowdNote']),
       adoptedAssetId: serializer.fromJson<String?>(json['adoptedAssetId']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -22680,6 +22872,12 @@ class ProductionClipRow extends DataClass
       'durationMs': serializer.toJson<int?>(durationMs),
       'ratio': serializer.toJson<String>(ratio),
       'resolution': serializer.toJson<String>(resolution),
+      'shotSize': serializer.toJson<String?>(shotSize),
+      'cameraMove': serializer.toJson<String?>(cameraMove),
+      'onScreenCharacters': serializer.toJson<String?>(onScreenCharacters),
+      'beatFrom': serializer.toJson<int?>(beatFrom),
+      'beatTo': serializer.toJson<int?>(beatTo),
+      'crowdNote': serializer.toJson<String?>(crowdNote),
       'adoptedAssetId': serializer.toJson<String?>(adoptedAssetId),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -22709,6 +22907,12 @@ class ProductionClipRow extends DataClass
     Value<int?> durationMs = const Value.absent(),
     String? ratio,
     String? resolution,
+    Value<String?> shotSize = const Value.absent(),
+    Value<String?> cameraMove = const Value.absent(),
+    Value<String?> onScreenCharacters = const Value.absent(),
+    Value<int?> beatFrom = const Value.absent(),
+    Value<int?> beatTo = const Value.absent(),
+    Value<String?> crowdNote = const Value.absent(),
     Value<String?> adoptedAssetId = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -22741,6 +22945,14 @@ class ProductionClipRow extends DataClass
     durationMs: durationMs.present ? durationMs.value : this.durationMs,
     ratio: ratio ?? this.ratio,
     resolution: resolution ?? this.resolution,
+    shotSize: shotSize.present ? shotSize.value : this.shotSize,
+    cameraMove: cameraMove.present ? cameraMove.value : this.cameraMove,
+    onScreenCharacters: onScreenCharacters.present
+        ? onScreenCharacters.value
+        : this.onScreenCharacters,
+    beatFrom: beatFrom.present ? beatFrom.value : this.beatFrom,
+    beatTo: beatTo.present ? beatTo.value : this.beatTo,
+    crowdNote: crowdNote.present ? crowdNote.value : this.crowdNote,
     adoptedAssetId: adoptedAssetId.present
         ? adoptedAssetId.value
         : this.adoptedAssetId,
@@ -22791,6 +23003,16 @@ class ProductionClipRow extends DataClass
       resolution: data.resolution.present
           ? data.resolution.value
           : this.resolution,
+      shotSize: data.shotSize.present ? data.shotSize.value : this.shotSize,
+      cameraMove: data.cameraMove.present
+          ? data.cameraMove.value
+          : this.cameraMove,
+      onScreenCharacters: data.onScreenCharacters.present
+          ? data.onScreenCharacters.value
+          : this.onScreenCharacters,
+      beatFrom: data.beatFrom.present ? data.beatFrom.value : this.beatFrom,
+      beatTo: data.beatTo.present ? data.beatTo.value : this.beatTo,
+      crowdNote: data.crowdNote.present ? data.crowdNote.value : this.crowdNote,
       adoptedAssetId: data.adoptedAssetId.present
           ? data.adoptedAssetId.value
           : this.adoptedAssetId,
@@ -22824,6 +23046,12 @@ class ProductionClipRow extends DataClass
           ..write('durationMs: $durationMs, ')
           ..write('ratio: $ratio, ')
           ..write('resolution: $resolution, ')
+          ..write('shotSize: $shotSize, ')
+          ..write('cameraMove: $cameraMove, ')
+          ..write('onScreenCharacters: $onScreenCharacters, ')
+          ..write('beatFrom: $beatFrom, ')
+          ..write('beatTo: $beatTo, ')
+          ..write('crowdNote: $crowdNote, ')
           ..write('adoptedAssetId: $adoptedAssetId, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -22855,6 +23083,12 @@ class ProductionClipRow extends DataClass
     durationMs,
     ratio,
     resolution,
+    shotSize,
+    cameraMove,
+    onScreenCharacters,
+    beatFrom,
+    beatTo,
+    crowdNote,
     adoptedAssetId,
     createdAt,
     updatedAt,
@@ -22886,6 +23120,12 @@ class ProductionClipRow extends DataClass
           other.durationMs == this.durationMs &&
           other.ratio == this.ratio &&
           other.resolution == this.resolution &&
+          other.shotSize == this.shotSize &&
+          other.cameraMove == this.cameraMove &&
+          other.onScreenCharacters == this.onScreenCharacters &&
+          other.beatFrom == this.beatFrom &&
+          other.beatTo == this.beatTo &&
+          other.crowdNote == this.crowdNote &&
           other.adoptedAssetId == this.adoptedAssetId &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
@@ -22914,6 +23154,12 @@ class ProductionClipsCompanion extends UpdateCompanion<ProductionClipRow> {
   final Value<int?> durationMs;
   final Value<String> ratio;
   final Value<String> resolution;
+  final Value<String?> shotSize;
+  final Value<String?> cameraMove;
+  final Value<String?> onScreenCharacters;
+  final Value<int?> beatFrom;
+  final Value<int?> beatTo;
+  final Value<String?> crowdNote;
   final Value<String?> adoptedAssetId;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -22941,6 +23187,12 @@ class ProductionClipsCompanion extends UpdateCompanion<ProductionClipRow> {
     this.durationMs = const Value.absent(),
     this.ratio = const Value.absent(),
     this.resolution = const Value.absent(),
+    this.shotSize = const Value.absent(),
+    this.cameraMove = const Value.absent(),
+    this.onScreenCharacters = const Value.absent(),
+    this.beatFrom = const Value.absent(),
+    this.beatTo = const Value.absent(),
+    this.crowdNote = const Value.absent(),
     this.adoptedAssetId = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -22969,6 +23221,12 @@ class ProductionClipsCompanion extends UpdateCompanion<ProductionClipRow> {
     this.durationMs = const Value.absent(),
     this.ratio = const Value.absent(),
     this.resolution = const Value.absent(),
+    this.shotSize = const Value.absent(),
+    this.cameraMove = const Value.absent(),
+    this.onScreenCharacters = const Value.absent(),
+    this.beatFrom = const Value.absent(),
+    this.beatTo = const Value.absent(),
+    this.crowdNote = const Value.absent(),
     this.adoptedAssetId = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -22999,6 +23257,12 @@ class ProductionClipsCompanion extends UpdateCompanion<ProductionClipRow> {
     Expression<int>? durationMs,
     Expression<String>? ratio,
     Expression<String>? resolution,
+    Expression<String>? shotSize,
+    Expression<String>? cameraMove,
+    Expression<String>? onScreenCharacters,
+    Expression<int>? beatFrom,
+    Expression<int>? beatTo,
+    Expression<String>? crowdNote,
     Expression<String>? adoptedAssetId,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -23028,6 +23292,13 @@ class ProductionClipsCompanion extends UpdateCompanion<ProductionClipRow> {
       if (durationMs != null) 'duration_ms': durationMs,
       if (ratio != null) 'ratio': ratio,
       if (resolution != null) 'resolution': resolution,
+      if (shotSize != null) 'shot_size': shotSize,
+      if (cameraMove != null) 'camera_move': cameraMove,
+      if (onScreenCharacters != null)
+        'on_screen_characters': onScreenCharacters,
+      if (beatFrom != null) 'beat_from': beatFrom,
+      if (beatTo != null) 'beat_to': beatTo,
+      if (crowdNote != null) 'crowd_note': crowdNote,
       if (adoptedAssetId != null) 'adopted_asset_id': adoptedAssetId,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -23058,6 +23329,12 @@ class ProductionClipsCompanion extends UpdateCompanion<ProductionClipRow> {
     Value<int?>? durationMs,
     Value<String>? ratio,
     Value<String>? resolution,
+    Value<String?>? shotSize,
+    Value<String?>? cameraMove,
+    Value<String?>? onScreenCharacters,
+    Value<int?>? beatFrom,
+    Value<int?>? beatTo,
+    Value<String?>? crowdNote,
     Value<String?>? adoptedAssetId,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
@@ -23087,6 +23364,12 @@ class ProductionClipsCompanion extends UpdateCompanion<ProductionClipRow> {
       durationMs: durationMs ?? this.durationMs,
       ratio: ratio ?? this.ratio,
       resolution: resolution ?? this.resolution,
+      shotSize: shotSize ?? this.shotSize,
+      cameraMove: cameraMove ?? this.cameraMove,
+      onScreenCharacters: onScreenCharacters ?? this.onScreenCharacters,
+      beatFrom: beatFrom ?? this.beatFrom,
+      beatTo: beatTo ?? this.beatTo,
+      crowdNote: crowdNote ?? this.crowdNote,
       adoptedAssetId: adoptedAssetId ?? this.adoptedAssetId,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -23165,6 +23448,24 @@ class ProductionClipsCompanion extends UpdateCompanion<ProductionClipRow> {
     if (resolution.present) {
       map['resolution'] = Variable<String>(resolution.value);
     }
+    if (shotSize.present) {
+      map['shot_size'] = Variable<String>(shotSize.value);
+    }
+    if (cameraMove.present) {
+      map['camera_move'] = Variable<String>(cameraMove.value);
+    }
+    if (onScreenCharacters.present) {
+      map['on_screen_characters'] = Variable<String>(onScreenCharacters.value);
+    }
+    if (beatFrom.present) {
+      map['beat_from'] = Variable<int>(beatFrom.value);
+    }
+    if (beatTo.present) {
+      map['beat_to'] = Variable<int>(beatTo.value);
+    }
+    if (crowdNote.present) {
+      map['crowd_note'] = Variable<String>(crowdNote.value);
+    }
     if (adoptedAssetId.present) {
       map['adopted_asset_id'] = Variable<String>(adoptedAssetId.value);
     }
@@ -23207,6 +23508,12 @@ class ProductionClipsCompanion extends UpdateCompanion<ProductionClipRow> {
           ..write('durationMs: $durationMs, ')
           ..write('ratio: $ratio, ')
           ..write('resolution: $resolution, ')
+          ..write('shotSize: $shotSize, ')
+          ..write('cameraMove: $cameraMove, ')
+          ..write('onScreenCharacters: $onScreenCharacters, ')
+          ..write('beatFrom: $beatFrom, ')
+          ..write('beatTo: $beatTo, ')
+          ..write('crowdNote: $crowdNote, ')
           ..write('adoptedAssetId: $adoptedAssetId, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -34507,6 +34814,12 @@ typedef $$ProductionClipsTableCreateCompanionBuilder =
       Value<int?> durationMs,
       Value<String> ratio,
       Value<String> resolution,
+      Value<String?> shotSize,
+      Value<String?> cameraMove,
+      Value<String?> onScreenCharacters,
+      Value<int?> beatFrom,
+      Value<int?> beatTo,
+      Value<String?> crowdNote,
       Value<String?> adoptedAssetId,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
@@ -34536,6 +34849,12 @@ typedef $$ProductionClipsTableUpdateCompanionBuilder =
       Value<int?> durationMs,
       Value<String> ratio,
       Value<String> resolution,
+      Value<String?> shotSize,
+      Value<String?> cameraMove,
+      Value<String?> onScreenCharacters,
+      Value<int?> beatFrom,
+      Value<int?> beatTo,
+      Value<String?> crowdNote,
       Value<String?> adoptedAssetId,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
@@ -34659,6 +34978,36 @@ class $$ProductionClipsTableFilterComposer
 
   ColumnFilters<String> get resolution => $composableBuilder(
     column: $table.resolution,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get shotSize => $composableBuilder(
+    column: $table.shotSize,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get cameraMove => $composableBuilder(
+    column: $table.cameraMove,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get onScreenCharacters => $composableBuilder(
+    column: $table.onScreenCharacters,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get beatFrom => $composableBuilder(
+    column: $table.beatFrom,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get beatTo => $composableBuilder(
+    column: $table.beatTo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get crowdNote => $composableBuilder(
+    column: $table.crowdNote,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -34797,6 +35146,36 @@ class $$ProductionClipsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get shotSize => $composableBuilder(
+    column: $table.shotSize,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get cameraMove => $composableBuilder(
+    column: $table.cameraMove,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get onScreenCharacters => $composableBuilder(
+    column: $table.onScreenCharacters,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get beatFrom => $composableBuilder(
+    column: $table.beatFrom,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get beatTo => $composableBuilder(
+    column: $table.beatTo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get crowdNote => $composableBuilder(
+    column: $table.crowdNote,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get adoptedAssetId => $composableBuilder(
     column: $table.adoptedAssetId,
     builder: (column) => ColumnOrderings(column),
@@ -34910,6 +35289,28 @@ class $$ProductionClipsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get shotSize =>
+      $composableBuilder(column: $table.shotSize, builder: (column) => column);
+
+  GeneratedColumn<String> get cameraMove => $composableBuilder(
+    column: $table.cameraMove,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get onScreenCharacters => $composableBuilder(
+    column: $table.onScreenCharacters,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get beatFrom =>
+      $composableBuilder(column: $table.beatFrom, builder: (column) => column);
+
+  GeneratedColumn<int> get beatTo =>
+      $composableBuilder(column: $table.beatTo, builder: (column) => column);
+
+  GeneratedColumn<String> get crowdNote =>
+      $composableBuilder(column: $table.crowdNote, builder: (column) => column);
+
   GeneratedColumn<String> get adoptedAssetId => $composableBuilder(
     column: $table.adoptedAssetId,
     builder: (column) => column,
@@ -34984,6 +35385,12 @@ class $$ProductionClipsTableTableManager
                 Value<int?> durationMs = const Value.absent(),
                 Value<String> ratio = const Value.absent(),
                 Value<String> resolution = const Value.absent(),
+                Value<String?> shotSize = const Value.absent(),
+                Value<String?> cameraMove = const Value.absent(),
+                Value<String?> onScreenCharacters = const Value.absent(),
+                Value<int?> beatFrom = const Value.absent(),
+                Value<int?> beatTo = const Value.absent(),
+                Value<String?> crowdNote = const Value.absent(),
                 Value<String?> adoptedAssetId = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -35011,6 +35418,12 @@ class $$ProductionClipsTableTableManager
                 durationMs: durationMs,
                 ratio: ratio,
                 resolution: resolution,
+                shotSize: shotSize,
+                cameraMove: cameraMove,
+                onScreenCharacters: onScreenCharacters,
+                beatFrom: beatFrom,
+                beatTo: beatTo,
+                crowdNote: crowdNote,
                 adoptedAssetId: adoptedAssetId,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -35041,6 +35454,12 @@ class $$ProductionClipsTableTableManager
                 Value<int?> durationMs = const Value.absent(),
                 Value<String> ratio = const Value.absent(),
                 Value<String> resolution = const Value.absent(),
+                Value<String?> shotSize = const Value.absent(),
+                Value<String?> cameraMove = const Value.absent(),
+                Value<String?> onScreenCharacters = const Value.absent(),
+                Value<int?> beatFrom = const Value.absent(),
+                Value<int?> beatTo = const Value.absent(),
+                Value<String?> crowdNote = const Value.absent(),
                 Value<String?> adoptedAssetId = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -35068,6 +35487,12 @@ class $$ProductionClipsTableTableManager
                 durationMs: durationMs,
                 ratio: ratio,
                 resolution: resolution,
+                shotSize: shotSize,
+                cameraMove: cameraMove,
+                onScreenCharacters: onScreenCharacters,
+                beatFrom: beatFrom,
+                beatTo: beatTo,
+                crowdNote: crowdNote,
                 adoptedAssetId: adoptedAssetId,
                 createdAt: createdAt,
                 updatedAt: updatedAt,

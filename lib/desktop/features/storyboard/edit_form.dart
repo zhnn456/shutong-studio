@@ -11,6 +11,8 @@
 // 遵循的 Rules:
 //   .agents/rules/hooks.md
 //   .agents/rules/form.md
+import 'dart:convert';
+
 import '../../../shared/hooks/use_ai_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -28,6 +30,7 @@ import '../../../shared/providers/novel_providers.dart';
 import '../../../shared/providers/storyboard.dart';
 import '../../../shared/services/storyboard/edit_orchestrator.dart';
 import '../../../shared/services/storyboard/service.dart';
+import '../../../shared/services/review/storyboard_gates.dart';
 import '../../../shared/theme/theme.dart';
 import 'support.dart';
 
@@ -42,7 +45,13 @@ enum ShotField<T> implements FieldSchema {
   mode<String>(),
   duration<String>(),
   ratio<String>(),
-  resolution<String>();
+  resolution<String>(),
+  shotSize<String>(),
+  cameraMove<String>(),
+  onScreen<String>(),
+  beatFrom<String>(),
+  beatTo<String>(),
+  crowdNote<String>();
 
   const ShotField();
   @override
@@ -88,6 +97,12 @@ class ShotEditForm extends HookConsumerWidget {
         ShotField.ratio: shot?.ratio ?? production?.ratio ?? '16:9',
         ShotField.resolution:
             shot?.resolution ?? production?.resolution ?? '720p',
+        ShotField.shotSize: shot?.shotSize ?? '',
+        ShotField.cameraMove: shot?.cameraMove ?? '',
+        ShotField.onScreen: _onScreenCountOf(shot?.onScreenCharacters),
+        ShotField.beatFrom: shot?.beatFrom?.toString() ?? '',
+        ShotField.beatTo: shot?.beatTo?.toString() ?? '',
+        ShotField.crowdNote: shot?.crowdNote ?? '',
       },
       keys: [shot?.id, production?.id, sceneId],
     );
@@ -128,6 +143,13 @@ class ShotEditForm extends HookConsumerWidget {
               'duration_ms': duration == null
                   ? null
                   : (duration * 1000).round(),
+            'shot_size': _emptyToNull(text(ShotField.shotSize)),
+            'camera_move': _emptyToNull(text(ShotField.cameraMove)),
+            'on_screen_characters':
+                _onScreenPayload(text(ShotField.onScreen)),
+            'beat_from': int.tryParse(text(ShotField.beatFrom).trim()),
+            'beat_to': int.tryParse(text(ShotField.beatTo).trim()),
+            'crowd_note': _emptyToNull(text(ShotField.crowdNote)),
             'resolution': text(ShotField.resolution),
           });
           if (shot == null) {
@@ -316,6 +338,50 @@ class ShotEditForm extends HookConsumerWidget {
                       ]),
                     if (!image)
                       input(ShotField.duration, LocaleKeys.storyboardDuration),
+                    // 分镜标注：景别与运镜必须同时写进提示词，体检才认。
+                    if (!image)
+                      select(
+                        ShotField.shotSize,
+                        LocaleKeys.storyboardShotSize,
+                        [
+                          RevericSelectItem(
+                            value: '',
+                            label: context.t(LocaleKeys.storyboardNotSet),
+                          ),
+                          for (final entry in shotSizes.entries)
+                            RevericSelectItem(
+                              value: entry.key,
+                              label: entry.value,
+                            ),
+                        ],
+                      ),
+                    if (!image)
+                      select(
+                        ShotField.cameraMove,
+                        LocaleKeys.storyboardCameraMove,
+                        [
+                          RevericSelectItem(
+                            value: '',
+                            label: context.t(LocaleKeys.storyboardNotSet),
+                          ),
+                          for (final entry in cameraMoves.entries)
+                            RevericSelectItem(
+                              value: entry.key,
+                              label: entry.value,
+                            ),
+                        ],
+                      ),
+                    if (!image)
+                      input(
+                        ShotField.onScreen,
+                        LocaleKeys.storyboardOnScreen,
+                      ),
+                    if (!image)
+                      input(ShotField.beatFrom, LocaleKeys.storyboardBeatFrom),
+                    if (!image)
+                      input(ShotField.beatTo, LocaleKeys.storyboardBeatTo),
+                    if (!image)
+                      input(ShotField.crowdNote, LocaleKeys.storyboardCrowdNote),
                     input(
                       ShotField.resolution,
                       LocaleKeys.storyboardResolution,
@@ -365,4 +431,39 @@ class ShotEditForm extends HookConsumerWidget {
       ),
     );
   }
+}
+
+/// 空字符串当作没填，库里存 null。
+String? _emptyToNull(String value) {
+  final trimmed = value.trim();
+  return trimmed.isEmpty ? null : trimmed;
+}
+
+/// 同框人数存成 {"count": N}，够体检判同框超限；坏值当没填。
+String? _onScreenPayload(String value) {
+  final count = int.tryParse(value.trim());
+  if (count == null || count <= 0) {
+    return null;
+  }
+  return jsonEncode({'count': count});
+}
+
+/// 从库里读回同框人数，兼容裸 id 数组的旧写法。
+String _onScreenCountOf(String? raw) {
+  if (raw == null || raw.trim().isEmpty) {
+    return '';
+  }
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is Map && decoded['count'] is int) {
+      return '${decoded['count']}';
+    }
+    if (decoded is List) {
+      final count = decoded.whereType<String>().where((id) => id.trim().isNotEmpty).length;
+      return count == 0 ? '' : '$count';
+    }
+  } on FormatException {
+    return '';
+  }
+  return '';
 }

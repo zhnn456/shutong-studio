@@ -1543,6 +1543,15 @@ class ProductionClips extends Table {
   TextColumn get ratio => text().withDefault(const Constant('9:16'))();
   TextColumn get resolution => text().withDefault(const Constant('720p'))();
 
+  /// 分镜质量门用的结构化字段（v4）：景别与运镜用枚举名，同框角色存 id 数组 JSON，
+  /// 节拍区间是该镜头认领的剧本节拍（1 基，闭区间），拆解说明给同框超限时用。
+  TextColumn get shotSize => text().nullable()();
+  TextColumn get cameraMove => text().nullable()();
+  TextColumn get onScreenCharacters => text().nullable()();
+  IntColumn get beatFrom => integer().nullable()();
+  IntColumn get beatTo => integer().nullable()();
+  TextColumn get crowdNote => text().nullable()();
+
   /// 采用的生成结果或上传素材；文件路径从资产读取。
   TextColumn get adoptedAssetId => text().nullable()();
   DateTimeColumn get createdAt =>
@@ -1673,7 +1682,7 @@ class NovelContentDatabase extends _$NovelContentDatabase {
 
   late final chapterDao = ChapterDao(this);
 
-  static const currentSchemaVersion = 3;
+  static const currentSchemaVersion = 4;
 
   @override
   int get schemaVersion => currentSchemaVersion;
@@ -1709,6 +1718,19 @@ class NovelContentDatabase extends _$NovelContentDatabase {
           screenplayEpisodes,
           screenplayEpisodes.targetSeconds,
         );
+      }
+    if (from < 4) {
+        // 分镜质量门的结构化字段：老库一律补空列，不猜测已有镜头的景别/运镜。
+        for (final column in [
+          productionClips.shotSize,
+          productionClips.cameraMove,
+          productionClips.onScreenCharacters,
+          productionClips.beatFrom,
+          productionClips.beatTo,
+          productionClips.crowdNote,
+        ]) {
+          await migrator.addColumnIfMissing(productionClips, column);
+        }
       }
     },
     onCreate: (migrator) async {

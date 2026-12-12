@@ -270,6 +270,12 @@ class StoryboardService {
     'generate_audio': row.generateAudio,
     'ratio': row.ratio,
     'resolution': row.resolution,
+    'shot_size': row.shotSize,
+    'camera_move': row.cameraMove,
+    'on_screen_characters': row.onScreenCharacters,
+    'beat_from': row.beatFrom,
+    'beat_to': row.beatTo,
+    'crowd_note': row.crowdNote,
   };
 
   Future<ProductionClipRow> create(
@@ -749,6 +755,35 @@ class StoryboardService {
       ),
       ratio: Value(values['ratio'] as String),
       resolution: Value(values['resolution'] as String),
+      // 分镜质量门的结构化标注：缺省沿用旧值，显式传 null 才是清空。
+      shotSize: Value(
+        values.containsKey('shot_size')
+            ? values['shot_size'] as String?
+            : previous?.shotSize,
+      ),
+      cameraMove: Value(
+        values.containsKey('camera_move')
+            ? values['camera_move'] as String?
+            : previous?.cameraMove,
+      ),
+      onScreenCharacters: Value(
+        values.containsKey('on_screen_characters')
+            ? values['on_screen_characters'] as String?
+            : previous?.onScreenCharacters,
+      ),
+      beatFrom: Value(
+        values.containsKey('beat_from')
+            ? values['beat_from'] as int?
+            : previous?.beatFrom,
+      ),
+      beatTo: Value(
+        values.containsKey('beat_to') ? values['beat_to'] as int? : previous?.beatTo,
+      ),
+      crowdNote: Value(
+        values.containsKey('crowd_note')
+            ? values['crowd_note'] as String?
+            : previous?.crowdNote,
+      ),
       updatedAt: Value(DateTime.now()),
     );
     if (creating) {
