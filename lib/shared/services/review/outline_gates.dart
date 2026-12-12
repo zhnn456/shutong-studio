@@ -408,7 +408,7 @@ List<OutlineGateResult> evaluateOutlineGates(OutlineGateInput input) {
 
   // G5 第 1 集有钩子。钩子字段未建时跳过。
   if (episodes.isEmpty) {
-    passOrFail('ep1-hook', '第 1 集有钩子', false);
+    passOrFail('ep1-hook', '第 1 集有钩子', false, '还没有剧集数据');
   } else if (episodes.every((e) => e.hook == null)) {
     add('ep1-hook', '第 1 集有钩子', OutlineGateStatus.skipped, '本集数据未建钩子字段');
   } else {
@@ -416,6 +416,7 @@ List<OutlineGateResult> evaluateOutlineGates(OutlineGateInput input) {
       'ep1-hook',
       '第 1 集有钩子',
       (episodes.first.hook ?? '').trim().isNotEmpty,
+      '第 1 集的钩子为空',
     );
   }
 

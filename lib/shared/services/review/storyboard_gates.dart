@@ -224,7 +224,8 @@ List<OutlineGateResult> evaluateStoryboardGates(StoryboardGateInput input) {
     gate('composition', '构图量化字段齐全', false, skip: true, skipReason: _skipShotLanguage),
     gate('seedance-shot', 'Seedance 镜头正文中文非空，不写时间与协议符号', false, skip: true, skipReason: _skipShotLanguage),
     gate(
-      'refs',
+      // 上游门 id 为 refs；我方大纲门已占用 refs，这里改成 shot-refs 以免重名。
+      'shot-refs',
       '镜头都挂在具体场次上',
       hasShots && noScene.isEmpty,
       detail: hasShots ? noScene.join('；') : '',

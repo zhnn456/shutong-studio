@@ -1,0 +1,20 @@
+﻿书童AI写作 —— 许可与来源声明
+
+一、本项目整体许可
+本软件以 GNU Affero General Public License v3.0（AGPL-3.0）分发。
+它以开源项目 looplj/reveric 为基线二次开发，基线版本 v0.10.8（提交 c665d47e），
+自 2026-12-06 起不再跟进上游，后续版本均由本软件自行维护。
+完整许可全文见安装目录 licenses\LICENSE-AGPL-3.0.txt。
+
+二、随包分发的第三方代码
+本软件包含由 shuohao-skills 改写而来的质量门规则代码
+（Copyright 2026 烁皓，Apache License 2.0，已按该许可第 4 条注明改动）。
+对应许可全文与归属声明见 licenses\LICENSE-Apache-2.0.txt 与
+licenses\NOTICE-shuohao-skills.txt，全部第三方归属见 licenses\THIRD_PARTY_NOTICES.md。
+使用 shuohao-skills 的名称仅用于说明来源，不代表其作者对本软件提供任何背书或担保。
+
+三、关于上游不再跟进
+本软件与 looplj/reveric 上游代码库已停止同步，上游后续版本与本软件无关。
+遇到问题请向本软件维护者反馈，不要向上游项目提交本软件的缺陷。
+
+点击“我接受”表示你已阅读并同意上述许可条款。
