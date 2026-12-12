@@ -1,0 +1,243 @@
+// 职责: 分镜质量门 —— 判定「镜头是否成片可用」的一组纯函数。
+//
+// 来源与改动声明（Apache-2.0，详见 THIRD_PARTY_NOTICES.md）：
+//   规则思路与阈值取自 shuohao-skills / skills/novel-storyboard/scripts/
+//   novel-storyboard.mjs 的 gateReport()（Copyright 2026 烁皓，Apache-2.0）。
+//   改动：JS→Dart 重写；输入从 storyboard.json（含 segment / h3Prompt / 配方卡）
+//   改为我方生产库里的镜头行（production_clips，一条视频镜头=一个分镜）。
+//   依赖 H3 提示词结构、配方卡库、景别/运镜枚举的 13 门在我方暂无数据源，
+//   统一按 skipped 返回并说明原因，不伪造通过。
+//
+// 关联文件:
+//   lib/shared/services/review/storyboard_gate_loader.dart
+//   lib/shared/services/review/outline_gates.dart
+//   THIRD_PARTY_NOTICES.md
+
+import 'outline_gates.dart';
+
+/// 分镜门用到的阈值。默认值与上游一致。
+class StoryboardGateThresholds {
+  const StoryboardGateThresholds({
+    this.minCutSeconds = 2,
+    this.maxCutSeconds = 5,
+    this.maxSegmentSeconds = 15,
+    this.tolerance = .15,
+  });
+
+  /// 单个分镜下限 / 上限（秒）。3 秒左右是短剧的呼吸。
+  final double minCutSeconds;
+  final double maxCutSeconds;
+
+  /// 视频模型单段生成上限（秒）。
+  final double maxSegmentSeconds;
+
+  /// 每集总时长对剧本目标的容差。
+  final double tolerance;
+}
+
+/// 一条镜头（对应 production_clips 的一行，kind = 'video' 才算分镜）。
+class StoryboardGateShot {
+  const StoryboardGateShot({
+    required this.id,
+    required this.episodeNumber,
+    required this.seconds,
+    required this.prompt,
+    required this.hasScene,
+    required this.sortOrder,
+  });
+
+  final String id;
+  final int episodeNumber;
+  final double? seconds;
+  final String prompt;
+
+  /// 是否挂到了具体场次。
+  final bool hasScene;
+  final int? sortOrder;
+}
+
+class StoryboardGateEpisode {
+  const StoryboardGateEpisode({
+    required this.number,
+    required this.shots,
+    this.targetSeconds,
+  });
+
+  final int number;
+  final List<StoryboardGateShot> shots;
+  final int? targetSeconds;
+}
+
+class StoryboardGateInput {
+  const StoryboardGateInput({
+    required this.episodes,
+    this.thresholds = const StoryboardGateThresholds(),
+  });
+
+  final List<StoryboardGateEpisode> episodes;
+  final StoryboardGateThresholds thresholds;
+
+  List<StoryboardGateShot> get allShots =>
+      [for (final episode in episodes) ...episode.shots];
+}
+
+const _skipBeatClaim = '分镜未记录节拍区间，本门待分镜数据结构接入';
+const _skipSegment = '我方镜头按条生产，没有“多段”结构，本门不适用';
+const _skipDialogue = '分镜未记录台词秒数，本门待分镜数据结构接入';
+const _skipCrowd = '镜头只记录单个角色引用，没有同框人数，本门待数据结构接入';
+const _skipShotLanguage = '分镜未记录景别/运镜枚举与 H3 提示词，本门待数据结构接入';
+const _skipRecipe = '未挂载镜头配方卡库，本门待配方库接入';
+const _skipPromptNames = '我方分镜提示词按角色名引用设定图，与上游口径相反，本门不适用';
+const _skipNoShots = '还没有视频分镜';
+
+/// 判定一整部分镜，返回与上游同序的 18 门。
+List<OutlineGateResult> evaluateStoryboardGates(StoryboardGateInput input) {
+  final thresholds = input.thresholds;
+  final episodes = input.episodes;
+  final shots = input.allShots;
+
+  final tooLong = <String>[];
+  final duration = <String>[];
+  final emptyPrompt = <String>[];
+  final noScene = <String>[];
+  final order = <String>[];
+
+  for (final shot in shots) {
+    final label = 'E${shot.episodeNumber.toString().padLeft(2, '0')}';
+    final seconds = shot.seconds;
+    if (seconds == null || seconds < thresholds.minCutSeconds || seconds > thresholds.maxCutSeconds) {
+      final value = seconds == null ? '未填时长' : '${_r1(seconds)} 秒';
+      tooLong.add('$label ${shot.id} $value');
+    }
+    if (shot.prompt.trim().isEmpty) {
+      emptyPrompt.add('$label ${shot.id}');
+    }
+    if (!shot.hasScene) {
+      noScene.add('$label ${shot.id} 未挂场次');
+    }
+  }
+
+  for (final episode in episodes) {
+    final label = 'E${episode.number.toString().padLeft(2, '0')}';
+    // 镜头顺序：同一集内 sortOrder 必须 1..n 连号，否则时间线会错位。
+    final orders = episode.shots
+        .map((shot) => shot.sortOrder)
+        .whereType<int>()
+        .toList()
+      ..sort();
+    if (episode.shots.isNotEmpty && orders.length != episode.shots.length) {
+      order.add('$label 有镜头没排顺序');
+    } else if (orders.isNotEmpty) {
+      for (var i = 0; i < orders.length; i++) {
+        if (orders[i] != i + 1) {
+          order.add('$label 第 ${i + 1} 镜的顺序应为 ${i + 1}，实际 ${orders[i]}');
+          break;
+        }
+      }
+    }
+    final target = episode.targetSeconds;
+    if (target == null || target <= 0) {
+      continue;
+    }
+    final total = episode.shots.fold<double>(0, (sum, shot) => sum + (shot.seconds ?? 0));
+    final low = target * (1 - thresholds.tolerance);
+    final high = target * (1 + thresholds.tolerance);
+    if (total <= 0) {
+      duration.add('$label 还没有可用的镜头时长');
+    } else if (total < low) {
+      duration.add('$label 欠 ${_r1(low - total)} 秒（${_r1(total)}s / 目标 ${target}s）');
+    } else if (total > high) {
+      duration.add('$label 超 ${_r1(total - high)} 秒（${_r1(total)}s / 目标 ${target}s）');
+    }
+  }
+
+  final hasShots = shots.isNotEmpty;
+  final hasDurationSource = episodes.any(
+    (episode) => (episode.targetSeconds ?? 0) > 0 && episode.shots.isNotEmpty,
+  );
+
+  OutlineGateResult gate(
+    String id,
+    String label,
+    bool ok, {
+    String detail = '',
+    String skipReason = '',
+    bool skip = false,
+  }) => OutlineGateResult(
+    id: id,
+    label: label,
+    status: skip
+        ? OutlineGateStatus.skipped
+        : (ok ? OutlineGateStatus.pass : OutlineGateStatus.fail),
+    detail: skip ? skipReason : detail,
+  );
+
+  return [
+    gate('coverage', '剧本节拍被恰好一次、按顺序、连续认领（分镜级）', false, skip: true, skipReason: _skipBeatClaim),
+    gate(
+      'segment-cap',
+      '每段 0 < 总秒数 ≤ ${_r1(thresholds.maxSegmentSeconds)}（一次生成的上限）',
+      false,
+      skip: true,
+      skipReason: _skipSegment,
+    ),
+    gate(
+      'cut-length',
+      '每个分镜 ${_r1(thresholds.minCutSeconds)}–${_r1(thresholds.maxCutSeconds)} 秒——短剧的注意力节奏',
+      hasShots && tooLong.isEmpty,
+      detail: hasShots ? tooLong.join('；') : '',
+      skip: !hasShots,
+      skipReason: _skipNoShots,
+    ),
+    gate('dialogue-fit', '认领节拍的台词装得进分镜秒数', false, skip: true, skipReason: _skipDialogue),
+    gate(
+      'ep-duration',
+      '每集总时长在剧本目标 ±${(thresholds.tolerance * 100).round()}% 内',
+      hasDurationSource && duration.isEmpty,
+      detail: duration.join('；'),
+      skip: !hasDurationSource,
+      skipReason: '剧本未设每集时长目标',
+    ),
+    gate('crowd', '单个分镜同框不超过上限，超了必须带拆解说明', false, skip: true, skipReason: _skipCrowd),
+    gate(
+      'segment-id',
+      '每集镜头顺序连号，不乱序',
+      hasShots && order.isEmpty,
+      detail: hasShots ? order.join('；') : '',
+      skip: !hasShots,
+      skipReason: _skipNoShots,
+    ),
+    gate('size-phrase', '景别中文词写进分镜图提示词', false, skip: true, skipReason: _skipShotLanguage),
+    gate('camera-phrase', '运镜用官方词表，且出现在自己的镜头段落里', false, skip: true, skipReason: _skipShotLanguage),
+    gate('h3-structure', 'H3 首行对齐指令逐字对账，切点时刻逐个对', false, skip: true, skipReason: _skipShotLanguage),
+    gate('h3-dialogue', '认领节拍的台词逐字进 H3 提示词', false, skip: true, skipReason: _skipShotLanguage),
+    gate('h3-lang', 'H3 提示词语言与设定一致', false, skip: true, skipReason: _skipShotLanguage),
+    gate(
+      'frame-prompt',
+      '每个镜头都有出图/出视频提示词',
+      hasShots && emptyPrompt.isEmpty,
+      detail: hasShots ? '这些镜头还没有提示词：${emptyPrompt.join('、')}' : '',
+      skip: !hasShots,
+      skipReason: _skipNoShots,
+    ),
+    gate('prompt-no-names', '视频提示词不含角色名', false, skip: true, skipReason: _skipPromptNames),
+    gate('composition', '构图量化字段齐全', false, skip: true, skipReason: _skipShotLanguage),
+    gate('seedance-shot', 'Seedance 镜头正文中文非空，不写时间与协议符号', false, skip: true, skipReason: _skipShotLanguage),
+    gate(
+      'refs',
+      '镜头都挂在具体场次上',
+      hasShots && noScene.isEmpty,
+      detail: hasShots ? noScene.join('；') : '',
+      skip: !hasShots,
+      skipReason: _skipNoShots,
+    ),
+    gate('shot-recipe', '引用的配方存在、必备短语进了提示词', false, skip: true, skipReason: _skipRecipe),
+  ];
+}
+
+String _r1(double value) {
+  final rounded = (value * 10).round() / 10;
+  return rounded == rounded.roundToDouble()
+      ? rounded.toStringAsFixed(0)
+      : rounded.toStringAsFixed(1);
+}

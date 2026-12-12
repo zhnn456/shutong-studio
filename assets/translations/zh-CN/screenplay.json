@@ -731,5 +731,6 @@
   "screenplay.review.empty": "还没有可体检的剧本内容",
   "screenplay.review.close": "关闭",
   "screenplay.review.groupOutline": "大纲",
-  "screenplay.review.groupScript": "剧本"
+  "screenplay.review.groupScript": "剧本",
+  "screenplay.review.groupStoryboard": "分镜"
 }

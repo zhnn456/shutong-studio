@@ -24,12 +24,18 @@
 | `lib/shared/services/review/outline_gates.dart` | `skills/novel-outline/scripts/novel-outline.mjs` 的 `gateReport()` | 判定逻辑改写为 Dart；输入改为本项目剧本数据结构（剧集/场次/爽点/角色/地点/道具）；新增「跳过」状态用于数据未建的字段 |
 | `lib/shared/services/review/outline_gate_loader.dart` | 同上（其输入来自 `outline.json`） | 新增：从本项目数据库装载门输入快照，本项目没有的字段一律传 `null` |
 | `test/shared/services/review/outline_gates_test.dart` | 同上（其 `selftest.mjs`） | 新增：按本项目数据形状重写的规则测试 |
+| `lib/shared/services/review/script_gates.dart` | `skills/novel-script/scripts/novel-script.mjs` 的 `gateReport()` | 判定逻辑改写为 Dart；台词秒数按「非空白字符 ÷ 4.5」确定性折算；新增「跳过」状态 |
+| `lib/shared/services/review/script_gate_loader.dart` | 同上（其输入来自 `script.json`） | 新增：从本项目数据库装载剧本门输入（含说话人回溯、场号排队） |
+| `test/shared/services/review/script_gates_test.dart` | 同上（其 `selftest.mjs`） | 新增：按本项目数据形状重写的规则测试 |
+| `lib/shared/services/review/storyboard_gates.dart` | `skills/novel-storyboard/scripts/novel-storyboard.mjs` 的 `gateReport()` | 判定逻辑改写为 Dart；输入改为生产库镜头行（一条视频镜头＝一个分镜）；依赖 H3 提示词结构、配方卡库、景别/运镜枚举的 13 门无数据源，统一返回「跳过」并说明原因 |
+| `lib/shared/services/review/storyboard_gate_loader.dart` | 同上（其输入来自 `storyboard.json`） | 新增：从 `production_clips` + `screenplay_episodes` 装配门输入 |
+| `test/shared/services/review/storyboard_gates_test.dart` | 同上（其 `selftest.mjs`） | 新增：按本项目数据形状重写的规则测试 |
 
 未搬入的部分（有意为之）：上游的 Node 运行时、`metadata.shuohao.*` 打包方式、H3/Seedance/Agnes 供应商词表。
 上游样例故事 `渡口.txt` 未随本项目分发。
 
-后续若移植 `novel-script`（剧本 10 门）、`novel-storyboard`（分镜 18 门）、`novel-art`（美术 8 门），
-在本表续行登记，同样保留门 id 与中文标签。
+`novel-art`（美术 8 门）未移植：其输入是 `art.json`（场景/道具设定图提示词），
+本项目暂无对应数据结构，强行搬入只会长期显示「跳过」，故留待美术设定模块建成后再评估。
 
 ---
 

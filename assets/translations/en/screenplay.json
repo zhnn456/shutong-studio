@@ -731,5 +731,6 @@
   "screenplay.review.empty": "Nothing to check yet",
   "screenplay.review.close": "Close",
   "screenplay.review.groupOutline": "Outline",
-  "screenplay.review.groupScript": "Script"
+  "screenplay.review.groupScript": "Script",
+  "screenplay.review.groupStoryboard": "Storyboard"
 }

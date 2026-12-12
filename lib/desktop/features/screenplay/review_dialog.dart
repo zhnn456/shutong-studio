@@ -24,6 +24,8 @@ import '../../../shared/services/review/outline_gate_loader.dart';
 import '../../../shared/services/review/outline_gates.dart';
 import '../../../shared/services/review/script_gate_loader.dart';
 import '../../../shared/services/review/script_gates.dart';
+import '../../../shared/services/review/storyboard_gate_loader.dart';
+import '../../../shared/services/review/storyboard_gates.dart';
 import '../../../shared/theme/theme.dart';
 
 Future<void> showScreenplayReviewDialog(
@@ -45,12 +47,14 @@ class ScreenplayReviewResult {
   const ScreenplayReviewResult({
     required this.outline,
     required this.script,
+    required this.storyboard,
   });
 
   final List<OutlineGateResult> outline;
   final List<OutlineGateResult> script;
+  final List<OutlineGateResult> storyboard;
 
-  List<OutlineGateResult> get all => [...outline, ...script];
+  List<OutlineGateResult> get all => [...outline, ...script, ...storyboard];
 
   int get total => all.length;
   int get failures => all.where((gate) => gate.failed).length;
@@ -83,7 +87,14 @@ class _ScreenplayReviewPanelState extends ConsumerState<ScreenplayReviewPanel> {
     final script = evaluateScriptGates(
       await ScriptGateSource(database).load(root.id),
     );
-    return ScreenplayReviewResult(outline: outline, script: script);
+    final storyboard = evaluateStoryboardGates(
+      await StoryboardGateSource(database).load(root.id),
+    );
+    return ScreenplayReviewResult(
+      outline: outline,
+      script: script,
+      storyboard: storyboard,
+    );
   }
 
   @override
@@ -189,6 +200,12 @@ class _ScreenplayReviewPanelState extends ConsumerState<ScreenplayReviewPanel> {
           context,
           context.t(LocaleKeys.screenplayReviewGroupScript),
           result.script,
+        ),
+        const SizedBox(height: RevericSpacing.xl),
+        _buildGroup(
+          context,
+          context.t(LocaleKeys.screenplayReviewGroupStoryboard),
+          result.storyboard,
         ),
       ],
     );

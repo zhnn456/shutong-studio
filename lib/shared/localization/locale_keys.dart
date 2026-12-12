@@ -6988,4 +6988,5 @@ abstract final class LocaleKeys {
   static const screenplayReviewClose = 'screenplay.review.close';
   static const screenplayReviewGroupOutline = 'screenplay.review.groupOutline';
   static const screenplayReviewGroupScript = 'screenplay.review.groupScript';
+  static const screenplayReviewGroupStoryboard = 'screenplay.review.groupStoryboard';
 }
