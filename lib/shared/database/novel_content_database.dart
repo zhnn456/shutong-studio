@@ -1222,6 +1222,25 @@ class ScreenplayEpisodes extends Table {
   /// 写在同一段内容里，与小说端 outlines.content 同一种 blob 模式。
   TextColumn get outline => text().withDefault(const Constant(''))();
 
+  /// 本集开场钩子的说明（不是台词）：这一集头几拍靠什么把人摁住。
+  ///
+  /// 与 [hookBeatScene] / [hookBeatBeat] 配对：说明给人读，认领给机器查。
+  /// 钩子说皮箱，[hookBeatScene] / [hookBeatBeat] 指出哪一场哪一拍真给了皮箱，
+  /// 对不上就是「钩子没有兑现」。
+  TextColumn get hook => text().withDefault(const Constant(''))();
+
+  /// 本集结尾悬念的说明：最后一拍留什么让人点下一集。
+  TextColumn get cliff => text().withDefault(const Constant(''))();
+
+  /// 钩子兑现位置：场号。与 [hookBeatBeat] 同时为空表示还没认领。
+  IntColumn get hookBeatScene => integer().nullable()();
+
+  /// 钩子兑现位置：本场第几拍（从 1 起）。
+  IntColumn get hookBeatBeat => integer().nullable()();
+
+  /// 本集目标时长（秒）。为空时引用项目默认单集时长。
+  IntColumn get targetSeconds => integer().nullable()();
+
   DateTimeColumn get createdAt =>
       dateTime().clientDefault(() => DateTime.now())();
   DateTimeColumn get updatedAt =>
@@ -1654,7 +1673,7 @@ class NovelContentDatabase extends _$NovelContentDatabase {
 
   late final chapterDao = ChapterDao(this);
 
-  static const currentSchemaVersion = 2;
+  static const currentSchemaVersion = 3;
 
   @override
   int get schemaVersion => currentSchemaVersion;
@@ -1666,6 +1685,29 @@ class NovelContentDatabase extends _$NovelContentDatabase {
         await migrator.addColumnIfMissing(
           productionClips,
           productionClips.generateAudio,
+        );
+      }
+      if (from < 3) {
+        // 集级钩子与目标时长：钩子说明给人读，hookBeat 归属给机器查。
+        await migrator.addColumnIfMissing(
+          screenplayEpisodes,
+          screenplayEpisodes.hook,
+        );
+        await migrator.addColumnIfMissing(
+          screenplayEpisodes,
+          screenplayEpisodes.cliff,
+        );
+        await migrator.addColumnIfMissing(
+          screenplayEpisodes,
+          screenplayEpisodes.hookBeatScene,
+        );
+        await migrator.addColumnIfMissing(
+          screenplayEpisodes,
+          screenplayEpisodes.hookBeatBeat,
+        );
+        await migrator.addColumnIfMissing(
+          screenplayEpisodes,
+          screenplayEpisodes.targetSeconds,
         );
       }
     },

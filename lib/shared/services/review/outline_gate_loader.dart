@@ -159,6 +159,9 @@ class OutlineGateSource {
         sceneIds: episodeScenes.map((scene) => scene.id).toList(),
         characterIds: cast.toList(),
         synopsis: outline.isEmpty ? null : outline,
+        // 钩子/悬念已建字段：空串就是「建了但没写」，由门判失败。
+        hook: episode.hook,
+        suspense: episode.cliff,
         scanText: outline.isEmpty ? null : outline,
       );
     }).toList();

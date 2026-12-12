@@ -16753,6 +16753,59 @@ class $ScreenplayEpisodesTable extends ScreenplayEpisodes
     requiredDuringInsert: false,
     defaultValue: const Constant(''),
   );
+  static const VerificationMeta _hookMeta = const VerificationMeta('hook');
+  @override
+  late final GeneratedColumn<String> hook = GeneratedColumn<String>(
+    'hook',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _cliffMeta = const VerificationMeta('cliff');
+  @override
+  late final GeneratedColumn<String> cliff = GeneratedColumn<String>(
+    'cliff',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _hookBeatSceneMeta = const VerificationMeta(
+    'hookBeatScene',
+  );
+  @override
+  late final GeneratedColumn<int> hookBeatScene = GeneratedColumn<int>(
+    'hook_beat_scene',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _hookBeatBeatMeta = const VerificationMeta(
+    'hookBeatBeat',
+  );
+  @override
+  late final GeneratedColumn<int> hookBeatBeat = GeneratedColumn<int>(
+    'hook_beat_beat',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _targetSecondsMeta = const VerificationMeta(
+    'targetSeconds',
+  );
+  @override
+  late final GeneratedColumn<int> targetSeconds = GeneratedColumn<int>(
+    'target_seconds',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -16800,6 +16853,11 @@ class $ScreenplayEpisodesTable extends ScreenplayEpisodes
     episodeNumber,
     title,
     outline,
+    hook,
+    cliff,
+    hookBeatScene,
+    hookBeatBeat,
+    targetSeconds,
     createdAt,
     updatedAt,
     deletedAt,
@@ -16875,6 +16933,45 @@ class $ScreenplayEpisodesTable extends ScreenplayEpisodes
         outline.isAcceptableOrUnknown(data['outline']!, _outlineMeta),
       );
     }
+    if (data.containsKey('hook')) {
+      context.handle(
+        _hookMeta,
+        hook.isAcceptableOrUnknown(data['hook']!, _hookMeta),
+      );
+    }
+    if (data.containsKey('cliff')) {
+      context.handle(
+        _cliffMeta,
+        cliff.isAcceptableOrUnknown(data['cliff']!, _cliffMeta),
+      );
+    }
+    if (data.containsKey('hook_beat_scene')) {
+      context.handle(
+        _hookBeatSceneMeta,
+        hookBeatScene.isAcceptableOrUnknown(
+          data['hook_beat_scene']!,
+          _hookBeatSceneMeta,
+        ),
+      );
+    }
+    if (data.containsKey('hook_beat_beat')) {
+      context.handle(
+        _hookBeatBeatMeta,
+        hookBeatBeat.isAcceptableOrUnknown(
+          data['hook_beat_beat']!,
+          _hookBeatBeatMeta,
+        ),
+      );
+    }
+    if (data.containsKey('target_seconds')) {
+      context.handle(
+        _targetSecondsMeta,
+        targetSeconds.isAcceptableOrUnknown(
+          data['target_seconds']!,
+          _targetSecondsMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -16934,6 +17031,26 @@ class $ScreenplayEpisodesTable extends ScreenplayEpisodes
         DriftSqlType.string,
         data['${effectivePrefix}outline'],
       )!,
+      hook: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}hook'],
+      )!,
+      cliff: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cliff'],
+      )!,
+      hookBeatScene: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}hook_beat_scene'],
+      ),
+      hookBeatBeat: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}hook_beat_beat'],
+      ),
+      targetSeconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}target_seconds'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -16968,6 +17085,25 @@ class ScreenplayEpisodeRow extends DataClass
   /// 每集的大纲正文（markdown）：Logline / Synopsis / Theme / Character Arcs
   /// 写在同一段内容里，与小说端 outlines.content 同一种 blob 模式。
   final String outline;
+
+  /// 本集开场钩子的说明（不是台词）：这一集头几拍靠什么把人摁住。
+  ///
+  /// 与 [hookBeatScene] / [hookBeatBeat] 配对：说明给人读，认领给机器查。
+  /// 钩子说皮箱，[hookBeatScene] / [hookBeatBeat] 指出哪一场哪一拍真给了皮箱，
+  /// 对不上就是「钩子没有兑现」。
+  final String hook;
+
+  /// 本集结尾悬念的说明：最后一拍留什么让人点下一集。
+  final String cliff;
+
+  /// 钩子兑现位置：场号。与 [hookBeatBeat] 同时为空表示还没认领。
+  final int? hookBeatScene;
+
+  /// 钩子兑现位置：本场第几拍（从 1 起）。
+  final int? hookBeatBeat;
+
+  /// 本集目标时长（秒）。为空时引用项目默认单集时长。
+  final int? targetSeconds;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime deletedAt;
@@ -16980,6 +17116,11 @@ class ScreenplayEpisodeRow extends DataClass
     required this.episodeNumber,
     required this.title,
     required this.outline,
+    required this.hook,
+    required this.cliff,
+    this.hookBeatScene,
+    this.hookBeatBeat,
+    this.targetSeconds,
     required this.createdAt,
     required this.updatedAt,
     required this.deletedAt,
@@ -16999,6 +17140,17 @@ class ScreenplayEpisodeRow extends DataClass
     map['episode_number'] = Variable<int>(episodeNumber);
     map['title'] = Variable<String>(title);
     map['outline'] = Variable<String>(outline);
+    map['hook'] = Variable<String>(hook);
+    map['cliff'] = Variable<String>(cliff);
+    if (!nullToAbsent || hookBeatScene != null) {
+      map['hook_beat_scene'] = Variable<int>(hookBeatScene);
+    }
+    if (!nullToAbsent || hookBeatBeat != null) {
+      map['hook_beat_beat'] = Variable<int>(hookBeatBeat);
+    }
+    if (!nullToAbsent || targetSeconds != null) {
+      map['target_seconds'] = Variable<int>(targetSeconds);
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     map['deleted_at'] = Variable<DateTime>(deletedAt);
@@ -17019,6 +17171,17 @@ class ScreenplayEpisodeRow extends DataClass
       episodeNumber: Value(episodeNumber),
       title: Value(title),
       outline: Value(outline),
+      hook: Value(hook),
+      cliff: Value(cliff),
+      hookBeatScene: hookBeatScene == null && nullToAbsent
+          ? const Value.absent()
+          : Value(hookBeatScene),
+      hookBeatBeat: hookBeatBeat == null && nullToAbsent
+          ? const Value.absent()
+          : Value(hookBeatBeat),
+      targetSeconds: targetSeconds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(targetSeconds),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       deletedAt: Value(deletedAt),
@@ -17039,6 +17202,11 @@ class ScreenplayEpisodeRow extends DataClass
       episodeNumber: serializer.fromJson<int>(json['episodeNumber']),
       title: serializer.fromJson<String>(json['title']),
       outline: serializer.fromJson<String>(json['outline']),
+      hook: serializer.fromJson<String>(json['hook']),
+      cliff: serializer.fromJson<String>(json['cliff']),
+      hookBeatScene: serializer.fromJson<int?>(json['hookBeatScene']),
+      hookBeatBeat: serializer.fromJson<int?>(json['hookBeatBeat']),
+      targetSeconds: serializer.fromJson<int?>(json['targetSeconds']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime>(json['deletedAt']),
@@ -17056,6 +17224,11 @@ class ScreenplayEpisodeRow extends DataClass
       'episodeNumber': serializer.toJson<int>(episodeNumber),
       'title': serializer.toJson<String>(title),
       'outline': serializer.toJson<String>(outline),
+      'hook': serializer.toJson<String>(hook),
+      'cliff': serializer.toJson<String>(cliff),
+      'hookBeatScene': serializer.toJson<int?>(hookBeatScene),
+      'hookBeatBeat': serializer.toJson<int?>(hookBeatBeat),
+      'targetSeconds': serializer.toJson<int?>(targetSeconds),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime>(deletedAt),
@@ -17071,6 +17244,11 @@ class ScreenplayEpisodeRow extends DataClass
     int? episodeNumber,
     String? title,
     String? outline,
+    String? hook,
+    String? cliff,
+    Value<int?> hookBeatScene = const Value.absent(),
+    Value<int?> hookBeatBeat = const Value.absent(),
+    Value<int?> targetSeconds = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
     DateTime? deletedAt,
@@ -17083,6 +17261,15 @@ class ScreenplayEpisodeRow extends DataClass
     episodeNumber: episodeNumber ?? this.episodeNumber,
     title: title ?? this.title,
     outline: outline ?? this.outline,
+    hook: hook ?? this.hook,
+    cliff: cliff ?? this.cliff,
+    hookBeatScene: hookBeatScene.present
+        ? hookBeatScene.value
+        : this.hookBeatScene,
+    hookBeatBeat: hookBeatBeat.present ? hookBeatBeat.value : this.hookBeatBeat,
+    targetSeconds: targetSeconds.present
+        ? targetSeconds.value
+        : this.targetSeconds,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt ?? this.deletedAt,
@@ -17101,6 +17288,17 @@ class ScreenplayEpisodeRow extends DataClass
           : this.episodeNumber,
       title: data.title.present ? data.title.value : this.title,
       outline: data.outline.present ? data.outline.value : this.outline,
+      hook: data.hook.present ? data.hook.value : this.hook,
+      cliff: data.cliff.present ? data.cliff.value : this.cliff,
+      hookBeatScene: data.hookBeatScene.present
+          ? data.hookBeatScene.value
+          : this.hookBeatScene,
+      hookBeatBeat: data.hookBeatBeat.present
+          ? data.hookBeatBeat.value
+          : this.hookBeatBeat,
+      targetSeconds: data.targetSeconds.present
+          ? data.targetSeconds.value
+          : this.targetSeconds,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
@@ -17118,6 +17316,11 @@ class ScreenplayEpisodeRow extends DataClass
           ..write('episodeNumber: $episodeNumber, ')
           ..write('title: $title, ')
           ..write('outline: $outline, ')
+          ..write('hook: $hook, ')
+          ..write('cliff: $cliff, ')
+          ..write('hookBeatScene: $hookBeatScene, ')
+          ..write('hookBeatBeat: $hookBeatBeat, ')
+          ..write('targetSeconds: $targetSeconds, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt')
@@ -17135,6 +17338,11 @@ class ScreenplayEpisodeRow extends DataClass
     episodeNumber,
     title,
     outline,
+    hook,
+    cliff,
+    hookBeatScene,
+    hookBeatBeat,
+    targetSeconds,
     createdAt,
     updatedAt,
     deletedAt,
@@ -17151,6 +17359,11 @@ class ScreenplayEpisodeRow extends DataClass
           other.episodeNumber == this.episodeNumber &&
           other.title == this.title &&
           other.outline == this.outline &&
+          other.hook == this.hook &&
+          other.cliff == this.cliff &&
+          other.hookBeatScene == this.hookBeatScene &&
+          other.hookBeatBeat == this.hookBeatBeat &&
+          other.targetSeconds == this.targetSeconds &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt);
@@ -17166,6 +17379,11 @@ class ScreenplayEpisodesCompanion
   final Value<int> episodeNumber;
   final Value<String> title;
   final Value<String> outline;
+  final Value<String> hook;
+  final Value<String> cliff;
+  final Value<int?> hookBeatScene;
+  final Value<int?> hookBeatBeat;
+  final Value<int?> targetSeconds;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime> deletedAt;
@@ -17179,6 +17397,11 @@ class ScreenplayEpisodesCompanion
     this.episodeNumber = const Value.absent(),
     this.title = const Value.absent(),
     this.outline = const Value.absent(),
+    this.hook = const Value.absent(),
+    this.cliff = const Value.absent(),
+    this.hookBeatScene = const Value.absent(),
+    this.hookBeatBeat = const Value.absent(),
+    this.targetSeconds = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -17193,6 +17416,11 @@ class ScreenplayEpisodesCompanion
     required int episodeNumber,
     this.title = const Value.absent(),
     this.outline = const Value.absent(),
+    this.hook = const Value.absent(),
+    this.cliff = const Value.absent(),
+    this.hookBeatScene = const Value.absent(),
+    this.hookBeatBeat = const Value.absent(),
+    this.targetSeconds = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -17210,6 +17438,11 @@ class ScreenplayEpisodesCompanion
     Expression<int>? episodeNumber,
     Expression<String>? title,
     Expression<String>? outline,
+    Expression<String>? hook,
+    Expression<String>? cliff,
+    Expression<int>? hookBeatScene,
+    Expression<int>? hookBeatBeat,
+    Expression<int>? targetSeconds,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
@@ -17224,6 +17457,11 @@ class ScreenplayEpisodesCompanion
       if (episodeNumber != null) 'episode_number': episodeNumber,
       if (title != null) 'title': title,
       if (outline != null) 'outline': outline,
+      if (hook != null) 'hook': hook,
+      if (cliff != null) 'cliff': cliff,
+      if (hookBeatScene != null) 'hook_beat_scene': hookBeatScene,
+      if (hookBeatBeat != null) 'hook_beat_beat': hookBeatBeat,
+      if (targetSeconds != null) 'target_seconds': targetSeconds,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
@@ -17240,6 +17478,11 @@ class ScreenplayEpisodesCompanion
     Value<int>? episodeNumber,
     Value<String>? title,
     Value<String>? outline,
+    Value<String>? hook,
+    Value<String>? cliff,
+    Value<int?>? hookBeatScene,
+    Value<int?>? hookBeatBeat,
+    Value<int?>? targetSeconds,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<DateTime>? deletedAt,
@@ -17254,6 +17497,11 @@ class ScreenplayEpisodesCompanion
       episodeNumber: episodeNumber ?? this.episodeNumber,
       title: title ?? this.title,
       outline: outline ?? this.outline,
+      hook: hook ?? this.hook,
+      cliff: cliff ?? this.cliff,
+      hookBeatScene: hookBeatScene ?? this.hookBeatScene,
+      hookBeatBeat: hookBeatBeat ?? this.hookBeatBeat,
+      targetSeconds: targetSeconds ?? this.targetSeconds,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
@@ -17288,6 +17536,21 @@ class ScreenplayEpisodesCompanion
     if (outline.present) {
       map['outline'] = Variable<String>(outline.value);
     }
+    if (hook.present) {
+      map['hook'] = Variable<String>(hook.value);
+    }
+    if (cliff.present) {
+      map['cliff'] = Variable<String>(cliff.value);
+    }
+    if (hookBeatScene.present) {
+      map['hook_beat_scene'] = Variable<int>(hookBeatScene.value);
+    }
+    if (hookBeatBeat.present) {
+      map['hook_beat_beat'] = Variable<int>(hookBeatBeat.value);
+    }
+    if (targetSeconds.present) {
+      map['target_seconds'] = Variable<int>(targetSeconds.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -17314,6 +17577,11 @@ class ScreenplayEpisodesCompanion
           ..write('episodeNumber: $episodeNumber, ')
           ..write('title: $title, ')
           ..write('outline: $outline, ')
+          ..write('hook: $hook, ')
+          ..write('cliff: $cliff, ')
+          ..write('hookBeatScene: $hookBeatScene, ')
+          ..write('hookBeatBeat: $hookBeatBeat, ')
+          ..write('targetSeconds: $targetSeconds, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -31539,6 +31807,11 @@ typedef $$ScreenplayEpisodesTableCreateCompanionBuilder =
       required int episodeNumber,
       Value<String> title,
       Value<String> outline,
+      Value<String> hook,
+      Value<String> cliff,
+      Value<int?> hookBeatScene,
+      Value<int?> hookBeatBeat,
+      Value<int?> targetSeconds,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<DateTime> deletedAt,
@@ -31554,6 +31827,11 @@ typedef $$ScreenplayEpisodesTableUpdateCompanionBuilder =
       Value<int> episodeNumber,
       Value<String> title,
       Value<String> outline,
+      Value<String> hook,
+      Value<String> cliff,
+      Value<int?> hookBeatScene,
+      Value<int?> hookBeatBeat,
+      Value<int?> targetSeconds,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<DateTime> deletedAt,
@@ -31606,6 +31884,31 @@ class $$ScreenplayEpisodesTableFilterComposer
 
   ColumnFilters<String> get outline => $composableBuilder(
     column: $table.outline,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get hook => $composableBuilder(
+    column: $table.hook,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get cliff => $composableBuilder(
+    column: $table.cliff,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get hookBeatScene => $composableBuilder(
+    column: $table.hookBeatScene,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get hookBeatBeat => $composableBuilder(
+    column: $table.hookBeatBeat,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get targetSeconds => $composableBuilder(
+    column: $table.targetSeconds,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -31674,6 +31977,31 @@ class $$ScreenplayEpisodesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get hook => $composableBuilder(
+    column: $table.hook,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get cliff => $composableBuilder(
+    column: $table.cliff,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get hookBeatScene => $composableBuilder(
+    column: $table.hookBeatScene,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get hookBeatBeat => $composableBuilder(
+    column: $table.hookBeatBeat,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get targetSeconds => $composableBuilder(
+    column: $table.targetSeconds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -31726,6 +32054,27 @@ class $$ScreenplayEpisodesTableAnnotationComposer
 
   GeneratedColumn<String> get outline =>
       $composableBuilder(column: $table.outline, builder: (column) => column);
+
+  GeneratedColumn<String> get hook =>
+      $composableBuilder(column: $table.hook, builder: (column) => column);
+
+  GeneratedColumn<String> get cliff =>
+      $composableBuilder(column: $table.cliff, builder: (column) => column);
+
+  GeneratedColumn<int> get hookBeatScene => $composableBuilder(
+    column: $table.hookBeatScene,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get hookBeatBeat => $composableBuilder(
+    column: $table.hookBeatBeat,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get targetSeconds => $composableBuilder(
+    column: $table.targetSeconds,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -31785,6 +32134,11 @@ class $$ScreenplayEpisodesTableTableManager
                 Value<int> episodeNumber = const Value.absent(),
                 Value<String> title = const Value.absent(),
                 Value<String> outline = const Value.absent(),
+                Value<String> hook = const Value.absent(),
+                Value<String> cliff = const Value.absent(),
+                Value<int?> hookBeatScene = const Value.absent(),
+                Value<int?> hookBeatBeat = const Value.absent(),
+                Value<int?> targetSeconds = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime> deletedAt = const Value.absent(),
@@ -31798,6 +32152,11 @@ class $$ScreenplayEpisodesTableTableManager
                 episodeNumber: episodeNumber,
                 title: title,
                 outline: outline,
+                hook: hook,
+                cliff: cliff,
+                hookBeatScene: hookBeatScene,
+                hookBeatBeat: hookBeatBeat,
+                targetSeconds: targetSeconds,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -31813,6 +32172,11 @@ class $$ScreenplayEpisodesTableTableManager
                 required int episodeNumber,
                 Value<String> title = const Value.absent(),
                 Value<String> outline = const Value.absent(),
+                Value<String> hook = const Value.absent(),
+                Value<String> cliff = const Value.absent(),
+                Value<int?> hookBeatScene = const Value.absent(),
+                Value<int?> hookBeatBeat = const Value.absent(),
+                Value<int?> targetSeconds = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime> deletedAt = const Value.absent(),
@@ -31826,6 +32190,11 @@ class $$ScreenplayEpisodesTableTableManager
                 episodeNumber: episodeNumber,
                 title: title,
                 outline: outline,
+                hook: hook,
+                cliff: cliff,
+                hookBeatScene: hookBeatScene,
+                hookBeatBeat: hookBeatBeat,
+                targetSeconds: targetSeconds,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
