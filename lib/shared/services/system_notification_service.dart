@@ -37,7 +37,7 @@ class SystemNotificationService {
   static const AndroidNotificationDetails _androidDetails =
       AndroidNotificationDetails(
         'reveric_default',
-        'Reveric',
+        'shutong AI studio',
         channelDescription: '后台任务完成与失败提醒',
         importance: Importance.defaultImportance,
         priority: Priority.defaultPriority,
@@ -75,7 +75,7 @@ class SystemNotificationService {
         ),
         linux: LinuxInitializationSettings(defaultActionName: 'Open'),
         windows: WindowsInitializationSettings(
-          appName: 'Reveric',
+          appName: 'shutong AI studio',
           appUserModelId: kDebugMode ? 'ai.reveric.debug' : 'ai.reveric',
           guid: kDebugMode
               ? '30c68781-e02c-4fab-a47e-c94e7d57fa2a'

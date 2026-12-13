@@ -90,7 +90,7 @@ class SystemTrayService {
       trayIcon
         ..isIconTemplate = true
         ..icon = icon
-        ..setTooltip('Reveric');
+        ..setTooltip('shutong AI studio');
       _trayListener = trayIcon.addListener((event) async {
         if (event is tray.TrayIconClickedEvent) {
           await showMainWindow();

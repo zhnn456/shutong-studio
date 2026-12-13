@@ -216,6 +216,7 @@ flutter:
     - assets/prompts/task/
     - assets/prompts/fragments/
     - assets/logo/
+    - assets/licenses/ # 许可全文（AGPL-3.0 与第三方声明），关于页离线可读
     - assets/illustrations/
     - assets/icons/providers/
     - assets/icons/ai_assistant/
@@ -317,7 +318,7 @@ flutter_launcher_icons:
     image_path: assets/logo/reveric_app_icon_macos_1024.png
   windows:
     generate: true
-    image_path: assets/logo/reveric_app_icon_macos_1024.png
+    image_path: assets/logo/shutong_mark_flat_1024.png
   linux:
     generate: true
     image_path: assets/logo/reveric_app_icon_ios_1024.png

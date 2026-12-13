@@ -198,7 +198,7 @@
   "production.gallery_missing_conversation_file": "A file in “{subject}” is missing or unavailable.",
   "production.gallery_invalid_conversation": "The selected conversation has changed. Review your selection and try again.",
   "production.gallery_missing_style": "A style referenced by the canvas is unavailable.",
-  "production.gallery_import_upgrade": "This canvas package uses an unsupported format. Update Reveric and try again.",
+  "production.gallery_import_upgrade": "This canvas package uses an unsupported format. Update shutong AI studio and try again.",
   "production.gallery_preview_estimate": "{nodes} nodes · {assets} media assets · {size} before compression",
   "production.gallery_model": "Model: {model}",
   "production.gallery_agent": "Agent: {agent}",

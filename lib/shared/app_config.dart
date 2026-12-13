@@ -19,10 +19,6 @@ const anonymousReportingBaseUrl = '';
 /// 公开仓库地址；关于页与反馈的 GitHub Issue 都指向这里。
 const revericGitHubRepoUrl = 'https://github.com/zhnn456/shutong-studio';
 
-/// QQ 交流群官方邀请链接。
-const revericQqGroupJoinUrl = 'https://qm.qq.com/q/Ap8pfOWHDO';
-const revericQqGroupNumber = '924148054';
-
 /// 技能广场只读取公开链接目录，导入沿用各来源平台的现有流程。
 const revericSkillsCatalogUrl =
     'https://raw.githubusercontent.com/looplj/reveric-skills/main/catalog.json';

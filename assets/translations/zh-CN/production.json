@@ -198,7 +198,7 @@
   "production.gallery_missing_conversation_file": "“{subject}”中有文件缺失或无法读取。",
   "production.gallery_invalid_conversation": "所选对话已变化，请检查选择后重试。",
   "production.gallery_missing_style": "画布引用的风格无法读取。",
-  "production.gallery_import_upgrade": "此画布包格式暂不支持，请更新 Reveric 后重试。",
+  "production.gallery_import_upgrade": "此画布包格式暂不支持，请更新 shutong AI studio 后重试。",
   "production.gallery_preview_estimate": "{nodes} 个节点 · {assets} 个素材 · 压缩前 {size}",
   "production.gallery_model": "模型：{model}",
   "production.gallery_agent": "Agent：{agent}",

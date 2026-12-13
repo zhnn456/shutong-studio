@@ -45,7 +45,7 @@ class UserProfileBar extends ConsumerWidget {
       data: (settings) {
         final username = settings.username.isNotEmpty
             ? settings.username
-            : 'Reveric';
+            : 'shutong';
         final resolvedAvatar = RevericPaths.resolveStored(settings.avatarPath);
 
         final avatarSize = switch (mode) {

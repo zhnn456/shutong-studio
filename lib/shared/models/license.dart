@@ -113,6 +113,16 @@ class LicenseState {
   /// 服务端套餐名（如 Standard / 专业版），用于展示。
   final String? planName;
 
+  /// 可直接展示的套餐名：服务端偶尔把套餐主键（UUID）当名字下发，
+  /// 这种值对用户毫无意义，统一按"没有套餐名"处理，绝不进界面。
+  String? get planDisplayName {
+    final name = planName?.trim();
+    if (name == null || name.isEmpty || looksLikeMachineId(name)) {
+      return null;
+    }
+    return name;
+  }
+
   /// 激活绑定的设备指纹（Keygate `identifier`）。
   final String? deviceId;
 
@@ -225,4 +235,19 @@ class LicenseState {
           : const <String, dynamic>{},
     );
   }
+}
+
+/// 判断一个字符串是不是机器标识（UUID、长十六进制串等），
+/// 这类值可能是服务端把主键当名字下发，不能直接展示给用户。
+final _uuidPattern = RegExp(
+  r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+);
+final _hexIdPattern = RegExp(r'^[0-9a-fA-F]{16,}$');
+
+bool looksLikeMachineId(String value) {
+  final trimmed = value.trim();
+  if (trimmed.isEmpty) {
+    return false;
+  }
+  return _uuidPattern.hasMatch(trimmed) || _hexIdPattern.hasMatch(trimmed);
 }

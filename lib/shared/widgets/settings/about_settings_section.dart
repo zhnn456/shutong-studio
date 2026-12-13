@@ -15,13 +15,13 @@ import 'dart:io';
 import '../community_links.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../components/reveric_button.dart';
 import '../../app_config.dart'
     show
         appVersion,
-        revericAttribution,
         revericUpstreamBaselineVersion,
         revericUpstreamFrozenSince;
 import '../../components/dialog_feedback.dart';
@@ -87,34 +87,104 @@ class AboutSettingsSection extends HookConsumerWidget {
             _buildOpenApplicationDirectoryButton(context, colors, typo),
             SizedBox(height: sectionGap),
           ],
-          _buildSectionTitle(
-            context,
-            typo,
-            colors,
-            LocaleKeys.settingsAboutOpenSource,
-          ),
-          SizedBox(height: descriptionGap),
-          Text(
-            context.t(LocaleKeys.settingsAboutOpenSourceDescription),
-            style: _descriptionStyle(typo, colors),
-          ),
-          SizedBox(height: descriptionGap),
-          Text(
-            revericAttribution,
-            style: _descriptionStyle(
-              typo,
-              colors,
-            ).copyWith(color: colors.textPrimary),
-          ),
-          SizedBox(height: sectionGap),
-          _buildLineageSection(context, colors, typo),
+          _buildLicenseSection(context, colors, typo),
         ],
       ),
     );
   }
 
-  /// 来源与维护声明：写清基于哪个上游项目、哪个上游版本、自哪天起停止跟进、此后由谁维护。
-  Widget _buildLineageSection(
+  /// 开源与许可：默认只显示一行摘要，点开才展开修改说明、AGPLv3 全文与第三方许可。
+  Widget _buildLicenseSection(
+    BuildContext context,
+    RevericColors colors,
+    RevericTypography typo,
+  ) {
+    final expanded = useState(false);
+    final radius = BorderRadius.circular(RevericRadius.medium);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surfaceDim,
+        borderRadius: radius,
+        border: Border.all(color: colors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            borderRadius: radius,
+            onTap: () => expanded.value = !expanded.value,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: RevericSpacing.lg,
+                vertical: RevericSpacing.md,
+              ),
+              child: Row(
+                children: [
+                  RevericIcon(
+                    RevericIcons.shield_check,
+                    size: 20,
+                    color: colors.textSecondary,
+                  ),
+                  const SizedBox(width: RevericSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          context.t(LocaleKeys.settingsAboutLicense),
+                          style: typo.uiSemibold.copyWith(
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          context.t(LocaleKeys.settingsAboutLicenseSummary),
+                          style: typo.uiSmall.copyWith(
+                            color: colors.textSecondary,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: RevericSpacing.sm),
+                  Text(
+                    expanded.value
+                        ? context.t(LocaleKeys.settingsAboutLicenseCollapse)
+                        : context.t(LocaleKeys.settingsAboutLicenseDetail),
+                    style: typo.uiSmall.copyWith(color: colors.textMuted),
+                  ),
+                  AnimatedRotation(
+                    turns: expanded.value ? 0.25 : 0,
+                    duration: const Duration(milliseconds: 180),
+                    child: RevericIcon(
+                      RevericIcons.chevron_right,
+                      size: 16,
+                      color: colors.textSubtle,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (expanded.value)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                RevericSpacing.lg,
+                0,
+                RevericSpacing.lg,
+                RevericSpacing.lg,
+              ),
+              child: _buildLicenseDetail(context, colors, typo),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// 展开后的许可详情：修改说明、版本来源表、AGPLv3 全文入口、第三方许可以及两个仓库链接。
+  Widget _buildLicenseDetail(
     BuildContext context,
     RevericColors colors,
     RevericTypography typo,
@@ -122,13 +192,13 @@ class AboutSettingsSection extends HookConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionTitle(
-          context,
-          typo,
-          colors,
-          LocaleKeys.settingsAboutLineage,
+        Container(height: 1, color: colors.border),
+        SizedBox(height: compact ? RevericSpacing.md : RevericSpacing.lg),
+        Text(
+          context.t(LocaleKeys.settingsAboutLicenseChanges),
+          style: typo.uiSemibold.copyWith(color: colors.textPrimary),
         ),
-        SizedBox(height: compact ? RevericSpacing.sm : RevericSpacing.md),
+        SizedBox(height: compact ? RevericSpacing.xs : RevericSpacing.sm),
         Text(
           context.t(LocaleKeys.settingsAboutLineageIntro),
           style: _descriptionStyle(typo, colors),
@@ -136,7 +206,7 @@ class AboutSettingsSection extends HookConsumerWidget {
         SizedBox(height: compact ? RevericSpacing.md : RevericSpacing.lg),
         Container(
           decoration: BoxDecoration(
-            color: colors.surfaceDim,
+            color: colors.canvas,
             borderRadius: BorderRadius.circular(RevericRadius.medium),
             border: Border.all(color: colors.border),
           ),
@@ -187,6 +257,23 @@ class AboutSettingsSection extends HookConsumerWidget {
           style: _descriptionStyle(typo, colors),
         ),
         SizedBox(height: compact ? RevericSpacing.md : RevericSpacing.lg),
+        Wrap(
+          spacing: RevericSpacing.sm,
+          runSpacing: RevericSpacing.sm,
+          children: [
+            RevericButton.secondary(
+              label: context.t(LocaleKeys.settingsAboutLicenseAgpl),
+              icon: RevericIcons.file_text,
+              onPressed: () => _showLicenseText(context, colors, typo),
+            ),
+            RevericButton.secondary(
+              label: context.t(LocaleKeys.settingsAboutLicenseThirdParty),
+              icon: RevericIcons.description_outlined,
+              onPressed: () => _showThirdPartyLicenses(context),
+            ),
+          ],
+        ),
+        SizedBox(height: compact ? RevericSpacing.md : RevericSpacing.lg),
         _buildExternalLinkButton(
           colors,
           typo,
@@ -201,6 +288,68 @@ class AboutSettingsSection extends HookConsumerWidget {
           onTap: () => openGitHubRepo(context),
         ),
       ],
+    );
+  }
+
+  /// AGPLv3 全文：随包内置，断网也能看，可整体复制。
+  Future<void> _showLicenseText(
+    BuildContext context,
+    RevericColors colors,
+    RevericTypography typo,
+  ) async {
+    final text = await rootBundle.loadString('assets/licenses/AGPL-3.0.txt');
+    if (!context.mounted) {
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: colors.surfaceDim,
+        title: Text(
+          'GNU AGPLv3',
+          style: typo.uiSemibold.copyWith(color: colors.textPrimary),
+        ),
+        content: SizedBox(
+          width: 720,
+          height: 520,
+          child: Scrollbar(
+            child: SingleChildScrollView(
+              child: SelectableText(
+                text,
+                style: typo.uiSmall.copyWith(
+                  color: colors.textSecondary,
+                  height: 1.6,
+                ),
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: text));
+              if (dialogContext.mounted) {
+                Navigator.of(dialogContext).pop();
+              }
+            },
+            child: Text(context.t(LocaleKeys.settingsAboutLicenseCopy)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(context.t(LocaleKeys.commonClose)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 第三方组件许可：走 Flutter 自带的许可清单，随包静态生成，不需要联网。
+  void _showThirdPartyLicenses(BuildContext context) {
+    showLicensePage(
+      context: context,
+      applicationName: '书童AI写作',
+      applicationVersion: 'v$appVersion',
+      applicationLegalese: '基于 Reveric（looplj 开发）修改，遵循 AGPLv3。',
     );
   }
 

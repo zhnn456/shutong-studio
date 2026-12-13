@@ -23,7 +23,7 @@ import 'shared/providers/depth.dart';
 import 'dart:io';
 import 'dart:ui' show AppExitResponse;
 
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide Column;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -38,7 +38,6 @@ import 'desktop/widgets/desktop_window_frame.dart';
 import 'shared/widgets/app_startup_gate.dart';
 import 'shared/widgets/file_workspace_startup_gate.dart';
 import 'desktop/widgets/activation_failure_app.dart';
-import 'shared/widgets/brand_loader.dart';
 import 'shared/components/reveric_button.dart';
 import 'shared/components/reveric_placeholder.dart';
 import 'shared/localization/locale_keys.dart';
@@ -92,16 +91,10 @@ final _log = AppLogger.forModule('Startup');
 
 bool get _isMobilePlatform => Platform.isAndroid || Platform.isIOS;
 
-/// 从进程启动开始计时：启动占位在各阶段反复挂载，隐藏期按总启动时长算，不按单次挂载算。
-final _launchStopwatch = Stopwatch();
-
-/// 启动这么久还在加载才淡入 logo；更快的启动全程只有背景色（与原生启动屏一致）。
-const _kStartupShowDelay = Duration(milliseconds: 800);
 bool get _isDesktopPlatform =>
     Platform.isMacOS || Platform.isWindows || Platform.isLinux;
 
 Future<void> main() async {
-  _launchStopwatch.start();
   WidgetsFlutterBinding.ensureInitialized();
 
   // 首先初始化日志服务，确保能捕获所有启动日志
@@ -631,7 +624,7 @@ class MyApp extends ConsumerWidget {
         : darkThemeData;
 
     return MaterialApp(
-      title: 'Reveric',
+      title: tr(LocaleKeys.appTitle),
       debugShowCheckedModeBanner: false,
       navigatorKey: SystemTrayService().navigatorKey,
       theme: effectiveThemeData.toThemeData(),
@@ -861,21 +854,43 @@ class _StartupLoadingApp extends StatelessWidget {
   }
 }
 
-/// 启动各阶段（初始化、版本检查、设置、onboarding 状态）都会重新挂载这个占位，
-/// 所以跳过入场直接从循环态开始，避免每个阶段重播一次 logo 描线。
+/// 启动各阶段（初始化、版本检查、设置、onboarding 状态）都会重新挂载这个占位。
+/// 静态品牌页：平面结 + 一行英文品牌名，不播放描线动画。
 class _LoadingScreen extends StatelessWidget {
   const _LoadingScreen();
 
   @override
   Widget build(BuildContext context) {
     final colors = RevericTheme.colorsOf(context);
-    final remaining = _kStartupShowDelay - _launchStopwatch.elapsed;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final foreground = isDark ? Colors.white : const Color(0xFF171717);
 
     return Scaffold(
       backgroundColor: colors.canvas,
-      body: BrandLoader(
-        skipIntro: true,
-        showDelay: remaining.isNegative ? Duration.zero : remaining,
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset(
+              'assets/logo/shutong_mark_flat_1024.png',
+              width: 168,
+              height: 168,
+              color: foreground,
+              colorBlendMode: BlendMode.srcIn,
+              filterQuality: FilterQuality.high,
+            ),
+            const SizedBox(height: 30),
+            Text(
+              'shutong AI studio',
+              style: TextStyle(
+                color: foreground,
+                fontSize: 22,
+                fontWeight: FontWeight.w500,
+                letterSpacing: 2.2,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

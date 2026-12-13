@@ -595,7 +595,7 @@ class _DetachedWindowApp extends StatelessWidget {
     };
 
     return MaterialApp(
-      title: 'Reveric',
+      title: 'shutong AI studio',
       debugShowCheckedModeBanner: false,
       theme: light.toThemeData(),
       darkTheme: dark.toThemeData(),

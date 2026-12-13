@@ -332,16 +332,19 @@ class LicenseService {
   }
 
   /// 套餐展示名优先取 verify/activate 响应里的 `plan_name`：
-  /// token 里的 `pln` 在部分部署（含本项目的自建实例）是套餐 ID，不适合直接展示。
+  /// token 里的 `pln` 在部分部署（含本项目的自建实例）是套餐 UUID，
+  /// 这类机器标识不进界面，直接当没有套餐名。
   static String _planNameOf(
     Map<String, dynamic>? serverData,
     KeygateClaims claims,
   ) {
-    final name = serverData?['plan_name'];
-    if (name is String && name.trim().isNotEmpty) {
-      return name.trim();
+    final raw = serverData?['plan_name'];
+    final serverName = raw is String ? raw.trim() : '';
+    final name = serverName.isNotEmpty ? serverName : claims.planName.trim();
+    if (name.isEmpty || looksLikeMachineId(name)) {
+      return '';
     }
-    return claims.planName;
+    return name;
   }
 
   /// 功能清单优先取响应里的 `features`，为空再退回 token 的 `ftr`。

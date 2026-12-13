@@ -5163,10 +5163,18 @@ abstract final class LocaleKeys {
   static const settingsAboutFeedback = 'settings.about_feedback';
   static const settingsAboutFeedbackDescription =
       'settings.about_feedback_description';
-  static const settingsAboutJoinQqGroup = 'settings.about_join_qq_group';
+  static const settingsAboutLicense = 'settings.about_license';
+  static const settingsAboutLicenseSummary = 'settings.about_license_summary';
+  static const settingsAboutLicenseDetail = 'settings.about_license_detail';
+  static const settingsAboutLicenseCollapse =
+      'settings.about_license_collapse';
+  static const settingsAboutLicenseChanges = 'settings.about_license_changes';
+  static const settingsAboutLicenseAgpl = 'settings.about_license_agpl';
+  static const settingsAboutLicenseThirdParty =
+      'settings.about_license_third_party';
+  static const settingsAboutLicenseCopy = 'settings.about_license_copy';
   static const settingsAboutGithubRepository =
       'settings.about_github_repository';
-  static const settingsAboutQqOpenFailed = 'settings.about_qq_open_failed';
   static const settingsAboutOpenSource = 'settings.about_open_source';
   static const settingsAboutOpenSourceDescription =
       'settings.about_open_source_description';

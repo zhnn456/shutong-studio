@@ -205,14 +205,6 @@ class _LicensePricingViewState extends State<LicensePricingView> {
     );
   }
 
-  String _deviceLabel() {
-    final id = _state.deviceId;
-    if (id == null || id.isEmpty) {
-      return '';
-    }
-    return id.length <= 8 ? id : id.substring(0, 8);
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = RevericTheme.colorsOf(context);
@@ -240,11 +232,10 @@ class _LicensePricingViewState extends State<LicensePricingView> {
                   namedArgs: <String, String>{'tier': _tierLabel(context)},
                 ),
           expiryText: _expiryText(context),
+          // 设备标识是机器串（UUID 或长十六进制），对用户没有意义，
+          // 以前在这里露出过套餐/设备 UUID，被当成 bug，现在只显示是否已绑定。
           deviceText: _state.isActivated
-              ? context.t(
-                  LocaleKeys.settingsLicenseDeviceBound,
-                  namedArgs: <String, String>{'device': _deviceLabel()},
-                )
+              ? context.t(LocaleKeys.settingsLicenseDeviceBound)
               : null,
           onDeactivate: _state.isActivated && !_activating ? _deactivate : null,
         ),
