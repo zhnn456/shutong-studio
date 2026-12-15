@@ -142,7 +142,14 @@ def make_manifest(version: str, size: int, sha256: str, summary: str) -> dict:
     }
 
 
-def patch_index(version: str, size: int, sha256: str, title: str, bullets: list[str]) -> str:
+def patch_index(
+    version: str,
+    size: int,
+    sha256: str,
+    title: str,
+    bullets: list[str],
+    dry: bool = False,
+) -> str:
     with open(WEBSITE_INDEX, encoding="utf-8") as f:
         html = f.read()
 
@@ -152,7 +159,14 @@ def patch_index(version: str, size: int, sha256: str, title: str, bullets: list[
         raise SystemExit("官网页面里找不到下载卡片版本号")
     old = match.group(1)
     if old == version:
-        raise SystemExit("官网已是 v%s，无需再改" % version)
+        # 幂等重发：官网已经是这一版（上次发版中途失败、或 dry-run 改过本地页），
+        # 先把已存在的同名日志条目摘掉，再按正常流程写回并刷新大小/SHA。
+        log("官网已有 v%s，按幂等模式刷新条目与校验信息" % version)
+        start = html.find('<details class="log" open>')
+        if start != -1 and ('<b>v%s</b>' % version) in html[start:start + 600]:
+            end = html.find("</details>", start)
+            if end != -1:
+                html = html[:start] + html[end + len("</details>"):]
 
     size_mb = "%.1f MB" % (size / 1024 / 1024)
     package_old = "shutong-ai-writing-%s-windows-setup.exe" % old
@@ -223,6 +237,10 @@ def patch_index(version: str, size: int, sha256: str, title: str, bullets: list[
     second = html.find('<details class="log" open>', first + 1)
     if second != -1:
         html = html[:second] + '<details class="log">' + html[second + len('<details class="log" open>'):]
+
+    if dry:
+        log("dry-run：官网本地页面会改到 v%s（旧版本 v%s），此次不写盘" % (version, old))
+        return old
 
     with open(WEBSITE_INDEX, "w", encoding="utf-8") as f:
         f.write(html)
@@ -322,7 +340,7 @@ def main() -> None:
     log("安装包 %.1f MB sha256=%s md5=%s" % (size / 1024 / 1024, sha256, md5))
 
     manifest = make_manifest(version, size, sha256, summary)
-    patch_index(version, size, sha256, title, bullets)
+    patch_index(version, size, sha256, title, bullets, args.dry_run)
     publish(exe, version, manifest, args.dry_run)
     if not args.no_push:
         git_release(version, notes_path, args.dry_run)
