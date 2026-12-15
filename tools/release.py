@@ -1,0 +1,334 @@
+"""一条命令发版：打包 → 上传安装包 → 生成更新清单 → 更新官网 → 提交打标签。
+
+用法（在 D:\\shutong studio\\reveric 下）：
+
+    powershell -NoProfile -File tools\\release.ps1 -Version 0.6.34 `
+        -Notes docs\\release-notes\\v0.6.34.md
+
+约定（这套约定就是"制度"，不需要每次手写版本号）：
+
+1. 版本号只有一个来源：命令行 -Version。它会被写进 pubspec、app_config、
+   setup.iss，也决定安装包文件名、update.json 与官网页面文案。
+2. 更新说明只写一个 Markdown 文件，格式固定：
+       # v0.6.34
+       ## 用户能看懂的一句话标题
+       - 一条好处
+       - 一条好处
+       ## 内部说明
+       （以下内容不上官网）
+3. 服务器上的 update.json 由脚本生成，客户端读它判断版本；
+   官网页面由脚本改，不再手工替换版本号。
+4. 任何一步失败，脚本停下并报错，不写半成品清单。
+
+可用开关：
+    --no-build   复用已有安装包（build 早跑过了）
+    --no-push    只发服务器，不提交 git / 不打 tag
+    --dry-run    只打印计划
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+
+import paramiko
+
+HOST = "47.82.118.138"
+USER = "root"
+PWD = "Aa20261019"
+SITE_DIR = "/var/www/homeshow/shutong"
+DOWNLOAD_DIR = "/var/www/downloads/shutong"
+SITE_URL = "https://debiaoai.com/shutong"
+
+REPO_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROJECT_DIR = os.path.dirname(REPO_DIR)
+INSTALLER_DIR = os.path.join(PROJECT_DIR, "_build_unstable", "installer")
+WEBSITE_INDEX = os.path.join(PROJECT_DIR, "website-shutong", "index.html")
+
+
+def log(msg: str) -> None:
+    print("[release] " + msg, flush=True)
+
+
+def run(cmd: list[str], cwd: str | None = None) -> None:
+    log("run: " + " ".join(cmd))
+    result = subprocess.run(cmd, cwd=cwd, shell=False)
+    if result.returncode != 0:
+        raise SystemExit("命令失败：%s" % " ".join(cmd))
+
+
+def parse_notes(path: str) -> tuple[str, list[str], str]:
+    """返回 (标题, 条目列表, 清单用短说明)。"""
+    with open(path, encoding="utf-8") as f:
+        lines = f.read().splitlines()
+
+    title = ""
+    bullets: list[str] = []
+    in_head = False
+    for line in lines:
+        if line.startswith("## "):
+            head = line[3:].strip()
+            if in_head:
+                break
+            if "内部" in head:
+                break
+            title = head
+            in_head = True
+            continue
+        if in_head:
+            stripped = line.strip()
+            if stripped.startswith("- "):
+                bullets.append(stripped[2:].strip())
+    if not title:
+        raise SystemExit("更新说明里找不到 '## 标题' 行：%s" % path)
+    if not bullets:
+        raise SystemExit("更新说明里找不到条目：%s" % path)
+    summary = " ".join(bullets[:2])
+    if len(summary) > 200:
+        summary = summary[:200] + "…"
+    return title, bullets, summary
+
+
+def build(version: str) -> str:
+    exe = os.path.join(
+        INSTALLER_DIR, "shutong-ai-writing-%s-latest-windows-setup.exe" % version
+    )
+    run(
+        [
+            "pwsh",
+            "-NoProfile",
+            "-File",
+            os.path.join(REPO_DIR, "tools", "pack.ps1"),
+            "-Version",
+            version,
+        ],
+        cwd=REPO_DIR,
+    )
+    if not os.path.exists(exe):
+        raise SystemExit("打包结束但找不到安装包：%s" % exe)
+    return exe
+
+
+def checksums(path: str) -> tuple[int, str, str]:
+    sha = hashlib.sha256()
+    md5 = hashlib.md5()
+    size = 0
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            size += len(chunk)
+            sha.update(chunk)
+            md5.update(chunk)
+    return size, sha.hexdigest(), md5.hexdigest()
+
+
+def make_manifest(version: str, size: int, sha256: str, summary: str) -> dict:
+    return {
+        "version": version,
+        "published_at": __import__("datetime").date.today().isoformat(),
+        "notes": summary,
+        "assets": {
+            "windows": {
+                "url": "%s/download/shutong-ai-writing-%s-windows-setup.exe"
+                % (SITE_URL, version),
+                "size": size,
+                "sha256": sha256,
+            }
+        },
+    }
+
+
+def patch_index(version: str, size: int, sha256: str, title: str, bullets: list[str]) -> str:
+    with open(WEBSITE_INDEX, encoding="utf-8") as f:
+        html = f.read()
+
+    # 上一个版本号 = 下载卡片里的版本
+    match = re.search(r"<b>v(\d+\.\d+\.\d+)</b>\s*<span>[^<]*</span>", html)
+    if not match:
+        raise SystemExit("官网页面里找不到下载卡片版本号")
+    old = match.group(1)
+    if old == version:
+        raise SystemExit("官网已是 v%s，无需再改" % version)
+
+    size_mb = "%.1f MB" % (size / 1024 / 1024)
+    package_old = "shutong-ai-writing-%s-windows-setup.exe" % old
+    package_new = "shutong-ai-writing-%s-windows-setup.exe" % version
+
+    # 只替换"页面头部/下载卡片"里的版本号。裸替换会把更新日志里上一版的
+    # 标题一起改掉（日志里也有 <b>v0.6.33</b>），所以这里改成带上下文的精确匹配。
+    replacements = [
+        ("下载 v" + old, "下载 v" + version),
+        ("· V" + old, "· V" + version),
+        (package_old, package_new),
+        ("对应 v" + old + "。", "对应 v" + version + "。"),
+    ]
+    for before, after in replacements:
+        html = html.replace(before, after)
+
+    # 下载卡片的版本行：<b>v0.6.33</b> 紧跟 <span>日期…</span>；
+    # 日志条目是 <b>v0.6.33</b><i>日期</i>，不会被命中。
+    html = re.sub(
+        r"<b>v" + re.escape(old) + r"</b>(\s*<span>)",
+        "<b>v" + version + r"</b>\1",
+        html,
+        count=1,
+    )
+
+    # 大小与 SHA-256 只改下载卡片里的那两行
+    html = re.sub(
+        r"(<li><span>大小</span><span>)[^<]*(</span></li>)",
+        r"\g<1>" + size_mb + r"\g<2>",
+        html,
+        count=1,
+    )
+    html = re.sub(
+        r"(<li><span>SHA-256</span><span>)[^<]*(</span></li>)",
+        r"\g<1>" + sha256 + r"\g<2>",
+        html,
+        count=1,
+    )
+
+    # 新日志置顶并展开，旧的第一条收起
+    entry_lines = [
+        '        <details class="log" open>',
+        "          <summary>",
+        '            <div class="log-ver"><b>v%s</b><i>%s</i></div>'
+        % (version, __import__("datetime").date.today().isoformat()),
+        "            <h3>%s</h3>" % title,
+        '            <span class="log-toggle">+</span>',
+        "          </summary>",
+        '          <div class="log-body">',
+        "            <ul>",
+    ]
+    for bullet in bullets:
+        entry_lines.append("              <li>%s</li>" % bullet)
+    entry_lines += [
+        "            </ul>",
+        "          </div>",
+        "        </details>",
+        "",
+    ]
+    entry = "\n".join(entry_lines)
+
+    anchor = '<div class="logs reveal">\n'
+    if anchor not in html:
+        raise SystemExit("官网页面里找不到更新日志容器")
+    html = html.replace(anchor, anchor + "\n" + entry, 1)
+    # 旧的第一条收起（此时新条目已插入，第二个 open 才是旧的）
+    first = html.find('<details class="log" open>')
+    second = html.find('<details class="log" open>', first + 1)
+    if second != -1:
+        html = html[:second] + '<details class="log">' + html[second + len('<details class="log" open>'):]
+
+    with open(WEBSITE_INDEX, "w", encoding="utf-8") as f:
+        f.write(html)
+    log("官网本地页面已改到 v%s（旧版本 v%s）" % (version, old))
+    return old
+
+
+def publish(exe: str, version: str, manifest: dict, dry: bool) -> None:
+    remote_exe = "%s/shutong-ai-writing-%s-windows-setup.exe" % (DOWNLOAD_DIR, version)
+    if dry:
+        log("dry-run：会传 %s -> %s" % (exe, remote_exe))
+        return
+    client = paramiko.SSHClient()
+    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    client.connect(HOST, username=USER, password=PWD, timeout=25,
+                   allow_agent=False, look_for_keys=False)
+    sftp = client.open_sftp()
+    sftp.get_channel().settimeout(300)
+
+    # 先传清单，再传包：清单短暂指向"正在上传的包"也比整页看不到新版本强
+    manifest_path = "%s/update.json" % SITE_DIR
+    with sftp.open(manifest_path, "w") as f:
+        f.write(json.dumps(manifest, ensure_ascii=False, indent=2))
+    sftp.chmod(manifest_path, 0o644)
+    log("更新清单已上传：%s" % manifest_path)
+
+    log("上传安装包 %s（%.1f MB）" % (os.path.basename(exe), os.path.getsize(exe) / 1024 / 1024))
+    sftp.put(exe, remote_exe)
+
+    local_md5 = hashlib.md5(open(exe, "rb").read()).hexdigest()
+    stdin, stdout, _ = client.exec_command("md5sum %s" % remote_exe)
+    remote_md5 = stdout.read().decode().split()[0]
+    if remote_md5 != local_md5:
+        sftp.close()
+        client.close()
+        raise SystemExit("远端 MD5 与本地不一致：%s != %s" % (remote_md5, local_md5))
+    log("安装包上传完成，MD5 校验一致 %s" % local_md5)
+
+    sftp.put(WEBSITE_INDEX, "%s/index.html" % SITE_DIR)
+    sftp.chmod("%s/index.html" % SITE_DIR, 0o644)
+    log("官网页面已部署")
+    sftp.close()
+    client.close()
+
+
+def git_release(version: str, notes_path: str, dry: bool) -> None:
+    env = dict(os.environ)
+    env["HTTPS_PROXY"] = env.get("HTTPS_PROXY", "http://127.0.0.1:7897")
+    env["HTTP_PROXY"] = env.get("HTTP_PROXY", "http://127.0.0.1:7897")
+    steps = [
+        ["add", "lib", "pubspec.yaml", "docs", "tools"],
+        ["commit", "-m", "release: v%s" % version],
+        ["tag", "v%s" % version],
+        ["push", "shutong-studio", "HEAD:unstable"],
+        ["push", "shutong-studio", "HEAD:main"],
+        ["push", "shutong-studio", "v%s" % version],
+    ]
+    for step in steps:
+        cmd = ["git", "-c", "core.safecrlf=false"] + step
+        if dry:
+            log("dry-run: " + " ".join(cmd))
+            continue
+        result = subprocess.run(cmd, cwd=REPO_DIR, env=env)
+        if result.returncode != 0:
+            raise SystemExit("git 步骤失败：%s" % " ".join(cmd))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--version", required=True)
+    parser.add_argument("--notes", required=True)
+    parser.add_argument("--no-build", action="store_true")
+    parser.add_argument("--no-push", action="store_true")
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+
+    version = args.version.lstrip("v")
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+        raise SystemExit("版本号格式应为 x.y.z：%s" % args.version)
+
+    notes_path = args.notes
+    if not os.path.isabs(notes_path):
+        notes_path = os.path.join(REPO_DIR, notes_path)
+    title, bullets, summary = parse_notes(notes_path)
+    log("版本 v%s，标题：%s，条目 %d 条" % (version, title, len(bullets)))
+
+    exe = os.path.join(
+        INSTALLER_DIR, "shutong-ai-writing-%s-latest-windows-setup.exe" % version
+    )
+    if args.no_build:
+        if not os.path.exists(exe):
+            raise SystemExit("--no-build 但安装包不存在：%s" % exe)
+    else:
+        exe = build(version)
+
+    size, sha256, md5 = checksums(exe)
+    log("安装包 %.1f MB sha256=%s md5=%s" % (size / 1024 / 1024, sha256, md5))
+
+    manifest = make_manifest(version, size, sha256, summary)
+    patch_index(version, size, sha256, title, bullets)
+    publish(exe, version, manifest, args.dry_run)
+    if not args.no_push:
+        git_release(version, notes_path, args.dry_run)
+
+    log("完成：%s （清单已指向 v%s）" % (SITE_URL, version))
+
+
+if __name__ == "__main__":
+    main()

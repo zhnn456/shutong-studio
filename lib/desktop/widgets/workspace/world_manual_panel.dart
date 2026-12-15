@@ -354,6 +354,13 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
     );
   }
 
+  /// 样本库是这一页里唯一"不用先建设就能用"的功能，但和六个标签长得一样
+  /// 就等于没入口。这里给它一处全页唯一的鲜艳色（玫红→橙）胶囊 + 星标 +
+  /// 「新」角标，未选中也保持高对比，用户一眼就能看见。
+  static const _sampleTabIndex = 6;
+  static const _sampleAccent = Color(0xFFFF2E7E);
+  static const _sampleAccentWarm = Color(0xFFFF7A2F);
+
   Widget _buildTabs(BuildContext context, RevericColors colors) {
     const labels = ['手册整理', '阅读与图谱', 'AI 分层', '补齐设定', '一致性', '资料与版本', '样本库'];
     final issues = _collectIssues();
@@ -365,53 +372,126 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
       child: Row(
         children: [
           for (var i = 0; i < labels.length; i++)
-            InkWell(
-              onTap: () => setState(() => _tab = i),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: RevericSpacing.lg,
-                  vertical: RevericSpacing.md,
-                ),
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(
-                      color: _tab == i ? colors.accent : Colors.transparent,
-                      width: 2,
+            if (i == _sampleTabIndex)
+              Padding(
+                padding: const EdgeInsets.only(left: RevericSpacing.lg),
+                child: _buildSampleTabPill(context, colors),
+              )
+            else
+              InkWell(
+                onTap: () => setState(() => _tab = i),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: RevericSpacing.lg,
+                    vertical: RevericSpacing.md,
+                  ),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(
+                        color: _tab == i ? colors.accent : Colors.transparent,
+                        width: 2,
+                      ),
                     ),
                   ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      labels[i],
-                      style: RevericTheme.typographyOf(context).uiSmall.copyWith(
-                        color: _tab == i ? colors.textPrimary : colors.textMuted,
-                        fontWeight: _tab == i ? FontWeight.w600 : FontWeight.w400,
-                      ),
-                    ),
-                    if ((i == 4 && issues.isNotEmpty) || (i == 3 && _collectGaps().isNotEmpty))
-                      Padding(
-                        padding: const EdgeInsets.only(left: 6),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: colors.warningBg,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            '${i == 4 ? issues.length : _collectGaps().length}',
-                            style: RevericTheme.typographyOf(
-                              context,
-                            ).uiTiny.copyWith(color: colors.warningText),
-                          ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        labels[i],
+                        style: RevericTheme.typographyOf(context).uiSmall.copyWith(
+                          color: _tab == i ? colors.textPrimary : colors.textMuted,
+                          fontWeight: _tab == i ? FontWeight.w600 : FontWeight.w400,
                         ),
                       ),
-                  ],
+                      if ((i == 4 && issues.isNotEmpty) || (i == 3 && _collectGaps().isNotEmpty))
+                        Padding(
+                          padding: const EdgeInsets.only(left: 6),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: colors.warningBg,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              '${i == 4 ? issues.length : _collectGaps().length}',
+                              style: RevericTheme.typographyOf(
+                                context,
+                              ).uiTiny.copyWith(color: colors.warningText),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSampleTabPill(BuildContext context, RevericColors colors) {
+    final selected = _tab == _sampleTabIndex;
+    final typography = RevericTheme.typographyOf(context);
+    return InkWell(
+      onTap: () => setState(() => _tab = _sampleTabIndex),
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
+        decoration: BoxDecoration(
+          gradient: selected
+              ? const LinearGradient(
+                  colors: [_sampleAccent, _sampleAccentWarm],
+                )
+              : null,
+          color: selected ? null : _sampleAccent.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: _sampleAccent.withValues(alpha: selected ? 0 : 0.45),
+          ),
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: _sampleAccent.withValues(alpha: 0.35),
+                    blurRadius: 10,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : null,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.auto_awesome,
+              size: 13,
+              color: selected ? Colors.white : _sampleAccent,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              '样本库',
+              style: typography.uiSmall.copyWith(
+                color: selected ? Colors.white : _sampleAccent,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(width: 5),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 0.5),
+              decoration: BoxDecoration(
+                color: selected ? Colors.white : _sampleAccent,
+                borderRadius: BorderRadius.circular(7),
+              ),
+              child: Text(
+                '可套用',
+                style: typography.uiTiny.copyWith(
+                  color: selected ? _sampleAccent : Colors.white,
+                  fontWeight: FontWeight.w700,
+                  height: 1.25,
                 ),
               ),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }
