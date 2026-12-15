@@ -6277,6 +6277,12 @@ abstract final class LocaleKeys {
       'workspace.outline_build_chapters';
   static const workspaceOutlineBuildChaptersDone =
       'workspace.outline_build_chapters_done';
+  static const workspaceOutlineBeatCountValue =
+      'workspace.outline_beat_count_value';
+  static const workspaceChapterBeatAssign = 'workspace.chapter_beat_assign';
+  static const workspaceChapterBeatClear = 'workspace.chapter_beat_clear';
+  static const workspaceChapterBeatPickTitle =
+      'workspace.chapter_beat_pick_title';
   static const workspaceOutlineTimelineExpand =
       'workspace.outline_timeline_expand';
   static const workspaceOutlineTimelineCollapse =

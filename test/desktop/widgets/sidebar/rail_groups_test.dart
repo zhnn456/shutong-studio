@@ -26,11 +26,18 @@ void main() {
 
     expect(groups[writingGroupIndex], <String>[
       LocaleKeys.workspaceChapters,
-      LocaleKeys.workspaceSidebarOutline,
       LocaleKeys.workspaceCharacters,
       LocaleKeys.workspaceSidebarForeshadowing,
       LocaleKeys.workspaceSidebarAssets,
     ]);
+  });
+
+  test('outline is no longer a standalone rail entry', () {
+    // 大纲并进了章节面板：树里按节拍分组，入口在章节面板顶部。
+    // 侧栏若再出现「大纲」，写作时就会又有两个平行的目的地。
+    final labels = railGroupLabelKeysFor(contentKindNovel)
+        .expand((group) => group);
+    expect(labels, isNot(contains(LocaleKeys.workspaceSidebarOutline)));
   });
 
   test('screenplay splits production into storyboard and canvas entries', () {

@@ -18,6 +18,25 @@
 part of 'sidebar.dart';
 
 extension _LeftSidebarChapterTree on _LeftSidebarState {
+  /// 节拍 id → 节拍标题。章节树用它给节拍分组头起名。
+  ///
+  /// 拿不到大纲时返回空表，树退回平铺——宁可少一个分组头，
+  /// 也不能因为读不到大纲让章节列表出不来。
+  Map<String, String> _beatTitleMap() {
+    final path = widget.databasePath;
+    if (path == null) return const <String, String>{};
+    final outlines = ref.watch(outlinesProvider(path)).value;
+    if (outlines == null) return const <String, String>{};
+    final titles = <String, String>{};
+    for (final outline in outlines) {
+      for (final beat in outline.beats) {
+        final title = beat.title.trim();
+        if (title.isNotEmpty) titles[beat.id] = title;
+      }
+    }
+    return titles;
+  }
+
   Widget _buildChapterSectionPanel(BuildContext context) {
     const section = NovelWorkspaceSection.chapters;
     final canCreateChapter = widget.onCreateChapterInVolume != null;
@@ -43,6 +62,7 @@ extension _LeftSidebarChapterTree on _LeftSidebarState {
       canCreateRootChapter: !hasQuery,
       descending: sortDescending,
       chapterLabelOf: (chapter) => _chapterDisplayLabel(context, chapter),
+      beatTitleById: _beatTitleMap(),
     );
     final chapterCount = widget.chapters
         .where((chapter) => chapter.isNumberedChapter)
@@ -51,7 +71,7 @@ extension _LeftSidebarChapterTree on _LeftSidebarState {
     return ListView.builder(
       padding: const EdgeInsets.only(top: RevericSpacing.sm),
       addAutomaticKeepAlives: false,
-      itemCount: 2 + (data.rows.isEmpty ? 1 : data.rows.length),
+      itemCount: 3 + (data.rows.isEmpty ? 1 : data.rows.length),
       itemBuilder: (context, index) {
         if (index == 0) {
           return _buildPanelSectionHeader(
@@ -73,12 +93,21 @@ extension _LeftSidebarChapterTree on _LeftSidebarState {
         if (index == 1) {
           return _buildSectionSearchField(context, section: section);
         }
+        if (index == 2) {
+          return _buildOutlineEntryRow(context, colors: colors, typo: typo);
+        }
         if (data.rows.isEmpty) {
           return _buildEmptyHint(context);
         }
 
-        final row = data.rows[index - 2];
+        final row = data.rows[index - 3];
         return switch (row.kind) {
+          _ChapterTreeRowKind.beat => _buildBeatHeader(
+            context,
+            row,
+            colors: colors,
+            typo: typo,
+          ),
           _ChapterTreeRowKind.volume => _buildVolumeItem(
             context,
             row.chapter!,
@@ -166,6 +195,179 @@ extension _LeftSidebarChapterTree on _LeftSidebarState {
       size: 14,
       color: isPublished ? c.additionBorder : c.textMuted,
     );
+  }
+
+  /// 章节面板里的「大纲与节拍」入口。
+  ///
+  /// 侧栏独立的大纲入口已经并进来：写作时只需要一棵树，大纲不再是
+  /// 一个平行的目的地，而是这棵树的分组头加这一条入口。
+  Widget _buildOutlineEntryRow(
+    BuildContext context, {
+    RevericColors? colors,
+    RevericTypography? typo,
+  }) {
+    final c = colors ?? RevericTheme.colorsOf(context);
+    final t = typo ?? RevericTheme.typographyOf(context);
+    final beatCount = _beatTitleMap().length;
+    return InkWell(
+      onTap: () => widget.onSelect(
+        const WorkspaceSelection(
+          section: NovelWorkspaceSection.outlines,
+          isViewingAllOutlines: true,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: RevericSpacing.lg,
+          vertical: RevericSpacing.sm,
+        ),
+        child: Row(
+          children: [
+            _themedSvgIcon(_iconListNumbers, size: 14, color: c.textMuted),
+            const SizedBox(width: RevericSpacing.sm),
+            Expanded(
+              child: Text(
+                context.t(LocaleKeys.workspaceSidebarOutline),
+                style: t.uiSmall.copyWith(color: c.textSecondary),
+              ),
+            ),
+            if (beatCount > 0)
+              Text(
+                context.t(
+                  LocaleKeys.workspaceOutlineBeatCountValue,
+                  namedArgs: {'count': '$beatCount'},
+                ),
+                style: t.uiTiny.copyWith(color: c.textMuted),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 章节树里的节拍分组头：一条细线 + 节拍名 + 这一节拍下已排几章。
+  ///
+  /// 存在的意义是让「大纲」在写作时始终可见——作者在树上看得到自己正写
+  /// 到哪一个剧情节拍的哪几章，不用切到另一个页面去对。
+  Widget _buildBeatHeader(
+    BuildContext context,
+    _ChapterTreeRow row, {
+    RevericColors? colors,
+    RevericTypography? typo,
+  }) {
+    final c = colors ?? RevericTheme.colorsOf(context);
+    final t = typo ?? RevericTheme.typographyOf(context);
+    final title = (row.label ?? '').trim();
+    return Padding(
+      padding: EdgeInsets.only(
+        left: RevericSpacing.lg * (row.depth + 1),
+        right: RevericSpacing.lg,
+        top: RevericSpacing.md,
+        bottom: RevericSpacing.xxs,
+      ),
+      child: Row(
+        children: [
+          _themedSvgIcon(_iconFlagPennant, size: 12, color: c.textMuted),
+          const SizedBox(width: RevericSpacing.xxs),
+          Expanded(
+            child: Text(
+              title.isEmpty
+                  ? context.t(LocaleKeys.workspaceSidebarOutline)
+                  : title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: t.uiTiny.copyWith(
+                color: c.textMuted,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.3,
+              ),
+            ),
+          ),
+          const SizedBox(width: RevericSpacing.xs),
+          Text(
+            context.t(
+              LocaleKeys.workspaceOutlineBeatChapterCountValue,
+              namedArgs: {'count': '${row.beatChapterCount ?? 0}'},
+            ),
+            style: t.uiTiny.copyWith(color: c.textMuted),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 可选节拍列表（id + 标题）。回调里调用，所以用 read 而不是 watch。
+  List<({String id, String title})> _beatOptions() {
+    final path = widget.databasePath;
+    if (path == null) return const [];
+    final outlines = ref.read(outlinesProvider(path)).value;
+    if (outlines == null) return const [];
+    final options = <({String id, String title})>[];
+    for (final outline in outlines) {
+      for (final beat in outline.beats) {
+        final title = beat.title.trim();
+        if (title.isEmpty) continue;
+        options.add((id: beat.id, title: title));
+      }
+    }
+    return options;
+  }
+
+  /// 把已有章节挂到某一段节拍下——老书稿的章原本没有节拍归属，
+  /// 这一步由作者确认，不按章号自动猜（猜错了比没归组更麻烦）。
+  void _showBeatPicker(BuildContext context, Chapter chapter) {
+    final options = _beatOptions();
+    if (options.isEmpty) return;
+    showRevericDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return RevericDialog(
+          title: context.t(LocaleKeys.workspaceChapterBeatPickTitle),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380, maxHeight: 420),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final option in options)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: RevericSpacing.xs),
+                      child: RevericButton.secondary(
+                        label: option.title,
+                        onPressed: () {
+                          Navigator.of(dialogContext).pop();
+                          unawaited(_assignBeat(chapter.id, option.id));
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            RevericButton.secondary(
+              label: context.t(LocaleKeys.workspaceChapterBeatClear),
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+                unawaited(_assignBeat(chapter.id, null));
+              },
+            ),
+            RevericButton.primary(
+              label: context.t(LocaleKeys.commonCancel),
+              onPressed: () => Navigator.of(dialogContext).pop(),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _assignBeat(String chapterId, String? beatId) async {
+    final path = widget.databasePath;
+    if (path == null) return;
+    final service = ref.read(novelContentServiceProvider(path));
+    await service.setChapterBeat(chapterId, beatId);
   }
 
   Widget _buildVolumeItem(
@@ -418,6 +620,13 @@ extension _LeftSidebarChapterTree on _LeftSidebarState {
           label: context.t(LocaleKeys.sidebarMoveToPosition),
           onTap: () => _showMoveToPositionDialog(context, chapter),
         ),
+        if (!chapter.isVolume && _beatOptions().isNotEmpty)
+          RevericMenuItem(
+            icon: _iconListNumbers,
+            iconColor: colors.accent,
+            label: context.t(LocaleKeys.workspaceChapterBeatAssign),
+            onTap: () => _showBeatPicker(context, chapter),
+          ),
         if (widget.onDeleteChapter != null)
           RevericMenuItem(
             icon: _iconTrashSimple,
@@ -656,12 +865,50 @@ final class _ChapterTreeData {
     required bool canCreateRootChapter,
     required String Function(Chapter) chapterLabelOf,
     bool descending = false,
+    Map<String, String> beatTitleById = const <String, String>{},
   }) {
     final mount = mountChaptersForTree(chapters);
 
     final roots = descending ? mount.roots.reversed.toList() : mount.roots;
 
     final rows = <_ChapterTreeRow>[];
+
+    /// 把一串章按所属节拍切成段，插入节拍分组头。
+    ///
+    /// 只按"当前顺序里节拍第一次出现"断段：同一节拍的章若被手动挪散，
+    /// 会各自成段，而不是被强行聚拢——树上的顺序就是真实顺序，
+    /// 想让它们聚在一起得自己拖，这样不会偷偷打乱作者排好的次序。
+    void appendChapters(
+      List<Chapter> children, {
+      required int chapterDepth,
+      required int beatDepth,
+    }) {
+      String? lastBeatId;
+      for (final child in children) {
+        final beatId = child.beatId;
+        if (beatId != null && beatId != lastBeatId) {
+          rows.add(
+            _ChapterTreeRow.beat(
+              beatId,
+              depth: beatDepth,
+              title: beatTitleById[beatId] ?? '',
+              chapterCount: children
+                  .where((item) => item.beatId == beatId)
+                  .length,
+            ),
+          );
+        }
+        lastBeatId = beatId;
+        rows.add(
+          _ChapterTreeRow.chapter(
+            child,
+            depth: beatId == null ? chapterDepth : chapterDepth + 1,
+            label: chapterLabelOf(child),
+          ),
+        );
+      }
+    }
+
     for (final root in roots) {
       if (root.isVolume) {
         rows.add(_ChapterTreeRow.volume(root));
@@ -674,23 +921,13 @@ final class _ChapterTreeData {
           if (canCreateChapter && descending) {
             rows.add(_ChapterTreeRow.addChapter(root.id, depth: 1));
           }
-          for (final child in children) {
-            rows.add(
-              _ChapterTreeRow.chapter(
-                child,
-                depth: 1,
-                label: chapterLabelOf(child),
-              ),
-            );
-          }
+          appendChapters(children, chapterDepth: 1, beatDepth: 1);
           if (canCreateChapter && !descending) {
             rows.add(_ChapterTreeRow.addChapter(root.id, depth: 1));
           }
         }
       } else if (root.isChapter) {
-        rows.add(
-          _ChapterTreeRow.chapter(root, depth: 0, label: chapterLabelOf(root)),
-        );
+        appendChapters([root], chapterDepth: 0, beatDepth: 0);
       }
     }
     if (canCreateRootChapter && !mount.hasVolume) {
@@ -718,10 +955,28 @@ final class _ChapterTreeRow {
     this.chapter,
     this.volumeId,
     this.label,
+    this.beatChapterCount,
   });
 
   const _ChapterTreeRow.volume(Chapter chapter)
     : this._(kind: _ChapterTreeRowKind.volume, depth: 0, chapter: chapter);
+
+  /// 节拍分组头：章节树上把同一段剧情节拍的章聚在一起。
+  ///
+  /// 它只做视觉分组，不参与父子关系——`mountChaptersForTree` 依旧只认卷，
+  /// 所以拖拽、折叠、编号这些既有逻辑一行都不用改。
+  const _ChapterTreeRow.beat(
+    String beatId, {
+    required int depth,
+    required String title,
+    required int chapterCount,
+  }) : this._(
+         kind: _ChapterTreeRowKind.beat,
+         depth: depth,
+         volumeId: beatId,
+         label: title,
+         beatChapterCount: chapterCount,
+       );
 
   const _ChapterTreeRow.chapter(
     Chapter chapter, {
@@ -747,8 +1002,17 @@ final class _ChapterTreeRow {
   final _ChapterTreeRowKind kind;
   final int depth;
   final Chapter? chapter;
+
+  /// 卷行存卷 id，节拍行存节拍 id。
   final String? volumeId;
   final String? label;
+  final int? beatChapterCount;
 }
 
-enum _ChapterTreeRowKind { volume, chapter, addChapter, addRootChapter }
+enum _ChapterTreeRowKind {
+  volume,
+  beat,
+  chapter,
+  addChapter,
+  addRootChapter,
+}

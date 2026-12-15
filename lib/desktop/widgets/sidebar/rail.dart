@@ -140,11 +140,6 @@ const _RailGroup _writingGroupNovel = _RailGroup(
       target: _RailContentTarget(NovelWorkspaceSection.chapters),
     ),
     _RailEntry(
-      icon: _iconListNumbers,
-      labelKey: LocaleKeys.workspaceSidebarOutline,
-      target: _RailContentTarget(NovelWorkspaceSection.outlines),
-    ),
-    _RailEntry(
       icon: _iconUsers,
       labelKey: LocaleKeys.workspaceCharacters,
       target: _RailContentTarget(NovelWorkspaceSection.characters),
