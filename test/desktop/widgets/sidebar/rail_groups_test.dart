@@ -18,8 +18,15 @@ void main() {
     }
   });
 
-  // 创作组是第二组（系统 / 创作 / 世界观 / AI / 灵感）。
-  const writingGroupIndex = 1;
+  // 顺序按写作先后：首页 / 世界观与设定 / 创作 / 工具 / AI / 灵感。
+  const writingGroupIndex = 2;
+
+  test('概览单列在最上面，排在所有分组之前', () {
+    for (final kind in [contentKindNovel, contentKindScreenplay]) {
+      final groups = railGroupLabelKeysFor(kind);
+      expect(groups.first, <String>[LocaleKeys.workspaceOverview]);
+    }
+  });
 
   test('novel keeps the chapter-based writing group', () {
     final groups = railGroupLabelKeysFor(contentKindNovel);

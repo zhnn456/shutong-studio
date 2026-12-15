@@ -85,28 +85,39 @@ class _RailEntry {
   final _RailTarget target;
 }
 
-/// Rail 分组。组与组之间渲染分割线，[headerKey] 仅在展开态显示。
+/// Rail 分组。组与组之间渲染分割线，[headerKey] 仅在展开态显示；
+/// 为 null 时这一组不画组头（首页入口用它单列在最上面）。
 class _RailGroup {
-  const _RailGroup({required this.headerKey, required this.entries});
+  const _RailGroup({this.headerKey, required this.entries});
 
-  final String headerKey;
+  final String? headerKey;
   final List<_RailEntry> entries;
 }
 
 /// Rail 导航表 — 新增/调整入口在此改表，不要回到手写 `_buildRailIcon`。
 /// 图标不得在表内重复：折叠态只剩图标时重复图标无法区分。
 ///
-/// 小说与剧本共用系统 / 世界观 / AI / 灵感四组，只有创作组分叉
+/// 顺序按"写一本书的先后"排：概览 → 世界观与设定 → 创作（章节/角色/伏笔/素材）
+/// → 工具（关系图/进度/画布/封面）→ AI → 灵感。
+/// 小说与剧本共用首页 / 世界观 / 工具 / AI / 灵感五组，只有创作组分叉
 /// （[_writingGroupNovel] 与 [_writingGroupScreenplay]），由
 /// [_railGroupsFor] 按作品类型拼装。
-const _RailGroup _systemGroup = _RailGroup(
-  headerKey: LocaleKeys.workspaceSidebarGroupSystem,
+
+/// 首页入口：概览单列一组、不带组头，永远排第一 —— 打开软件先看"下一步"。
+const _RailGroup _homeGroup = _RailGroup(
   entries: <_RailEntry>[
     _RailEntry(
       icon: _iconGridNine,
       labelKey: LocaleKeys.workspaceOverview,
       target: _RailSystemTarget(NovelWorkspaceSection.overview),
     ),
+  ],
+);
+
+/// 工具组：查关系、看进度、画布、封面。写完再回头看的东西，排在创作之后。
+const _RailGroup _systemGroup = _RailGroup(
+  headerKey: LocaleKeys.workspaceSidebarGroupSystem,
+  entries: <_RailEntry>[
     _RailEntry(
       icon: _iconTreeStructure,
       labelKey: LocaleKeys.workspaceSidebarEntityGraph,
@@ -273,18 +284,20 @@ const _RailGroup _inspirationGroup = _RailGroup(
 );
 
 const List<_RailGroup> _railGroupsNovel = <_RailGroup>[
-  _aiGroup,
+  _homeGroup,
+  _worldGroup,
   _writingGroupNovel,
   _systemGroup,
-  _worldGroup,
+  _aiGroup,
   _inspirationGroup,
 ];
 
 const List<_RailGroup> _railGroupsScreenplay = <_RailGroup>[
-  _aiGroup,
+  _homeGroup,
+  _worldGroup,
   _writingGroupScreenplay,
   _systemGroup,
-  _worldGroup,
+  _aiGroup,
   _inspirationGroup,
 ];
 
@@ -387,9 +400,10 @@ extension _LeftSidebarRail on _LeftSidebarState {
         navChildren.add(_buildRailDivider(context));
       }
       final group = groups[i];
-      if (showLabels) {
+      final headerKey = group.headerKey;
+      if (showLabels && headerKey != null) {
         navChildren.add(
-          _buildRailGroupHeader(context, context.t(group.headerKey)),
+          _buildRailGroupHeader(context, context.t(headerKey)),
         );
       }
       for (final entry in group.entries) {
