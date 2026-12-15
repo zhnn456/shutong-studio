@@ -73,6 +73,7 @@ import '../../models/agent_skill.dart';
 import '../../database/novel_content_database.dart';
 import '../../database/type_converters.dart' show SubjectPhotoListConverter;
 import '../novel_actions.dart';
+import '../world_manual.dart';
 import '../novel_content.dart';
 import '../maps_service.dart' show DuplicateLocationNameException;
 import '../screenplay_service.dart';
@@ -1087,6 +1088,109 @@ Set<String> readableResourceIdPathsForTesting() {
   return Set.unmodifiable(paths);
 }
 
+/// 世界观手册的字段表。字段名与 `WorldManual.aiFieldLabels` 一一对应，
+/// 每个字段直接映射页面「手册整理」页上的一个输入框。
+const _worldManualFields = <String, _ResourceField>{
+  'name': _ResourceField(
+    value: _ValueSchema(_ValueType.string),
+    read: _FieldRead(path: true),
+    write: _FieldInputUse(field: true),
+    edit: _FieldEdit(),
+    description: '手册名，通常等于书名；不确定就别写，避免把书名改成样本名',
+  ),
+  'impression_tags': _ResourceField(
+    value: _ValueSchema(_ValueType.string),
+    read: _FieldRead(path: true),
+    write: _FieldInputUse(field: true),
+    edit: _FieldEdit(),
+    description: '世界印象标签，逗号分隔，如「气象恢宏,农冠楚楚,党争暗涌」',
+  ),
+  'one_line': _ResourceField(
+    value: _ValueSchema(_ValueType.string),
+    read: _FieldRead(path: true),
+    write: _FieldInputUse(field: true),
+    edit: _FieldEdit(),
+    description: '一句话世界印象：一句话讲清这个世界最特别的地方',
+  ),
+  'reader_glimpse': _ResourceField(
+    value: _ValueSchema(_ValueType.string),
+    read: _FieldRead(path: true),
+    write: _FieldInputUse(field: true),
+    edit: _FieldEdit(),
+    description: '读者一眼：读者翻开第一章最先看到的画面或处境',
+  ),
+  'tone': _ResourceField(
+    value: _ValueSchema(_ValueType.string),
+    read: _FieldRead(path: true),
+    write: _FieldInputUse(field: true),
+    edit: _FieldEdit(),
+    description: '阅读气质：读起来的调性，如冷峻、苍凉、诡谲、明快',
+  ),
+  'core_conflict': _ResourceField(
+    value: _ValueSchema(_ValueType.string),
+    read: _FieldRead(path: true),
+    write: _FieldInputUse(field: true),
+    edit: _FieldEdit(),
+    description: '持续推动剧情的矛盾：能反复生事、越滚越大的那条主线冲突',
+  ),
+  'rules_summary': _ResourceField(
+    value: _ValueSchema(_ValueType.string),
+    read: _FieldRead(path: true),
+    write: _FieldInputUse(field: true),
+    edit: _FieldEdit(),
+    description: '核心规则总纲：这个世界的力量、资源、禁忌和代价各是什么',
+  ),
+  'rules_detail': _ResourceField(
+    value: _ValueSchema(_ValueType.string),
+    read: _FieldRead(path: true),
+    write: _FieldInputUse(field: true),
+    edit: _FieldEdit(),
+    description: '代表性规则：三到五条能被剧情用上的具体规则，带例外或代价',
+  ),
+  'factions_active': _ResourceField(
+    value: _ValueSchema(_ValueType.string),
+    read: _FieldRead(path: true),
+    write: _FieldInputUse(field: true),
+    edit: _FieldEdit(),
+    description: '活跃势力：书名或名称，顿号分隔；写进这里的名字应当能在势力列表找到',
+  ),
+  'factions_pressure': _ResourceField(
+    value: _ValueSchema(_ValueType.string),
+    read: _FieldRead(path: true),
+    write: _FieldInputUse(field: true),
+    edit: _FieldEdit(),
+    description: '故事压力：这些势力各自要什么，主角被夹在哪两股力量之间',
+  ),
+  'locations_available': _ResourceField(
+    value: _ValueSchema(_ValueType.string),
+    read: _FieldRead(path: true),
+    write: _FieldInputUse(field: true),
+    edit: _FieldEdit(),
+    description: '可用地点：故事会反复回到的舞台，顿号分隔',
+  ),
+  'locations_risk': _ResourceField(
+    value: _ValueSchema(_ValueType.string),
+    read: _FieldRead(path: true),
+    write: _FieldInputUse(field: true),
+    edit: _FieldEdit(),
+    description: '进入风险：去这些地方要付出什么代价',
+  ),
+  'tension_relations': _ResourceField(
+    value: _ValueSchema(_ValueType.string),
+    read: _FieldRead(path: true),
+    write: _FieldInputUse(field: true),
+    edit: _FieldEdit(),
+    description: '冲突张力 · 势力关系：谁和谁在争什么，现在卡在什么状态',
+  ),
+  'tension_outcome': _ResourceField(
+    value: _ValueSchema(_ValueType.string),
+    read: _FieldRead(path: true),
+    write: _FieldInputUse(field: true),
+    edit: _FieldEdit(),
+    description: '冲突张力 · 共同后果：两边一起把这世界推向什么结局',
+  ),
+};
+
 const _resourceDefinitions = <String, _ResourceDefinition>{
   'production': _canvasProductionDefinition,
   'story_state': _ResourceDefinition(
@@ -1121,6 +1225,34 @@ const _resourceDefinitions = <String, _ResourceDefinition>{
         _ResourceTargetKind.resource,
         input: _ResourceInput(_ResourceInputKind.resource_fields),
       ),
+    ],
+  ),
+  // 世界观手册是「书级的一条记录」，字段就是手册页上那些输入框。
+  //
+  // 它以前只存在 documents 表里（type=world_manual），对模型不可见，模型想写
+  // 世界观只能在「设定」里另建 Markdown 文档，于是页面上的框永远空着——这就是
+  // 「AI 一直往设定里写、手册填不进去」的根因。这里把它变成单例资源。
+  'world_manual': _ResourceDefinition(
+    segment: 'world_manual',
+    address: _ResourceAddress(_AddressKind.singleton),
+    description: '世界观手册（五段世界印象 + 规则 / 势力 / 舞台 / 张力四个区块）',
+    hidden: false,
+    fields: _worldManualFields,
+    operations: [
+      _ResourceOperation(
+        _ResourceTool.read,
+        _ResourceTargetKind.resource,
+        result: _ResourceResult(
+          _ResourceResultKind.entity,
+          references: ['path'],
+        ),
+      ),
+      _ResourceOperation(
+        _ResourceTool.write,
+        _ResourceTargetKind.resource,
+        input: _ResourceInput(_ResourceInputKind.resource_fields),
+      ),
+      // Edit 只能落在具体字段上（框架要求显式字段目标）；整段重写用 Write。
     ],
   ),
   'chapters': _ResourceDefinition(

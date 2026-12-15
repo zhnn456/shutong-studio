@@ -17,6 +17,7 @@ final _writeDescription =
 - 多字段写入跳过未知或只读字段，数组、对象内部的同类键一并跳过，全部在 ignored_fields 中按 `beats[0].foo` 这样的位置列出；全部被跳过时 updated=false。重复提供同一字段时，规范化后的值必须一致。
 - 须用 Create 而非 Write 创建：${_buildCreateOnlyCollectionList()}。
 - lore/materials：标题路径，不存在则自动创建文档；不可写入文件夹。
+- world_manual：书内唯一一份「世界观手册」。用户说的世界观、世界印象、规则、势力格局、舞台、冲突张力，一律写进 `world_manual` 的对应字段（页面上的输入框就是这些字段）；**不要**为世界观另建 lore 文档，那会让页面永远空着。
 - 数组写入（value 和 fields）提交完整的目标列表，未保留的项从列表中移除，空数组清空列表。实体对象逐项按 id 保留身份，省略 id 的项新建；引用 ID 列表只调整引用，不删除被引用实体。追加或局部修改时，先 Read，再合并后提交。
 - 已发布章节不可写 ${_publishedLockedChapterFields.join('、')}；其余可写字段照常。
 
@@ -333,6 +334,12 @@ mixin _AiToolManagerWriteMixin
         await _writeStoryState(parsed, fields),
       );
     }
+    if (parsed.collection == 'world_manual') {
+      return _attachMutationResourcePath(
+        parsed,
+        await _writeWorldManual(parsed, fields),
+      );
+    }
     if (parsed._isWorkMetadata) {
       return _attachMutationResourcePath(
         parsed,
@@ -496,6 +503,70 @@ mixin _AiToolManagerWriteMixin
       'updated': true,
       'fields': const ['content'],
       'status': novelStateSnapshotStatusActive,
+    };
+  }
+
+  /// `Write world_manual` —— 只合并传入字段，空字段保持原值。
+  ///
+  /// 页面上的十四格就是这里的十四字段；以前模型只能在「设定」里另建 Markdown，
+  /// 所以框永远空着。改完顺手存一个版本快照，作者不满意能在版本里回滚。
+  Future<Map<String, dynamic>> _writeWorldManual(
+    ParsedPath parsed,
+    Map<String, dynamic> fields,
+  ) async {
+    final unknown = fields.keys
+        .where((key) => !WorldManual.aiFieldLabels.containsKey(key))
+        .toList();
+    if (unknown.isNotEmpty) {
+      return AiToolManager._structuredWriteError(
+        path: parsed.displayPath,
+        errorCode: ToolErrorCode.invalid_argument,
+        message: 'Unknown world manual field(s): ${unknown.join(', ')}',
+        hint:
+            '可写字段：${WorldManual.aiFieldLabels.keys.join(', ')}。'
+            '这些字段名与页面输入框一一对应，别改成别的名字。',
+        operation: 'write',
+      );
+    }
+
+    final userField = parsed.field;
+    final incoming = userField == null
+        ? Map<String, dynamic>.from(fields)
+        : {userField: fields['value'] ?? fields[userField] ?? ''};
+
+    final db = _contentService.database;
+    final doc = await readWorldManualDoc(db);
+    final current = doc == null
+        ? const WorldManual()
+        : WorldManual.decode(doc.content);
+    final merged = current.mergeAiFields(incoming);
+    final before = current.toAiFields();
+    final after = merged.toAiFields();
+    final changed = WorldManual.aiFieldLabels.keys
+        .where((key) => (before[key] ?? '') != (after[key] ?? ''))
+        .toList();
+
+    if (changed.isEmpty) {
+      return {
+        'path': 'world_manual',
+        'updated': false,
+        'fields': const <String>[],
+      };
+    }
+
+    // 书名：手册名默认跟作品走，作者没手填就不让 AI 顺手改掉。
+    final novelTitle = doc?.category.trim() ?? '';
+    final title = merged.name.trim().isEmpty && novelTitle.isNotEmpty
+        ? merged.copyWith(name: novelTitle)
+        : merged;
+    await saveWorldManual(db, title, novelTitle);
+    await snapshotWorldManual(db, title, 'AI 补写');
+
+    return {
+      'path': 'world_manual',
+      'updated': true,
+      'fields': changed,
+      'note': '改动已写进世界观手册，页面「手册整理」里可直接看；不满意可在版本记录里回滚。',
     };
   }
 

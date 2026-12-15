@@ -15,6 +15,8 @@ const _readDescription = '''读取作品资源或全局只读资源契约。
 
 长文本按行分页；has_more 为 true 时用返回的 next_offset 继续，不要用很小的窗口反复切片。
 
+用户提到「世界观手册 / 世界印象 / 核心规则 / 势力格局 / 故事舞台 / 冲突张力」时读 `world_manual`：它是一本书唯一一份结构化手册，十四格字段一次全给（空的也在），别去 `lore` 里找另一份。
+
 示例：{"path": "chapters?chapter_num=1"} → 过滤后的 listing；{"path": "<复制的章节 path>/content", "offset": 0, "limit": 200} → 分页读正文
 ''';
 
@@ -563,6 +565,8 @@ mixin _AiToolManagerReadMixin
     switch (parsed.collection) {
       case 'story_state':
         return _readStoryState(parsed);
+      case 'world_manual':
+        return _readWorldManual(parsed);
       case 'works':
         return _readWork(parsed);
       case 'outlines':
@@ -672,6 +676,41 @@ mixin _AiToolManagerReadMixin
     return field == null
         ? state
         : {'path': 'story_state/$field', 'value': state[field]};
+  }
+
+  /// 世界观手册是书级单例：全空也返回字段表，模型才能看出哪几格还空着。
+  ///
+  /// 历史遗留（作者早期把手册当普通设定文档写过）由 `WorldManual.decode`
+  /// 里的 Markdown 抢救兜住，这里只负责把值摊平给模型。
+  Future<Map<String, dynamic>> _readWorldManual(ParsedPath parsed) async {
+    final field = parsed.field;
+    final doc = await readWorldManualDoc(_contentService.database);
+    final manual = doc == null
+        ? const WorldManual()
+        : WorldManual.decode(doc.content);
+    final values = manual.toAiFields();
+
+    if (field != null) {
+      if (!WorldManual.aiFieldLabels.containsKey(field)) {
+        return {
+          'error': 'Unknown world manual field: $field',
+          'error_code': ToolErrorCode.invalid_argument.name,
+          'path': parsed.displayPath,
+          'hint':
+              '可写字段：${WorldManual.aiFieldLabels.keys.join(', ')}。'
+              '不带字段读 `world_manual` 可一次看到全部。',
+        };
+      }
+      return {'path': 'world_manual/$field', 'value': values[field] ?? ''};
+    }
+
+    return {
+      'path': 'world_manual',
+      ...values,
+      if (doc == null) 'exists': false,
+      if (doc == null)
+        'hint': '这本书还没有世界观手册，直接 Write world_manual 传字段即可创建。',
+    };
   }
 
   Future<Map<String, dynamic>> _readChapter(ParsedPath parsed) async {

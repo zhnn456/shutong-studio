@@ -185,6 +185,10 @@ mixin _AiToolManagerEditMixin
       return _handleEditOutline(parsed, oldText, newText, replaceAll);
     }
 
+    if (parsed.collection == 'world_manual') {
+      return _editWorldManual(parsed, oldText, newText, replaceAll);
+    }
+
     if (parsed._isWorkMetadata) {
       return _editWork(parsed, oldText, newText, replaceAll);
     }
@@ -226,6 +230,85 @@ mixin _AiToolManagerEditMixin
       message: 'Unknown collection: ${parsed.collection}',
       operation: 'edit',
     );
+  }
+
+  /// 改世界观手册里的字：不传字段就在所有字段里找唯一命中，命中多个要求指定字段。
+  Future<Map<String, dynamic>> _editWorldManual(
+    ParsedPath parsed,
+    String oldText,
+    String newText,
+    bool replaceAll,
+  ) async {
+    final db = _contentService.database;
+    final doc = await readWorldManualDoc(db);
+    final manual = doc == null
+        ? const WorldManual()
+        : WorldManual.decode(doc.content);
+    final values = manual.toAiFields();
+
+    var field = parsed.field;
+    if (field != null && !WorldManual.aiFieldLabels.containsKey(field)) {
+      return AiToolManager._structuredWriteError(
+        path: parsed.displayPath,
+        errorCode: ToolErrorCode.invalid_argument,
+        message: 'Unknown world manual field: $field',
+        hint: '可编辑字段：${WorldManual.aiFieldLabels.keys.join(', ')}。',
+        operation: 'edit',
+      );
+    }
+
+    if (field == null) {
+      final hits = WorldManual.aiFieldLabels.keys
+          .where((key) => ((values[key] as String?) ?? '').contains(oldText))
+          .toList();
+      if (hits.isEmpty) {
+        return AiToolManager._structuredWriteError(
+          path: parsed.displayPath,
+          errorCode: ToolErrorCode.not_found,
+          message: 'World manual has no such text: $oldText',
+          hint: '先 Read world_manual 看清现有内容；要整段写进某个字段用 Write。',
+          operation: 'edit',
+        );
+      }
+      if (hits.length > 1) {
+        return AiToolManager._structuredWriteError(
+          path: parsed.displayPath,
+          errorCode: ToolErrorCode.invalid_argument,
+          message: '该文本出现在多个字段：${hits.join(', ')}',
+          hint: '改成 Edit world_manual/<字段> 明确指定一格。',
+          operation: 'edit',
+        );
+      }
+      field = hits.first;
+    }
+
+    final current = (values[field] as String?) ?? '';
+    final updated = AiToolManager._replaceExactText(
+      current,
+      oldText,
+      newText,
+      path: 'world_manual/$field',
+      replaceAll: replaceAll,
+    );
+    if (updated.error != null) {
+      return AiToolManager._replaceTextErrorResult(updated);
+    }
+    if (!updated.changed) {
+      return {
+        'path': 'world_manual/$field',
+        'edited': false,
+        'match_count': updated.matchCount,
+      };
+    }
+
+    final merged = manual.mergeAiFields({field: updated.value ?? ''});
+    await saveWorldManual(db, merged, doc?.category.trim() ?? '');
+    await snapshotWorldManual(db, merged, 'AI 改字');
+    return {
+      'path': 'world_manual/$field',
+      'edited': true,
+      'match_count': updated.matchCount,
+    };
   }
 
   /// 编辑当前故事状态；尚无快照时与 Read 一致，按空文本处理。

@@ -389,6 +389,12 @@ mixin _AiToolManagerCreateMixin
       return _attachCreateResourcePath(parsed, result);
     }
 
+    if (parsed.collection == 'world_manual') {
+      // 单例资源：Create 与 Write 等价，都按字段合并（不存在就建）。
+      final result = await _writeWorldManual(parsed, fields);
+      return _attachCreateResourcePath(parsed, result);
+    }
+
     if (parsed.collection == 'lore' || parsed.collection == 'materials') {
       final result = await _handleCreateDocumentResource(parsed, fields);
       return _attachCreateResourcePath(parsed, result);

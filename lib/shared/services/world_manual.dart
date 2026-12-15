@@ -217,7 +217,9 @@ class WorldManual {
       }
       return const WorldManual();
     } catch (_) {
-      return const WorldManual();
+      // content 不是 JSON：多半是历史上被当成普通设定文档写过。能救就救，
+      // 救不出来才当空手册，至少不让作者看到一片空白还不知道为什么。
+      return salvageLegacyMarkdown(raw) ?? const WorldManual();
     }
   }
 
@@ -269,6 +271,120 @@ class WorldManual {
     check('势力关系', tensionRelations, other.tensionRelations);
     check('共同后果', tensionOutcome, other.tensionOutcome);
     return changed;
+  }
+
+  /// AI 侧字段名 → 人话标签。既是工具契约里的字段说明来源，也是回退解析的锚点。
+  static const Map<String, String> aiFieldLabels = {
+    'name': '手册名',
+    'impression_tags': '世界印象标签',
+    'one_line': '一句话世界印象',
+    'reader_glimpse': '读者一眼',
+    'tone': '阅读气质',
+    'core_conflict': '持续推动剧情的矛盾',
+    'rules_summary': '核心规则 · 总纲',
+    'rules_detail': '核心规则 · 代表性规则',
+    'factions_active': '主要势力 · 活跃势力',
+    'factions_pressure': '主要势力 · 故事压力',
+    'locations_available': '故事舞台 · 可用地点',
+    'locations_risk': '故事舞台 · 进入风险',
+    'tension_relations': '冲突张力 · 势力关系',
+    'tension_outcome': '冲突张力 · 共同后果',
+  };
+
+  /// 平铺成 AI 读写用的字段表（空字段也带上，模型才能看出哪里还空着）。
+  Map<String, dynamic> toAiFields() => {
+    'name': name,
+    'impression_tags': impressionTags,
+    'one_line': oneLine,
+    'reader_glimpse': readerGlimpse,
+    'tone': tone,
+    'core_conflict': coreConflict,
+    'rules_summary': rulesSummary,
+    'rules_detail': rulesDetail,
+    'factions_active': factionsActive,
+    'factions_pressure': factionsPressure,
+    'locations_available': locationsAvailable,
+    'locations_risk': locationsRisk,
+    'tension_relations': tensionRelations,
+    'tension_outcome': tensionOutcome,
+  };
+
+  /// 按 AI 传入的字段合并，未出现的字段保持原值（不整份覆盖）。
+  WorldManual mergeAiFields(Map<String, dynamic> fields) {
+    String? pick(String key) {
+      if (!fields.containsKey(key)) return null;
+      final value = fields[key];
+      if (value == null) return '';
+      final text = value.toString();
+      return text.length > worldManualFieldMaxCharacters
+          ? text.substring(0, worldManualFieldMaxCharacters)
+          : text;
+    }
+
+    return copyWith(
+      name: pick('name'),
+      impressionTags: pick('impression_tags'),
+      oneLine: pick('one_line'),
+      readerGlimpse: pick('reader_glimpse'),
+      tone: pick('tone'),
+      coreConflict: pick('core_conflict'),
+      rulesSummary: pick('rules_summary'),
+      rulesDetail: pick('rules_detail'),
+      factionsActive: pick('factions_active'),
+      factionsPressure: pick('factions_pressure'),
+      locationsAvailable: pick('locations_available'),
+      locationsRisk: pick('locations_risk'),
+      tensionRelations: pick('tension_relations'),
+      tensionOutcome: pick('tension_outcome'),
+    );
+  }
+
+  /// content 不是 JSON（历史上被当成普通 Markdown 文档写过）时的抢救：
+  /// 按「## 标签」把段落还原到对应字段。认不出来的段落放回 [rulesDetail]，
+  /// 至少不丢字，作者能在页面上看见并手工挪。
+  ///
+  /// 返回 null 表示这段文本里没有可识别的字段（走原来的空手册逻辑）。
+  static WorldManual? salvageLegacyMarkdown(String raw) {
+    final text = raw.trim();
+    if (text.isEmpty || text.startsWith('{')) return null;
+
+    final byLabel = {
+      for (final entry in aiFieldLabels.entries) entry.value: entry.key,
+    };
+    // 标签越长越先匹配，避免「核心规则 · 总纲」被「核心规则」抢先。
+    final labels = byLabel.keys.toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+
+    final buffers = <String, StringBuffer>{};
+    String? currentKey;
+    var matched = false;
+    for (final line in text.split('\n')) {
+      final heading = RegExp(r'^\s{0,3}#{1,6}\s*(.+?)\s*$').firstMatch(line);
+      final bold = RegExp(r'^\s*\*\*(.+?)\*\*\s*$').firstMatch(line);
+      final name = heading?.group(1) ?? bold?.group(1);
+      if (name != null) {
+        final hit = labels.firstWhere(
+          (label) => name.contains(label) || label.contains(name),
+          orElse: () => '',
+        );
+        currentKey = hit.isEmpty ? null : byLabel[hit];
+        if (currentKey != null) {
+          matched = true;
+          buffers.putIfAbsent(currentKey, StringBuffer.new);
+          continue;
+        }
+      }
+      if (currentKey != null) {
+        buffers[currentKey]!.writeln(line);
+      }
+    }
+    if (!matched) return null;
+
+    String value(String key) => (buffers[key]?.toString() ?? '').trim();
+    return const WorldManual().mergeAiFields({
+      for (final entry in byLabel.entries)
+        entry.value: value(entry.value),
+    });
   }
 }
 

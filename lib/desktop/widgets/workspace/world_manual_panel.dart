@@ -11,6 +11,8 @@
 //   lib/shared/services/world_manual.dart
 //   lib/desktop/widgets/workspace/novel_workspace_panel.dart
 //   assets/world_samples.json
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -70,6 +72,9 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
   /// 最近一次套用样本的结果，用于样本库页顶部常驻「撤销这次套用」。
   WorldSampleApply? _lastApplied;
 
+  /// 监听手册记录的变化：AI 在对话里写完，页面这边不用重开就能看到。
+  StreamSubscription? _manualWatch;
+
   late final TextEditingController _name;
   late final TextEditingController _tags;
   late final TextEditingController _oneLine;
@@ -120,10 +125,48 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
     _tensionRelations = TextEditingController();
     _tensionOutcome = TextEditingController();
     _load();
+    _watchManual();
+  }
+
+  /// AI 与页面共用同一条 `type=world_manual` 记录，所以盯住这条记录即可：
+  /// 对话里写完，页面自己刷新，不用切页、不用重开。
+  void _watchManual() {
+    final path = widget.databasePath;
+    if (path == null) return;
+    final db = ref.read(novelContentDatabaseProvider(path));
+    _manualWatch = (db.select(db.documents)
+          ..where((t) => t.type.equals(worldManualDocType)))
+        .watch()
+        .listen((rows) async {
+          if (!mounted || _loading) return;
+          final remote = rows.isEmpty
+              ? const WorldManual()
+              : WorldManual.decode(rows.first.content);
+          final local = _manual;
+          // 页面上改了还没保存：别覆盖作者的输入，只提示。
+          final unsaved = _draft().encode() != local.encode();
+          if (unsaved) {
+            if (remote.encode() == local.encode()) return;
+            _toast('AI 刚更新了世界观手册，你手上有未保存的改动，先保存再看新版');
+            return;
+          }
+          if (remote.encode() == local.encode()) return;
+          if (!mounted) return;
+          _applyToControllers(remote);
+          setState(() => _manual = remote);
+          _toast('AI 已把内容写进世界观手册');
+        });
+  }
+
+  void _toast(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+      ?..showSnackBar(SnackBar(content: Text(text)));
   }
 
   @override
   void dispose() {
+    _manualWatch?.cancel();
     for (final controller in _allControllers) {
       controller.dispose();
     }
@@ -226,7 +269,7 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
       ),
     ]);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('已把「$label」送进右侧对话，回写只改这一个区块')),
+      SnackBar(content: Text('已把「$label」送进右侧对话；AI 会直接写进手册，写完这里自动刷新')),
     );
   }
 
@@ -252,14 +295,35 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
     return buffer.toString().trim();
   }
 
+  /// 区块中文名 → 手册字段名（与 `WorldManual.aiFieldLabels` 对齐）。
+  static const Map<String, List<String>> _blockFields = {
+    '世界印象五段': [
+      'impression_tags',
+      'one_line',
+      'reader_glimpse',
+      'tone',
+      'core_conflict',
+    ],
+    '核心规则': ['rules_summary', 'rules_detail'],
+    '主要势力': ['factions_active', 'factions_pressure'],
+    '故事舞台': ['locations_available', 'locations_risk'],
+    '冲突张力': ['tension_relations', 'tension_outcome'],
+  };
+
   String _blockPrompt(String block, String requirement) {
     final entities = _entityContext();
-    return '请只整理世界观手册的「$block」区块，其他区块一律不动。\n'
+    final fields = _blockFields[block];
+    final target = fields == null
+        ? '`world_manual` 里最空的那一组字段'
+        : '`world_manual` 的 ${fields.map((f) => '`$f`').join('、')} 字段';
+    return '请把世界观手册的「$block」区块补进 $target，其他字段一律不动。\n'
         '$requirement\n'
         '硬性要求：\n'
-        '1. 只用下面给出的已有设定做归纳，不要新造人名、地名、势力名；确实缺的可以留空并说明缺什么。\n'
-        '2. 不要写解释性开场白，直接给可粘贴进该区块的正文。\n'
-        '3. 语气克制，不用「震撼」「史诗」这类营销词。\n'
+        '1. 必须调用 Write 工具直接写 `world_manual`，内容落在上面点名的字段里；不要新建 lore 设定文档，也不要只把正文贴在回复里等我手抄。\n'
+        '2. 动手前先 Read `world_manual`，看哪些字段已经有内容；只补空的和明显不完整的，已有的好内容不要重写。\n'
+        '3. 只用下面给出的已有设定做归纳，不要新造人名、地名、势力名；确实缺的可以留空并说明缺什么。\n'
+        '4. 不要写解释性开场白，正文要直接能读。\n'
+        '5. 语气克制，不用「震撼」「史诗」这类营销词。\n'
         '${entities.isEmpty ? '' : '\n$entities'}';
   }
 
