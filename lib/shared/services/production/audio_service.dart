@@ -32,6 +32,7 @@ import '../../utils/short_entity_id_allocator.dart';
 import 'library_service.dart';
 import '../../models/production/asset_content.dart';
 import '../storyboard/service.dart';
+import '../ai/concurrency/generation_gate.dart';
 import 'audio_generate_orchestrator.dart';
 
 final _log = AppLogger.forModule('AudioTasks');
@@ -47,8 +48,12 @@ class AudioTaskService {
     required this.recoverSources,
     this.query,
     this.pollInterval = const Duration(seconds: 2),
+    this.gate,
   });
   final AppDatabase database;
+
+  /// 音频生成并发闸门：为 null 时不限制（老调用点与单测保持原行为）。
+  final GenerationGate? gate;
   final MediaLibraryService library;
   final ProductionAudioInvoke invoke;
   final ProductionAudioQuery? query;
@@ -201,7 +206,34 @@ class AudioTaskService {
     return _track(future);
   }
 
+  /// 与图片同一套并发闸门：配音整段持有名额，一批台词不会同时打满上游。
   Future<String> _submit(
+    String novelId,
+    String sourceType,
+    String sourceId,
+    AudioRequest request,
+    String? taskId,
+    Future<void> Function(String)? onPrepared,
+  ) async {
+    final gate = this.gate;
+    final lease = gate == null
+        ? null
+        : await gate.acquire(label: 'audio:$sourceId');
+    try {
+      return await _submitInner(
+        novelId,
+        sourceType,
+        sourceId,
+        request,
+        taskId,
+        onPrepared,
+      );
+    } finally {
+      lease?.release();
+    }
+  }
+
+  Future<String> _submitInner(
     String novelId,
     String sourceType,
     String sourceId,

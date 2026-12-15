@@ -23,6 +23,7 @@ import '../models/audio/exception.dart';
 import '../services/production/audio_service.dart';
 import '../services/production/audio_generate_orchestrator.dart';
 import 'novel_providers.dart';
+import 'generation_gate.dart';
 import 'production_media.dart';
 import 'video_tasks.dart';
 
@@ -116,6 +117,7 @@ final audioTaskServiceProvider = Provider<AudioTaskService>((ref) {
     beforeCreate: results.beforeCreate,
     beforeSubmit: results.beforeSubmit,
     recoverSources: results.recover,
+    gate: ref.watch(generationGateProvider),
   );
   ref.onDispose(service.dispose);
   return service;

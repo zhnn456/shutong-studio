@@ -26,6 +26,7 @@ import 'plugins/host.dart';
 import 'plugins/runtime.dart';
 import '../logger/app_logger.dart';
 import '../models/license.dart';
+import '../models/content_kind.dart';
 import '../models/mcp/config.dart';
 import '../utils/storage_paths.dart';
 import '../utils/windows_safe_path.dart';
@@ -468,10 +469,23 @@ class BackupService {
         await _validateSelectedContentPhotos(selectedContentPaths);
       }
 
-      // 免费版作品额度：一次恢复的作品数不能超过额度，
-      // 避免用备份文件绕过"免费版只能 1 部作品"的限制。
+      // 免费版作品额度：按库分别统计，一次恢复的每个库作品数不能超过该库额度，
+      // 避免用备份文件绕过"免费版每库 1 部"的限制。
+      final incomingByKind = <String, int>{};
+      for (final novelId in selectedIds) {
+        final rawKind = backup.novelRows[novelId]?['content_kind'];
+        final kind = rawKind is String && isValidContentKind(rawKind)
+            ? rawKind
+            : contentKindNovel;
+        incomingByKind[kind] = (incomingByKind[kind] ?? 0) + 1;
+      }
       try {
-        await NovelQuotaGate.ensureIncomingWithinLimit(selectedIds.length);
+        for (final entry in incomingByKind.entries) {
+          await NovelQuotaGate.ensureIncomingWithinLimit(
+            entry.value,
+            contentKind: entry.key,
+          );
+        }
       } on NovelFreeLimitException {
         return const RestoreResult(
           success: false,

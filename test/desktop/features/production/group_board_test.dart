@@ -31,6 +31,7 @@ import 'package:reveric/shared/services/screenplay_service.dart';
 import 'package:reveric/shared/services/storyboard/service.dart';
 import 'package:reveric/shared/theme/theme.dart';
 import 'package:reveric/shared/widgets/app_background.dart';
+import 'package:reveric/shared/utils/storage_paths.dart';
 import 'package:reveric/third/flow/vyuh_node_flow.dart' as flow;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -39,6 +40,14 @@ void main() {
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await EasyLocalization.ensureInitialized();
+    // 画布 composer 会读应用目录，先把路径指到临时目录再渲染。
+    final supportRoot = await Directory.systemTemp.createTemp('group-board-test-');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          (_) async => supportRoot.path,
+        );
+    await RevericPaths.initialize();
   });
 
   for (final platform in [

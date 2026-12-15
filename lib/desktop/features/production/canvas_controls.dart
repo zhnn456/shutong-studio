@@ -44,15 +44,17 @@ enum ProductionAddKind {
   text,
 }
 
-/// 左下角工具簇里跟在缩放后面的一组：从资产库放素材、导入文件。
+/// 左下角工具簇里跟在缩放后面的一组：从资产库放素材、套用模板、导入文件。
 class ProductionCanvasTools extends StatelessWidget {
   const ProductionCanvasTools({
     super.key,
     required this.onAssets,
     required this.onImport,
+    this.onTemplates,
   });
   final VoidCallback? onAssets;
   final VoidCallback? onImport;
+  final VoidCallback? onTemplates;
   @override
   Widget build(BuildContext context) {
     return Row(
@@ -93,6 +95,12 @@ class ProductionCanvasTools extends StatelessWidget {
           icon: RevericIcons.folder_outlined,
           tooltip: context.t(LocaleKeys.productionAssets),
           onTap: onAssets,
+          divider: true,
+        ),
+        CanvasFloatingButton(
+          icon: RevericIcons.space_dashboard_outlined,
+          tooltip: context.t(LocaleKeys.productionTemplateTitle),
+          onTap: onTemplates,
           divider: true,
         ),
         CanvasFloatingButton(

@@ -32,6 +32,7 @@ import '../../utils/storage_paths.dart';
 import '../ai/image.dart';
 import '../ai/image/output.dart';
 import '../ai/image/staging.dart';
+import '../ai/concurrency/generation_gate.dart';
 import '../../models/generation/provider_result.dart';
 import '../ai/media_diagnostics.dart';
 import '../image_library_service.dart';
@@ -52,9 +53,13 @@ class ImageTaskService {
     this.fetchResult,
     this.pluginHost,
     this.onGenerationAttempt,
+    this.gate,
   });
   final PluginHostService? pluginHost;
   final AppDatabase database;
+
+  /// 图片生成并发闸门：为 null 时不限制（老调用点与单测保持原行为）。
+  final GenerationGate? gate;
   final ImageLibraryService images;
   final ProductionImageInvoke invoke;
   final Future<void> Function(String novelId, String type, String id)
@@ -216,7 +221,37 @@ class ImageTaskService {
     return _track(future);
   }
 
+  /// 整段持有并发名额：真正占上游配额的是"提交 + 等结果 + 落库"这一段，
+  /// 而不是数据库里那一行。批量出图时超出的排队，其中任一结束立刻补位。
   Future<String> _submit(
+    String novelId,
+    String sourceType,
+    String sourceId,
+    ProductionImageRequest request,
+    String? taskId,
+    Future<void> Function(String)? onPrepared,
+    void Function(String diagnostic, String? code)? onFailure,
+  ) async {
+    final gate = this.gate;
+    final lease = gate == null
+        ? null
+        : await gate.acquire(label: 'image:$sourceId');
+    try {
+      return await _submitInner(
+        novelId,
+        sourceType,
+        sourceId,
+        request,
+        taskId,
+        onPrepared,
+        onFailure,
+      );
+    } finally {
+      lease?.release();
+    }
+  }
+
+  Future<String> _submitInner(
     String novelId,
     String sourceType,
     String sourceId,

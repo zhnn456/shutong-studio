@@ -22,6 +22,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:path/path.dart' as p;
 import '../../../shared/components/reveric_select.dart';
 import '../../../shared/database/novel_content_database.dart';
 import '../../../shared/database/app_database.dart' show AssetRow;
@@ -41,12 +42,17 @@ import '../../../shared/providers/settings_providers.dart';
 import '../../../shared/providers/video_tasks.dart';
 import '../../../shared/services/production/canvas_service.dart';
 import '../../../shared/services/production/generate_orchestrator.dart';
+import '../../../shared/services/production/reference_guard.dart';
+import '../../../shared/services/production/ffmpeg_runner.dart'
+    show MediaCancellation;
+import '../../../shared/models/asset_purpose.dart';
 import '../../../shared/theme/theme.dart';
 import '../canvas/widgets/glass.dart';
 import 'storage_dialog.dart';
 import '../storyboard/edit_form.dart' show ShotField;
 import 'prompt_controller.dart';
 import 'input_preview.dart';
+import 'reference_issue_line.dart';
 import 'character_input.dart';
 import '../../../shared/services/production/voices.dart';
 import 'edit_session.dart';
@@ -658,6 +664,89 @@ class _ComposerForm extends HookConsumerWidget {
             ),
           ]
         : inputs.value;
+    // 参考素材按当前模型能力即时校验：只读，不拦配置，只把「哪项不对」写在输入格下面。
+    final referenceIssues = useState<List<ReferenceIssue>>(const []);
+    final referenceSignature = inputs.value
+        .map((i) => '${i.identity}:${i.roleName}:${i.refId}')
+        .join('|');
+    useEffect(() {
+      final provider = selectedProvider;
+      final modelId = modelSelection?.$2;
+      if (provider == null || modelId == null) {
+        referenceIssues.value = const [];
+        return null;
+      }
+      var alive = true;
+      Future<void>(() async {
+        var issues = const <ReferenceIssue>[];
+        try {
+          issues = await checkProductionReferences(
+            service,
+            nodeId: node.id,
+            provider: provider,
+            modelId: modelId,
+            mode: mode,
+          );
+        } catch (error) {
+          _log.warning('operation=reference-guard failed $error');
+        }
+        if (alive) {
+          referenceIssues.value = issues;
+        }
+      });
+      return () => alive = false;
+    }, [service, node.id, modelSelection?.$2, mode, referenceSignature]);
+
+    /// 把超长的参考视频裁到模型上限，落成新资产并替换这一格的素材。
+    Future<void> trimReference(ReferenceIssue issue) async {
+      final maxMs = issue.trimToMs;
+      final index = inputs.value.indexWhere((item) => item.id == issue.inputId);
+      if (maxMs == null || index < 0) {
+        return;
+      }
+      final asset = await service.inputAsset(inputs.value[index]);
+      final stored = asset.path;
+      if (stored == null) {
+        return;
+      }
+      final target = Duration(milliseconds: maxMs);
+      final cut = await service.library.media.trim(
+        service.library.resolvePath(stored),
+        Duration.zero,
+        target,
+      );
+      try {
+        final seconds = target.inMilliseconds / 1000;
+        final created = await service.library.importFile(
+          cut.file,
+          name:
+              '${p.basenameWithoutExtension(asset.name)}_${seconds.toStringAsFixed(seconds % 1 == 0 ? 0 : 2)}s.mp4',
+          novelId: service.novelId,
+          purpose: AssetPurpose.production_video_tool,
+          cancellation: MediaCancellation(),
+        );
+        if (!context.mounted) {
+          return;
+        }
+        await changeProductionInputs(context, node.id, save, () {
+          final next = [...inputs.value];
+          final at = next.indexWhere((item) => item.id == issue.inputId);
+          if (at < 0) {
+            return;
+          }
+          next[at] = ProductionInput(
+            id: next[at].id,
+            refType: ProductionInputType.asset,
+            refId: created.id,
+            role: next[at].role,
+            voiceAssetId: next[at].voiceAssetId,
+          );
+          inputs.value = next;
+        });
+      } finally {
+        await cut.dispose();
+      }
+    }
     final audioKey = inputs.value
         .where(
           (i) =>
@@ -1037,6 +1126,20 @@ class _ComposerForm extends HookConsumerWidget {
                         ),
                     ],
                   ),
+                ],
+                if (referenceIssues.value.isNotEmpty) ...[
+                  const SizedBox(height: RevericSpacing.xs),
+                  for (final issue in referenceIssues.value)
+                    ProductionReferenceIssueLine(
+                      key: ValueKey('${issue.inputId}:${issue.kind.name}'),
+                      issue: issue,
+                      onFix: issue.fixable && !busy.value
+                          ? () => productionRun(
+                              context,
+                              () => trimReference(issue),
+                            )
+                          : null,
+                    ),
                 ],
                 const SizedBox(height: RevericSpacing.sm),
                 // 画布留给输入框的高度不够时，提示词区先收缩，在框内滚动。

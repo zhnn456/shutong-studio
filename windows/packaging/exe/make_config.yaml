@@ -1,7 +1,7 @@
 app_id: ai.reveric
-publisher: Reveric
+publisher: shutong studio
 publisher_url: ""
-display_name: Reveric
+display_name: shutong AI studio
 create_desktop_icon: true
 setup_icon_file: windows\runner\resources\app_icon.ico
 locales:

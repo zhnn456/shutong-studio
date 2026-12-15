@@ -92,11 +92,9 @@ class NovelActionsService {
     bool draft = false,
     Future<void> Function(NovelContentDatabase content)? populateContent,
   }) async {
-    // 免费版作品数量门禁（含快速开书占位草稿）；剧本不计入小说额度。
+    // 免费版作品数量门禁：小说 / 剧本 / 画布三个库各算各的额度。
     // 判定逻辑集中在 NovelQuotaGate，种子作品与备份恢复走同一入口。
-    if (contentKind == contentKindNovel) {
-      await NovelQuotaGate.ensureCanAdd(_database);
-    }
+    await NovelQuotaGate.ensureCanAdd(_database, contentKind: contentKind);
     validateContentKind(contentKind);
     if (!draft) {
       await _ensureShelfTitleAvailable(title);

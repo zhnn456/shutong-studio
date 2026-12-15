@@ -17,6 +17,7 @@ import 'package:reveric/shared/database/novel_content_database.dart';
 import 'package:reveric/shared/models/content_kind.dart';
 import 'package:reveric/shared/models/license.dart';
 import 'package:reveric/shared/models/novel_type.dart';
+import 'package:reveric/shared/services/license_service.dart';
 import 'package:reveric/shared/services/novel_actions.dart';
 import 'package:reveric/shared/utils/storage_paths.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -86,11 +87,15 @@ void main() {
     });
 
     test('分支 2：字段/标题校验失败 — 非草稿重名抛 NovelTitleConflictException', () async {
-      // 标题唯一性是书架全局校验（不区分小说/剧本，见 novel_dao.dart:75-83）。
-      // 用剧本类型绕开小说额度门禁（gate 只对 contentKindNovel 生效），
-      // 从而在不构造已激活授权的前提下单独验证标题冲突分支。
+      // 标题唯一性是书架全局校验（不区分小说/剧本/画布）。
+      // 用已激活授权绕开每库 1 部的额度门禁，从而单独验证标题冲突分支。
       await _configureTemporaryStorage('conflict');
       SharedPreferences.setMockInitialValues({});
+      LicenseService.debugOverride = LicenseState(
+        tier: LicenseTier.pro,
+        checkInAt: DateTime.now().add(const Duration(days: 30)),
+      );
+      addTearDown(() => LicenseService.debugOverride = null);
 
       final service = _service();
       await service.createNovel(
@@ -144,6 +149,88 @@ void main() {
 
       // 拦截后书库仍然只有既有那一部。
       expect(await appDb.novelDao.getAll(), hasLength(1));
+    });
+  });
+
+  group('B 方案：小说 / 剧本 / 画布三库各限 1 部', () {
+    test('已有 1 部小说不妨碍建剧本；剧本第 2 部被拦且点名剧本库', () async {
+      await _configureTemporaryStorage('kind_quota_screenplay');
+      SharedPreferences.setMockInitialValues({});
+      await appDb.novelDao.create(
+        id: 'existing_novel_for_kind',
+        title: '既有小说',
+        description: '',
+      );
+
+      final service = _service();
+      final firstScreenplay = await service.createNovel(
+        title: '第一部剧本',
+        description: '',
+        contentKind: contentKindScreenplay,
+      );
+      expect(firstScreenplay, startsWith('scr_'));
+
+      await expectLater(
+        service.createNovel(
+          title: '第二部剧本',
+          description: '',
+          contentKind: contentKindScreenplay,
+        ),
+        throwsA(
+          isA<NovelFreeLimitException>()
+              .having((error) => error.limit, 'limit', 1)
+              .having(
+                (error) => error.contentKind,
+                'contentKind',
+                contentKindScreenplay,
+              ),
+        ),
+      );
+
+      final all = await appDb.novelDao.getAll();
+      expect(
+        all.where((n) => n.contentKind == contentKindScreenplay),
+        hasLength(1),
+      );
+      expect(all.where((n) => n.contentKind == contentKindNovel), hasLength(1));
+    });
+
+    test('画布库独立计额：已有小说与剧本，仍可建第 1 个画布作品', () async {
+      await _configureTemporaryStorage('kind_quota_canvas');
+      SharedPreferences.setMockInitialValues({});
+      await appDb.novelDao.create(
+        id: 'existing_novel_for_canvas',
+        title: '既有小说',
+        description: '',
+      );
+
+      final service = _service();
+      await service.createNovel(
+        title: '既有剧本',
+        description: '',
+        contentKind: contentKindScreenplay,
+      );
+      final canvasId = await service.createNovel(
+        title: '第一个画布作品',
+        description: '',
+        contentKind: contentKindCanvas,
+      );
+      expect(canvasId, startsWith('cnv_'));
+
+      await expectLater(
+        service.createNovel(
+          title: '第二个画布作品',
+          description: '',
+          contentKind: contentKindCanvas,
+        ),
+        throwsA(
+          isA<NovelFreeLimitException>().having(
+            (error) => error.contentKind,
+            'contentKind',
+            contentKindCanvas,
+          ),
+        ),
+      );
     });
   });
 }

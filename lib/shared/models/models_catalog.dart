@@ -78,6 +78,89 @@ class ModelCatalogEntry {
     this.limit,
     this.modalities,
   });
+
+  /// 解析服务端能力目录的一条。
+  ///
+  /// 字段类型不对就整条丢弃（返回 null），而不是"尽力猜"：目录写错会让请求直接
+  /// 打挂，这比沿用内置目录更糟。未知字段一律忽略，方便服务端将来加字段。
+  static ModelCatalogEntry? fromJson(Object? raw) {
+    if (raw is! Map) {
+      return null;
+    }
+    final matches = raw['matches'];
+    final efforts = raw['reasoning_efforts'];
+    final budget = raw['budget_tokens'];
+    final limit = raw['limit'];
+    final modalities = raw['modalities'];
+    final temperature = raw['temperature_support'];
+
+    Map<String, int>? budgetMap;
+    if (budget != null) {
+      if (budget is! Map) {
+        return null;
+      }
+      budgetMap = <String, int>{};
+      for (final MapEntry(:key, :value) in budget.entries) {
+        if (key is! String || value is! int) {
+          return null;
+        }
+        budgetMap[key] = value;
+      }
+    }
+
+    ModelCatalogLimit? parsedLimit;
+    if (limit != null) {
+      if (limit is! Map) {
+        return null;
+      }
+      final context = limit['context'];
+      final output = limit['output'];
+      if ((context != null && context is! int) ||
+          (output != null && output is! int)) {
+        return null;
+      }
+      parsedLimit = ModelCatalogLimit(
+        context: context as int?,
+        output: output as int?,
+      );
+    }
+
+    ModelCatalogModalities? parsedModalities;
+    if (modalities != null) {
+      if (modalities is! Map) {
+        return null;
+      }
+      final input = modalities['input'];
+      if (input != null && input is! List) {
+        return null;
+      }
+      parsedModalities = ModelCatalogModalities(
+        input: input is List ? input.whereType<String>().toList() : null,
+      );
+    }
+
+    return ModelCatalogEntry(
+      matches: matches is List
+          ? matches.whereType<String>().toList(growable: false)
+          : const [],
+      reasoningEfforts: efforts is List
+          ? efforts.whereType<String>().toList(growable: false)
+          : null,
+      budgetTokenMap: budgetMap,
+      useThinkingField: raw['use_thinking_field'] == true,
+      useThinkingLevel: raw['use_thinking_level'] == true,
+      supportsMultimodalToolResults:
+          raw['supports_multimodal_tool_results'] == true,
+      temperatureSupport: switch (temperature) {
+        'fixed' => ModelTemperatureSupport.fixed,
+        'omitted_while_thinking' =>
+          ModelTemperatureSupport.omitted_while_thinking,
+        _ => ModelTemperatureSupport.adjustable,
+      },
+      limit: parsedLimit,
+      modalities: parsedModalities,
+    );
+  }
 }
 
 /// 编译本地模型规则：精确匹配优先，通配规则按固定前缀、后缀长度降序。
@@ -948,9 +1031,34 @@ int _reasoningEffortRank(String effort) {
 
 final _localCatalog = ModelCatalogMatcher(modelsCatalog);
 
+/// 服务端下发的目录覆盖；null 表示只用内置。
+ModelCatalogMatcher? _remoteCatalog;
+
+/// 安装服务端能力目录（与内置合并，服务端条目优先）。
+///
+/// 只覆盖"服务端明确给出的模型"：新模型上线、参数变更时不用再发版本；服务端没提
+/// 的模型继续走内置规则，所以下发一份不完整的目录也不会让老模型退化。
+/// 传 null / 空表恢复为纯内置（例如缓存文件损坏）。
+///
+/// 返回实际生效的条目数，便于启动日志确认。
+int installRemoteModelCatalog(Map<String, ModelCatalogEntry>? entries) {
+  if (entries == null || entries.isEmpty) {
+    _remoteCatalog = null;
+    return 0;
+  }
+  _remoteCatalog = ModelCatalogMatcher({
+    ...modelsCatalog,
+    ...entries,
+  });
+  return entries.length;
+}
+
+/// 当前生效的目录：服务端覆盖优先，否则内置。
+ModelCatalogMatcher get activeModelCatalog => _remoteCatalog ?? _localCatalog;
+
 /// 本地精确匹配优先于通配规则。
 ModelCatalogEntry? _catalogEntry(String modelId) =>
-    _localCatalog.lookup(modelId);
+    activeModelCatalog.lookup(modelId);
 
 /// 若模型使用 budget_tokens 模式，将 effort 级别映射到 token 预算值。
 /// 返回 null 表示该模型无需 budget_tokens 映射（直接用原生 effort 模式）。

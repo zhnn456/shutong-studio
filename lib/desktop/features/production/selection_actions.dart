@@ -11,6 +11,7 @@
 //   .agents/rules/hooks.md
 import 'package:flutter/material.dart';
 import 'history_region.dart';
+import 'selection_generate.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import '../../../shared/components/reveric_button.dart';
@@ -114,12 +115,22 @@ class ProductionSelectionActions extends HookWidget {
           type: MaterialType.transparency,
           child: CanvasGlass(
             raised: true,
-            child: RevericButton.text(
-              key: const ValueKey('production-delete-selection'),
-              label: context.t(LocaleKeys.commonDelete),
-              icon: RevericIcons.delete,
-              size: RevericButtonSize.compact,
-              onPressed: busy.value ? null : removeSelection,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ProductionSelectionGenerate(
+                  service: service,
+                  controller: controller,
+                ),
+                const SizedBox(width: RevericSpacing.xs),
+                RevericButton.text(
+                  key: const ValueKey('production-delete-selection'),
+                  label: context.t(LocaleKeys.commonDelete),
+                  icon: RevericIcons.delete,
+                  size: RevericButtonSize.compact,
+                  onPressed: busy.value ? null : removeSelection,
+                ),
+              ],
             ),
           ),
         );

@@ -99,87 +99,57 @@ class AboutSettingsSection extends HookConsumerWidget {
     RevericColors colors,
     RevericTypography typo,
   ) {
-    final expanded = useState(false);
     final radius = BorderRadius.circular(RevericRadius.medium);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.surfaceDim,
-        borderRadius: radius,
-        border: Border.all(color: colors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    return _ExpandableCard(
+      colors: colors,
+      radius: radius,
+      headerBuilder: (context, expanded) => Row(
         children: [
-          InkWell(
-            borderRadius: radius,
-            onTap: () => expanded.value = !expanded.value,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: RevericSpacing.lg,
-                vertical: RevericSpacing.md,
-              ),
-              child: Row(
-                children: [
-                  RevericIcon(
-                    RevericIcons.shield_check,
-                    size: 20,
+          RevericIcon(
+            RevericIcons.shield_check,
+            size: 20,
+            color: colors.textSecondary,
+          ),
+          const SizedBox(width: RevericSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  context.t(LocaleKeys.settingsAboutLicense),
+                  style: typo.uiSemibold.copyWith(color: colors.textPrimary),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  context.t(LocaleKeys.settingsAboutLicenseSummary),
+                  style: typo.uiSmall.copyWith(
                     color: colors.textSecondary,
+                    height: 1.4,
                   ),
-                  const SizedBox(width: RevericSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          context.t(LocaleKeys.settingsAboutLicense),
-                          style: typo.uiSemibold.copyWith(
-                            color: colors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          context.t(LocaleKeys.settingsAboutLicenseSummary),
-                          style: typo.uiSmall.copyWith(
-                            color: colors.textSecondary,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: RevericSpacing.sm),
-                  Text(
-                    expanded.value
-                        ? context.t(LocaleKeys.settingsAboutLicenseCollapse)
-                        : context.t(LocaleKeys.settingsAboutLicenseDetail),
-                    style: typo.uiSmall.copyWith(color: colors.textMuted),
-                  ),
-                  AnimatedRotation(
-                    turns: expanded.value ? 0.25 : 0,
-                    duration: const Duration(milliseconds: 180),
-                    child: RevericIcon(
-                      RevericIcons.chevron_right,
-                      size: 16,
-                      color: colors.textSubtle,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-          if (expanded.value)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                RevericSpacing.lg,
-                0,
-                RevericSpacing.lg,
-                RevericSpacing.lg,
-              ),
-              child: _buildLicenseDetail(context, colors, typo),
+          const SizedBox(width: RevericSpacing.sm),
+          Text(
+            expanded
+                ? context.t(LocaleKeys.settingsAboutLicenseCollapse)
+                : context.t(LocaleKeys.settingsAboutLicenseDetail),
+            style: typo.uiSmall.copyWith(color: colors.textMuted),
+          ),
+          AnimatedRotation(
+            turns: expanded ? 0.25 : 0,
+            duration: const Duration(milliseconds: 180),
+            child: RevericIcon(
+              RevericIcons.chevron_right,
+              size: 16,
+              color: colors.textSubtle,
             ),
+          ),
         ],
       ),
+      detailBuilder: (context) => _buildLicenseDetail(context, colors, typo),
     );
   }
 
@@ -960,5 +930,67 @@ class AboutSettingsSection extends HookConsumerWidget {
       return '${(bytes / 1024).toStringAsFixed(0)} KB';
     }
     return '$bytes B';
+  }
+}
+
+/// 可折叠卡片：展开状态由自身持有。
+/// 之前用 useState 放在 build 的辅助方法里，前面的异步区块重建时 hook 次序会漂移，
+/// 导致折叠卡一打开就处于展开态；改成独立 StatefulWidget 后默认一定是收起的。
+class _ExpandableCard extends StatefulWidget {
+  const _ExpandableCard({
+    required this.colors,
+    required this.radius,
+    required this.headerBuilder,
+    required this.detailBuilder,
+  });
+
+  final RevericColors colors;
+  final BorderRadius radius;
+  final Widget Function(BuildContext context, bool expanded) headerBuilder;
+  final WidgetBuilder detailBuilder;
+
+  @override
+  State<_ExpandableCard> createState() => _ExpandableCardState();
+}
+
+class _ExpandableCardState extends State<_ExpandableCard> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = widget.colors;
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surfaceDim,
+        borderRadius: widget.radius,
+        border: Border.all(color: colors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            borderRadius: widget.radius,
+            onTap: () => setState(() => _expanded = !_expanded),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: RevericSpacing.lg,
+                vertical: RevericSpacing.md,
+              ),
+              child: widget.headerBuilder(context, _expanded),
+            ),
+          ),
+          if (_expanded)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                RevericSpacing.lg,
+                0,
+                RevericSpacing.lg,
+                RevericSpacing.lg,
+              ),
+              child: widget.detailBuilder(context),
+            ),
+        ],
+      ),
+    );
   }
 }

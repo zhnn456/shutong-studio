@@ -67,6 +67,9 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
   List<WorldSample> _builtinSamples = const [];
   List<WorldSample> _userSamples = const [];
 
+  /// 最近一次套用样本的结果，用于样本库页顶部常驻「撤销这次套用」。
+  WorldSampleApply? _lastApplied;
+
   late final TextEditingController _name;
   late final TextEditingController _tags;
   late final TextEditingController _oneLine;
@@ -299,7 +302,8 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
                     2 => _buildLayerTab(context, colors),
                     3 => _buildFillTab(context, colors),
                     4 => _buildConsistencyTab(context, colors),
-                    _ => _buildVersionTab(context, colors),
+                    5 => _buildVersionTab(context, colors),
+                    _ => _buildSampleTab(context, colors),
                   },
                 ],
               ),
@@ -337,11 +341,6 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
             ),
           ),
           OutlinedButton(
-            onPressed: () => _openSampleLibrary(context),
-            child: const Text('样本库'),
-          ),
-          const SizedBox(width: RevericSpacing.sm),
-          OutlinedButton(
             onPressed: () => _save(snapshot: true),
             child: const Text('保存并记版本'),
           ),
@@ -356,7 +355,7 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
   }
 
   Widget _buildTabs(BuildContext context, RevericColors colors) {
-    const labels = ['手册整理', '阅读与图谱', 'AI 分层', '补齐设定', '一致性', '资料与版本'];
+    const labels = ['手册整理', '阅读与图谱', 'AI 分层', '补齐设定', '一致性', '资料与版本', '样本库'];
     final issues = _collectIssues();
     return Container(
       decoration: BoxDecoration(
@@ -1183,7 +1182,7 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
                     ),
                     const SizedBox(width: RevericSpacing.sm),
                     OutlinedButton(
-                      onPressed: () => _openSampleLibrary(context),
+                      onPressed: () => setState(() => _tab = 6),
                       child: const Text('打开样本库'),
                     ),
                   ],
@@ -1282,79 +1281,83 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('已存为我的样本')));
   }
 
-  // --- 样本库 ---------------------------------------------------------------
+  // --- 标签 7：样本库 -------------------------------------------------------
 
-  Future<void> _openSampleLibrary(BuildContext context) async {
+  /// 样本库（方案 A：第 7 个标签，原地展示，不弹窗、不跳页）。
+  Widget _buildSampleTab(BuildContext context, RevericColors colors) {
     final builtin = _builtinSamples;
     final user = _userSamples;
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        final colors = RevericTheme.colorsOf(dialogContext);
-        return Dialog(
-          child: SizedBox(
-            width: 860,
-            height: 640,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+    final lastApplied = _lastApplied;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _groupTitle(
+          context,
+          colors,
+          '世界观样本库',
+          '套用只写手册与同名条目，书名不动；书里已有的同名势力 / 地点不会重复建。套完不满意，点下面的「撤销」就能整回。',
+        ),
+        if (lastApplied != null) ...[
+          Container(
+            padding: const EdgeInsets.fromLTRB(
+              RevericSpacing.lg,
+              RevericSpacing.md,
+              RevericSpacing.md,
+              RevericSpacing.md,
+            ),
+            decoration: BoxDecoration(
+              color: colors.warningBg,
+              border: Border.all(color: colors.borderSubtle),
+            ),
+            child: Row(
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('世界观样本库', style: RevericTheme.typographyOf(dialogContext).heading2),
-                            const SizedBox(height: 2),
-                            Text(
-                              '套用只写手册与同名条目；书里已有的同名势力 / 地点不会重复建。',
-                              style: RevericTheme.typographyOf(dialogContext).uiSmall.copyWith(color: colors.textMuted),
-                            ),
-                          ],
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => Navigator.of(dialogContext).pop(),
-                        child: const Text('关闭'),
-                      ),
-                    ],
+                Expanded(
+                  child: Text(
+                    '上次套用了「${lastApplied.sampleName}」'
+                    '${lastApplied.created == 0 ? '' : '，新建 ${lastApplied.created} 个势力 / 地点'}。'
+                    '不满意可以撤销，手册会回到套用前。',
+                    style: RevericTheme.typographyOf(
+                      context,
+                    ).uiSmall.copyWith(color: colors.warningText),
                   ),
                 ),
-                Divider(height: 1, color: colors.borderSubtle),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-                    children: [
-                      _sampleGroupTitle(dialogContext, colors, '内置样本（随包）'),
-                      if (builtin.isEmpty)
-                        Text('内置样本未加载。', style: RevericTheme.typographyOf(dialogContext).uiSmall),
-                      for (final sample in builtin) ...[
-                        _sampleTile(dialogContext, colors, sample),
-                        const SizedBox(height: RevericSpacing.lg),
-                      ],
-                      const SizedBox(height: RevericSpacing.md),
-                      _sampleGroupTitle(dialogContext, colors, '我的样本'),
-                      if (user.isEmpty)
-                        Text(
-                          '还没有自建样本。在「资料与版本」把当前手册存为样本即可。',
-                          style: RevericTheme.typographyOf(dialogContext).uiSmall.copyWith(color: colors.textMuted),
-                        ),
-                      for (final sample in user) ...[
-                        _sampleTile(dialogContext, colors, sample, deletable: true),
-                        const SizedBox(height: RevericSpacing.lg),
-                      ],
-                    ],
-                  ),
+                const SizedBox(width: RevericSpacing.sm),
+                TextButton(
+                  onPressed: () => _revertSampleApply(lastApplied),
+                  child: const Text('撤销这次套用'),
                 ),
               ],
             ),
           ),
-        );
-      },
+          const SizedBox(height: RevericSpacing.xl),
+        ],
+        _sampleGroupTitle(context, colors, '内置样本（随包）'),
+        if (builtin.isEmpty)
+          Text(
+            '内置样本未加载。',
+            style: RevericTheme.typographyOf(
+              context,
+            ).uiSmall.copyWith(color: colors.textMuted),
+          ),
+        for (final sample in builtin) ...[
+          _sampleTile(context, colors, sample),
+          const SizedBox(height: RevericSpacing.lg),
+        ],
+        const SizedBox(height: RevericSpacing.md),
+        _sampleGroupTitle(context, colors, '我的样本'),
+        if (user.isEmpty)
+          Text(
+            '还没有自建样本。在「资料与版本」把当前手册存为样本即可。',
+            style: RevericTheme.typographyOf(
+              context,
+            ).uiSmall.copyWith(color: colors.textMuted),
+          ),
+        for (final sample in user) ...[
+          _sampleTile(context, colors, sample, deletable: true),
+          const SizedBox(height: RevericSpacing.lg),
+        ],
+      ],
     );
-    await _load();
   }
 
   Widget _sampleGroupTitle(BuildContext context, RevericColors colors, String text) {
@@ -1455,7 +1458,7 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const Text('覆盖当前手册？'),
-          content: const Text('套用会把整本手册换成这个样本的内容。当前内容会先存成一个版本，可以在「资料与版本」回到这一版。'),
+          content: const Text('套用会把整本手册换成这个样本的内容。当前内容会先存成一个版本，套用后也能在提示条上直接撤销。'),
           actions: [
             TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('取消')),
             FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('套用')),
@@ -1463,15 +1466,53 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
         ),
       );
       if (confirmed != true) return;
-      await _save(snapshot: true);
     }
     final db = ref.read(novelContentDatabaseProvider(widget.databasePath!));
-    final created = await applyWorldSample(db, sample, widget.novelTitle);
-    _applyToControllers(sample.manual.copyWith(sampleId: sample.id));
+    // 不管手册空不空，都先留一份「套用前」的快照：即时撤销错过时，还能从版本里回。
+    await snapshotWorldManual(db, _draft(), '套用样本前自动备份');
+    final applied = await applyWorldSample(db, sample, widget.novelTitle);
+    final next = applied.applied;
+    _applyToControllers(next);
+    final versions = await listWorldManualVersions(db);
     if (!mounted) return;
-    setState(() => _manual = sample.manual);
+    setState(() {
+      _manual = next;
+      _versions = versions;
+      _lastApplied = applied;
+    });
+    _showSampleApplied(applied);
+  }
+
+  void _showSampleApplied(WorldSampleApply applied) {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 12),
+        content: Text(
+          applied.created == 0
+              ? '已套用「${applied.sampleName}」，没有新建条目'
+              : '已套用「${applied.sampleName}」，新建 ${applied.created} 个势力 / 地点',
+        ),
+        action: SnackBarAction(label: '撤销', onPressed: () => _revertSampleApply(applied)),
+      ),
+    );
+  }
+
+  Future<void> _revertSampleApply(WorldSampleApply applied) async {
+    final db = ref.read(novelContentDatabaseProvider(widget.databasePath!));
+    await revertWorldSampleApply(db, applied, widget.novelTitle);
+    await _load();
+    if (!mounted) return;
+    setState(() => _lastApplied = null);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(created == 0 ? '已套用样本（没有新建条目）' : '已套用样本，并新建 $created 个势力 / 地点条目')),
+      SnackBar(
+        content: Text(
+          applied.created == 0
+              ? '已撤销套用，手册回到套用前'
+              : '已撤销套用，手册与这次新建的 ${applied.created} 个势力 / 地点都撤掉了',
+        ),
+      ),
     );
   }
 

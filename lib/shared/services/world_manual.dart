@@ -558,35 +558,117 @@ Future<void> deleteUserWorldSample(NovelContentDatabase db, String id) async {
   await (db.delete(db.documents)..where((table) => table.id.equals(id))).go();
 }
 
+/// 一次样本套用的副作用记录：撤销时只按这份记录回滚。
+///
+/// 套用除了改手册，还会往 items / locations 里插新条目；旧实现只回滚手册、
+/// 清不掉这些条目，用户就会觉得「套错了撤不掉」。这里把新建的 id 全带出来。
+class WorldSampleApply {
+  const WorldSampleApply({
+    required this.sampleId,
+    required this.sampleName,
+    required this.applied,
+    required this.createdItemIds,
+    required this.createdLocationIds,
+    required this.previous,
+    required this.hadManual,
+  });
+
+  /// 套用的是哪个样本，撤销提示里回显用。
+  final String sampleId;
+  final String sampleName;
+
+  /// 实际写进库里的手册（注意书名会被保留，不完全等于样本自带的手册）。
+  final WorldManual applied;
+
+  /// 本次新建的势力条目 id（套用前已同名的不会进来）。
+  final List<String> createdItemIds;
+
+  /// 本次新建的地点条目 id。
+  final List<String> createdLocationIds;
+
+  /// 套用前的手册内容，撤销时写回。
+  final WorldManual previous;
+
+  /// 套用前是否已有手册文档；false 表示撤销时要把手册整个撤掉。
+  final bool hadManual;
+
+  /// 本次新建条目总数，界面显示「已写入 N 个设定」用。
+  int get created => createdItemIds.length + createdLocationIds.length;
+}
+
 /// 套用样本：写手册 + 按种子建势力 / 地点条目（已同名的不重复建）。
 ///
-/// 返回实际创建的条目数，供界面显示「已写入 N 个设定」。
-Future<int> applyWorldSample(
+/// 返回副作用记录，供界面显示结果并支持随时撤销。
+Future<WorldSampleApply> applyWorldSample(
   NovelContentDatabase db,
   WorldSample sample,
   String novelTitle,
 ) async {
-  final manual = sample.manual.copyWith(sampleId: sample.id);
+  final existingDoc = await readWorldManualDoc(db);
+  final previous = await readWorldManual(db) ?? WorldManual(name: novelTitle);
+
+  // 手册名保持这本书自己的名字：换成样本名会让页面大标题变成「汴京巿井·宋刑名」，
+  // 看着像整本书被换掉了。样本只提供内容，不抢书名。
+  final manual = sample.manual.copyWith(
+    name: previous.name.trim().isEmpty ? novelTitle : previous.name,
+    sampleId: sample.id,
+  );
   await saveWorldManual(db, manual, novelTitle);
 
-  var created = 0;
+  final createdItemIds = <String>[];
+  final createdLocationIds = <String>[];
   for (final name in sample.factionSeeds) {
     final trimmed = name.trim();
     if (trimmed.isEmpty) continue;
     final exists = await _itemExists(db, 'faction', trimmed);
     if (exists) continue;
-    await _createItemEntity(db, type: 'faction', title: trimmed, content: '');
-    created++;
+    createdItemIds.add(
+      await _createItemEntity(db, type: 'faction', title: trimmed, content: ''),
+    );
   }
   for (final name in sample.locationSeeds) {
     final trimmed = name.trim();
     if (trimmed.isEmpty) continue;
     final exists = await _locationExists(db, trimmed);
     if (exists) continue;
-    await _createLocationEntity(db, name: trimmed, description: '');
-    created++;
+    createdLocationIds.add(
+      await _createLocationEntity(db, name: trimmed, description: ''),
+    );
   }
-  return created;
+  return WorldSampleApply(
+    sampleId: sample.id,
+    sampleName: sample.manual.name,
+    applied: manual,
+    createdItemIds: createdItemIds,
+    createdLocationIds: createdLocationIds,
+    previous: previous,
+    hadManual: existingDoc != null,
+  );
+}
+
+/// 撤销一次样本套用：删掉本次新建的势力 / 地点，再把手册恢复到套用前。
+///
+/// 只按记录里的 id 回滚，用户套用后自己新增的条目不会被牵连。
+Future<void> revertWorldSampleApply(
+  NovelContentDatabase db,
+  WorldSampleApply applied,
+  String novelTitle,
+) async {
+  for (final id in applied.createdItemIds) {
+    await db.itemDao.softDelete(id);
+  }
+  for (final id in applied.createdLocationIds) {
+    await db.locationDao.softDelete(id);
+  }
+  if (applied.hadManual) {
+    await saveWorldManual(db, applied.previous, novelTitle);
+    return;
+  }
+  // 套用前根本没有手册，撤销就回到「没有手册」的状态。
+  final doc = await readWorldManualDoc(db);
+  if (doc != null) {
+    await db.documentDao.softDelete(doc.id);
+  }
 }
 
 Future<bool> _itemExists(NovelContentDatabase db, String type, String title) async {
@@ -623,16 +705,17 @@ String _nextWorldId(String prefix) {
   return '${prefix}_${DateTime.now().microsecondsSinceEpoch}_$_worldIdSeed';
 }
 
-Future<void> _createItemEntity(
+Future<String> _createItemEntity(
   NovelContentDatabase db, {
   required String type,
   required String title,
   required String content,
 }) async {
   final now = DateTime.now();
+  final id = _nextWorldId('it');
   await db.into(db.items).insert(
     ItemsCompanion.insert(
-      id: _nextWorldId('it'),
+      id: id,
       type: type,
       title: title,
       content: Value(content),
@@ -640,23 +723,26 @@ Future<void> _createItemEntity(
       updatedAt: Value(now),
     ),
   );
+  return id;
 }
 
-Future<void> _createLocationEntity(
+Future<String> _createLocationEntity(
   NovelContentDatabase db, {
   required String name,
   required String description,
 }) async {
   final now = DateTime.now();
+  final id = _nextWorldId('loc');
   await db.into(db.locations).insert(
     LocationsCompanion.insert(
-      id: _nextWorldId('loc'),
+      id: id,
       name: name,
       description: Value(description),
       createdAt: Value(now),
       updatedAt: Value(now),
     ),
   );
+  return id;
 }
 
 /// 名称对不上检查用：把自由文本里出现的「、」「/」「，」拆成名字。

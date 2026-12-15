@@ -639,6 +639,56 @@ abstract final class LocaleKeys {
   static const productionDraftSaveAudioModel =
       'screenplay.production.draftSaveAudioModel';
   static const productionFailed = 'screenplay.production.failed';
+
+  // 视频参数预检：每一种失败都要能说清是哪一项不对，不能都退化成 productionFailed。
+  static const productionParamModel = 'screenplay.production.param.model';
+  static const productionParamPrompt = 'screenplay.production.param.prompt';
+  static const productionParamResolution =
+      'screenplay.production.param.resolution';
+  static const productionParamDuration = 'screenplay.production.param.duration';
+  static const productionParamRatio = 'screenplay.production.param.ratio';
+  static const productionParamReferences =
+      'screenplay.production.param.references';
+  static const productionParamReferenceCount =
+      'screenplay.production.param.referenceCount';
+  static const productionParamReferenceKind =
+      'screenplay.production.param.referenceKind';
+  static const productionParamFileSize =
+      'screenplay.production.param.fileSize';
+  static const productionParamMimeType =
+      'screenplay.production.param.mimeType';
+  static const productionParamDimensions =
+      'screenplay.production.param.dimensions';
+  static const productionParamInputRatio =
+      'screenplay.production.param.inputRatio';
+  static const productionParamInputDuration =
+      'screenplay.production.param.inputDuration';
+  static const productionParamFrameRate =
+      'screenplay.production.param.frameRate';
+  static const productionParamTotalDuration =
+      'screenplay.production.param.totalDuration';
+  static const productionParamAudio = 'screenplay.production.param.audio';
+  static const productionParamReferenceUrl =
+      'screenplay.production.param.referenceUrl';
+
+  // 选完素材就校验：把「哪一项、差多少」直接写在输入格下面，能裁的给一键裁剪。
+  static const productionReferenceUnsupportedKind =
+      'screenplay.production.reference.unsupportedKind';
+  static const productionReferenceCount = 'screenplay.production.reference.count';
+  static const productionReferenceSize = 'screenplay.production.reference.size';
+  static const productionReferenceMimeType =
+      'screenplay.production.reference.mimeType';
+  static const productionReferenceDimensions =
+      'screenplay.production.reference.dimensions';
+  static const productionReferenceRatio =
+      'screenplay.production.reference.ratio';
+  static const productionReferenceDurationMax =
+      'screenplay.production.reference.durationMax';
+  static const productionReferenceDurationMin =
+      'screenplay.production.reference.durationMin';
+  static const productionReferenceFrameRate =
+      'screenplay.production.reference.frameRate';
+  static const productionReferenceTrim = 'screenplay.production.reference.trim';
   static const productionExport = 'screenplay.production.export';
   static const productionExportResult = 'screenplay.production.exportResult';
   static const productionVideoFile = 'screenplay.production.videoFile';
@@ -1742,6 +1792,12 @@ abstract final class LocaleKeys {
   static const canvasCleanDead = 'canvas.clean_dead';
   static const canvasAutoLayout = 'canvas.auto_layout';
   static const canvasAutoLayoutTooltip = 'canvas.auto_layout_tooltip';
+  static const canvasUndo = 'canvas.undo';
+  static const canvasRedo = 'canvas.redo';
+  static const canvasUndoEmpty = 'canvas.undo_empty';
+  static const canvasUndoDone = 'canvas.undo_done';
+  static const canvasRedoDone = 'canvas.redo_done';
+  static const canvasUndoFailed = 'canvas.undo_failed';
   static const canvasStartAgent = 'canvas.start_agent';
   static const canvasExport = 'canvas.export';
   static const canvasExporting = 'canvas.exporting';
@@ -2128,6 +2184,38 @@ abstract final class LocaleKeys {
   static const productionGroupStitch = 'production.groupStitch';
   static const productionSelectionDeleteConfirm =
       'production.selectionDeleteConfirm';
+  static const productionSelectionGenerate = 'production.selectionGenerate';
+  static const productionSelectionGenerateConfirm =
+      'production.selectionGenerateConfirm';
+  static const productionSelectionGenerateSubmitted =
+      'production.selectionGenerateSubmitted';
+  static const productionSelectionGenerateEmpty =
+      'production.selectionGenerateEmpty';
+
+  static const productionTemplateApply = 'production.templateApply';
+  static const productionTemplateApplyAction = 'production.templateApplyAction';
+  static const productionTemplateBuiltinTag = 'production.templateBuiltinTag';
+  static const productionTemplateDeleteConfirm = 'production.templateDeleteConfirm';
+  static const productionTemplateDeleteTitle = 'production.templateDeleteTitle';
+  static const productionTemplateDescriptionHint = 'production.templateDescriptionHint';
+  static const productionTemplateEmptyCanvas = 'production.templateEmptyCanvas';
+  static const productionTemplateEmptyList = 'production.templateEmptyList';
+  static const productionTemplateGenre = 'production.templateGenre';
+  static const productionTemplateNameHint = 'production.templateNameHint';
+  static const productionTemplateNameRequired = 'production.templateNameRequired';
+  static const productionTemplateNodeCount = 'production.templateNodeCount';
+  static const productionTemplatePlaceholderHero = 'production.templatePlaceholderHero';
+  static const productionTemplatePlaceholderMood = 'production.templatePlaceholderMood';
+  static const productionTemplatePlaceholderProp = 'production.templatePlaceholderProp';
+  static const productionTemplatePlaceholderRival = 'production.templatePlaceholderRival';
+  static const productionTemplatePlaceholderScene = 'production.templatePlaceholderScene';
+  static const productionTemplatePlaceholderTitle = 'production.templatePlaceholderTitle';
+  static const productionTemplateSave = 'production.templateSave';
+  static const productionTemplateSaveAction = 'production.templateSaveAction';
+  static const productionTemplateSaved = 'production.templateSaved';
+  static const productionTemplateSaveHint = 'production.templateSaveHint';
+  static const productionTemplateTitle = 'production.templateTitle';
+  static const productionTemplateUnreadable = 'production.templateUnreadable';
   static const productionGroupReferenceCount = 'production.groupReferenceCount';
   static const productionGroupReferenceImage = 'production.groupReferenceImage';
   static const productionGroupReferenceVideo = 'production.groupReferenceVideo';
@@ -5083,6 +5171,10 @@ abstract final class LocaleKeys {
   static const settingsLicenseCopyLinkDone = 'settings.license_copy_link_done';
   static const settingsLicenseFreeLimitReached =
       'settings.license_free_limit_reached';
+  static const settingsLicenseFreeLimitReachedScreenplay =
+      'settings.license_free_limit_reached_screenplay';
+  static const settingsLicenseFreeLimitReachedCanvas =
+      'settings.license_free_limit_reached_canvas';
   static const settingsLicensePricingTitle = 'settings.license_pricing_title';
   static const settingsLicensePricingSubtitle =
       'settings.license_pricing_subtitle';

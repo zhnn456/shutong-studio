@@ -26,6 +26,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -33,6 +34,7 @@ import '../../../../shared/database/novel_content_database.dart';
 import '../../../../shared/localization/app_localization.dart';
 import '../../../../shared/localization/locale_keys.dart';
 import '../../../../shared/providers/canvas_providers.dart';
+import '../../../../shared/services/canvas_edit_history.dart';
 import '../../../../shared/services/canvas_service.dart';
 import '../../../../shared/theme/theme.dart';
 import '../../../../shared/widgets/app_background.dart';
@@ -649,6 +651,50 @@ class CanvasBoard extends HookConsumerWidget {
       onCancelPendingEdge: () => pendingEdge.value = null,
     );
 
+    /// 撤销 / 重做：只走数据库，画布由 watch 流自己跟上。
+    ///
+    /// 不做「只改 UI 不改库」的假撤销 —— 关掉再打开必须是撤销后的样子。
+    Future<void> runHistory({required bool undoing}) async {
+      if (!editable) {
+        blocked();
+        return;
+      }
+      final history = service.history;
+      try {
+        final op = undoing
+            ? await history.undo(canvasId)
+            : await history.redo(canvasId);
+        if (!context.mounted) return;
+        final message = op == null
+            ? context.t(LocaleKeys.canvasUndoEmpty)
+            : context.t(
+                undoing ? LocaleKeys.canvasUndoDone : LocaleKeys.canvasRedoDone,
+              );
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(message),
+              duration: const Duration(milliseconds: 1200),
+            ),
+          );
+      } catch (_) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(content: Text(context.t(LocaleKeys.canvasUndoFailed))),
+          );
+      }
+    }
+
+    /// 快捷键只在画布本体持有焦点时生效：正在节点里打字时 Ctrl+Z 该撤文字。
+    bool handleHistoryShortcut({required bool undoing}) {
+      if (!controller.canvasFocusNode.hasPrimaryFocus) return false;
+      unawaited(runHistory(undoing: undoing));
+      return true;
+    }
+
     // plugin 是长生命周期对象，通过可变字段在 rebuild 时同步回调与内容快照，
     // 避免重注册 plugin。
     detailLayer
@@ -658,15 +704,43 @@ class CanvasBoard extends HookConsumerWidget {
           (nodes: const <CanvasNode>[], edges: const <CanvasEdge>[])
       ..pendingEdge = pendingEdge.value;
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: appChromeBackgroundColor(
-          colors,
-          appBackgroundActive,
-          colors.canvas,
-        ),
-      ),
-      child: Stack(
+    return Shortcuts(
+      shortcuts: const <ShortcutActivator, Intent>{
+        SingleActivator(LogicalKeyboardKey.keyZ, control: true):
+            _CanvasUndoIntent(),
+        SingleActivator(LogicalKeyboardKey.keyZ, meta: true):
+            _CanvasUndoIntent(),
+        SingleActivator(LogicalKeyboardKey.keyZ, control: true, shift: true):
+            _CanvasRedoIntent(),
+        SingleActivator(LogicalKeyboardKey.keyZ, meta: true, shift: true):
+            _CanvasRedoIntent(),
+        SingleActivator(LogicalKeyboardKey.keyY, control: true):
+            _CanvasRedoIntent(),
+      },
+      child: Actions(
+        actions: <Type, Action<Intent>>{
+          _CanvasUndoIntent: CallbackAction<_CanvasUndoIntent>(
+            onInvoke: (_) {
+              handleHistoryShortcut(undoing: true);
+              return null;
+            },
+          ),
+          _CanvasRedoIntent: CallbackAction<_CanvasRedoIntent>(
+            onInvoke: (_) {
+              handleHistoryShortcut(undoing: false);
+              return null;
+            },
+          ),
+        },
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: appChromeBackgroundColor(
+              colors,
+              appBackgroundActive,
+              colors.canvas,
+            ),
+          ),
+          child: Stack(
         children: [
           // 用户一动手就停跟随:正在看别处时被镜头拽走比不跟随更难受。
           // translucent + 只读监听,不吞任何手势。
@@ -735,12 +809,22 @@ class CanvasBoard extends HookConsumerWidget {
               ),
             ),
           ),
+          // 右下角小地图：全图鸟瞰 + 点击跳转 / 拖拽平移。
+          // 用库自带的 NodeFlowMinimap 而不是 MinimapPlugin —— 插件那套走
+          // LayerProvider 画在编辑器内部，拿不到主题色，也没法按画布状态隐藏。
+          Positioned(
+            right: RevericSpacing.x2l,
+            bottom: RevericSpacing.x2l,
+            child: _CanvasMinimap(controller: controller),
+          ),
           // 左下角工具簇：适配视图 / 画布操作 / 缩放菜单，与制作画布同一排布。
           Positioned(
             left: RevericSpacing.x2l,
             bottom: RevericSpacing.x2l,
             child: _CanvasToolCluster(
               controller: controller,
+              history: service.history,
+              canvasId: canvasId,
               onAddReference: onAddReference,
               onAddSticky: onAddSticky,
               layoutControl: editSession != null && onLayout != null
@@ -761,6 +845,44 @@ class CanvasBoard extends HookConsumerWidget {
             ),
           ),
         ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 画布小地图（右下角常驻）。
+///
+/// 尺寸固定 176×128：再小视口框会被压成一条线，再大在 1366 宽的笔记本上会顶到
+/// 顶部 AI 状态条。交互交给库自带的 [flow.NodeFlowMinimap]：点击跳转、拖拽平移；
+/// 它内部用 MobX 观察图与视口，节点增删时只重建自己，不牵连整块画布。
+class _CanvasMinimap extends StatelessWidget {
+  const _CanvasMinimap({required this.controller});
+
+  final CanvasFlowController controller;
+
+  static const Size _size = Size(176, 128);
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = RevericTheme.colorsOf(context);
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: Container(
+        width: _size.width,
+        height: _size.height,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(RevericRadius.x2l),
+          border: Border.all(color: colors.borderSubtle),
+        ),
+        child: flow.NodeFlowMinimap<CanvasFlowNodeData>(
+          controller: controller,
+          size: _size,
+          interactive: true,
+          theme: canvasMinimapTheme(colors),
+        ),
       ),
     );
   }
@@ -772,6 +894,8 @@ class CanvasBoard extends HookConsumerWidget {
 class _CanvasToolCluster extends StatelessWidget {
   const _CanvasToolCluster({
     required this.controller,
+    required this.history,
+    required this.canvasId,
     this.onAddReference,
     this.onAddSticky,
     required this.layoutControl,
@@ -781,6 +905,8 @@ class _CanvasToolCluster extends StatelessWidget {
   });
 
   final CanvasFlowController controller;
+  final CanvasEditHistory history;
+  final String canvasId;
   final VoidCallback? onAddReference;
   final VoidCallback? onAddSticky;
   final Widget layoutControl;
@@ -792,47 +918,71 @@ class _CanvasToolCluster extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CanvasFloatingCluster(
-      axis: Axis.horizontal,
-      children: [
-        CanvasFloatingButton(
-          icon: RevericIcons.fit_screen,
-          tooltip: context.t(LocaleKeys.canvasFitToView),
-          onTap: controller.fitToView,
-        ),
-        CanvasFloatingButton(
-          icon: RevericIcons.add,
-          tooltip: context.t(LocaleKeys.canvasAddReference),
-          onTap: onAddReference,
-          divider: true,
-        ),
-        CanvasFloatingButton(
-          icon: RevericIcons.edit_note_outlined,
-          tooltip: context.t(LocaleKeys.canvasAddSticky),
-          onTap: onAddSticky,
-        ),
-        layoutControl,
-        ?exportControl,
-        if (deadCount > 0)
-          CanvasFloatingButton(
-            icon: RevericIcons.delete_outline,
-            tooltip: context.t(LocaleKeys.canvasCleanDead),
-            onTap: onCleanDead,
-            danger: true,
-            divider: true,
-          ),
-        CanvasZoomControl(
-          zoom: () => controller.viewportObservable.value.zoom,
-          onZoomOut: () =>
-              controller.zoomBy(controller.viewport.zoom * (1 / _zoomStep - 1)),
-          onZoomIn: () =>
-              controller.zoomBy(controller.viewport.zoom * (_zoomStep - 1)),
-          onFit: controller.fitToView,
-          // zoomBy 以视口中心为锚，zoomTo 会绕左上角缩放。
-          onZoomTo: (target) =>
-              controller.zoomBy(target - controller.viewport.zoom),
-        ),
-      ],
+    return ValueListenableBuilder<int>(
+      valueListenable: history.revision,
+      builder: (context, _, _) {
+        final canUndo = history.canUndo(canvasId);
+        final canRedo = history.canRedo(canvasId);
+        return CanvasFloatingCluster(
+          axis: Axis.horizontal,
+          children: [
+            CanvasFloatingButton(
+              icon: RevericIcons.arrow_counter_clockwise,
+              tooltip: '${context.t(LocaleKeys.canvasUndo)} (Ctrl+Z)',
+              onTap: canUndo
+                  ? () => unawaited(history.undo(canvasId))
+                  : null,
+            ),
+            CanvasFloatingButton(
+              icon: RevericIcons.arrow_clockwise,
+              tooltip: '${context.t(LocaleKeys.canvasRedo)} (Ctrl+Shift+Z)',
+              onTap: canRedo
+                  ? () => unawaited(history.redo(canvasId))
+                  : null,
+            ),
+            CanvasFloatingButton(
+              icon: RevericIcons.fit_screen,
+              tooltip: context.t(LocaleKeys.canvasFitToView),
+              onTap: controller.fitToView,
+              divider: true,
+            ),
+            CanvasFloatingButton(
+              icon: RevericIcons.add,
+              tooltip: context.t(LocaleKeys.canvasAddReference),
+              onTap: onAddReference,
+              divider: true,
+            ),
+            CanvasFloatingButton(
+              icon: RevericIcons.edit_note_outlined,
+              tooltip: context.t(LocaleKeys.canvasAddSticky),
+              onTap: onAddSticky,
+            ),
+            layoutControl,
+            ?exportControl,
+            if (deadCount > 0)
+              CanvasFloatingButton(
+                icon: RevericIcons.delete_outline,
+                tooltip: context.t(LocaleKeys.canvasCleanDead),
+                onTap: onCleanDead,
+                danger: true,
+                divider: true,
+              ),
+            CanvasZoomControl(
+              zoom: () => controller.viewportObservable.value.zoom,
+              onZoomOut: () => controller.zoomBy(
+                controller.viewport.zoom * (1 / _zoomStep - 1),
+              ),
+              onZoomIn: () => controller.zoomBy(
+                controller.viewport.zoom * (_zoomStep - 1),
+              ),
+              onFit: controller.fitToView,
+              // zoomBy 以视口中心为锚，zoomTo 会绕左上角缩放。
+              onZoomTo: (target) =>
+                  controller.zoomBy(target - controller.viewport.zoom),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -985,4 +1135,14 @@ String _canvasEdgeSignature(CanvasEdge edge) {
     edge.type,
     edge.label ?? '',
   ].join('|');
+}
+
+/// 撤销一幅画布上一步结构操作（Ctrl+Z / Cmd+Z）。
+class _CanvasUndoIntent extends Intent {
+  const _CanvasUndoIntent();
+}
+
+/// 重做一幅画布上一步被撤销的结构操作（Ctrl+Shift+Z / Ctrl+Y）。
+class _CanvasRedoIntent extends Intent {
+  const _CanvasRedoIntent();
 }

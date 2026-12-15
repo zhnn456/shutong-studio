@@ -125,3 +125,22 @@ flow.NodeFlowTheme canvasFlowTheme(
     ),
   );
 }
+
+/// 画布小地图配色。
+///
+/// 底色取画布底色（半透明叠在画布上，不引入第三块面板色）；节点用弱化的正文灰
+/// 而不是强调色 —— 小地图只回答"我在哪、还有多少没看"，不该再制造一套选中态。
+flow.MinimapTheme canvasMinimapTheme(RevericColors colors) {
+  return flow.MinimapTheme(
+    backgroundColor: colors.canvas.withValues(alpha: 0.88),
+    nodeColor: colors.textMuted.withValues(alpha: 0.55),
+    viewportColor: colors.accent,
+    viewportFillOpacity: 0.1,
+    viewportBorderOpacity: 0.45,
+    borderColor: colors.borderSubtle,
+    borderWidth: 1,
+    borderRadius: RevericRadius.x2l,
+    padding: const EdgeInsets.all(RevericSpacing.xs),
+    nodeBorderRadius: 2,
+  );
+}

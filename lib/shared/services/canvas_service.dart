@@ -19,6 +19,7 @@ import 'package:drift/drift.dart';
 import '../database/novel_content_database.dart';
 import '../logger/app_logger.dart';
 import '../models/canvas_auto_layout.dart';
+import 'canvas_edit_history.dart';
 import '../models/canvas_layout.dart';
 import '../models/canvas_tree_layout.dart';
 import '../utils/ai_path_name_check.dart';
@@ -70,6 +71,11 @@ class CanvasService {
   final NovelContentDatabase _database;
   final ShortEntityIdBuilder _buildEntityId;
   final CanvasLayoutComputer _layoutComputer;
+
+  late final CanvasEditHistory _history = CanvasEditHistory.forDatabase(_database);
+
+  /// 画布撤销栈。UI 层用它绑定 Ctrl+Z / Ctrl+Shift+Z 并决定按钮可用态。
+  CanvasEditHistory get history => _history;
 
   // 同一内容库可由 UI、AI 或 cross-work 构造不同 Service。仅共享打开中的
   // 画布执行回调；草稿/交互状态仍由 region 持有，DB 弱键不会保活已关闭的库。
@@ -400,8 +406,9 @@ class CanvasService {
     }
 
     final now = DateTime.now();
+    final String nodeId;
     try {
-      return await insertWithShortEntityId(
+      nodeId = await insertWithShortEntityId(
         type: ShortEntityIdType.canvasNode,
         tableName: 'canvas_nodes',
         idExists: _database.canvasDao.nodeIdExists,
@@ -436,6 +443,8 @@ class CanvasService {
       );
       rethrow;
     }
+    await _recordNodeAdded(canvasId, nodeId);
+    return nodeId;
   }
 
   /// 原子更新节点；类型与引用一起校验，转换保留正文、几何及连线。
@@ -450,6 +459,7 @@ class CanvasService {
     double? y,
     Map<String, dynamic>? style,
   }) async {
+    CanvasNode? before;
     try {
       await _database.transaction(() async {
         final node = await _database.canvasDao.getNodeById(nodeId);
@@ -459,6 +469,7 @@ class CanvasService {
             message: 'Node not found: $nodeId',
           );
         }
+        before = node;
         final nextType = type ?? node.type;
         if (!canvasNodeTypes.contains(nextType)) {
           throw CanvasServiceException(
@@ -561,6 +572,13 @@ class CanvasService {
       );
       rethrow;
     }
+    final snapshot = before;
+    if (snapshot != null) {
+      _recordNodeReplaced(
+        snapshot,
+        await _database.canvasDao.getNodeById(nodeId),
+      );
+    }
   }
 
   Future<void> updateNodePosition({
@@ -588,6 +606,13 @@ class CanvasService {
       );
       rethrow;
     }
+    _recordNodeGeometry(
+      node,
+      x: x,
+      y: y,
+      width: node.width,
+      height: node.height,
+    );
   }
 
   Future<void> updateNodeContent({
@@ -614,6 +639,7 @@ class CanvasService {
       );
       rethrow;
     }
+    _recordNodeReplaced(node, await _database.canvasDao.getNodeById(nodeId));
   }
 
   /// 更新便签标题。引用型节��的 title 是资源标题缓存,由
@@ -650,6 +676,7 @@ class CanvasService {
       );
       rethrow;
     }
+    _recordNodeReplaced(node, await _database.canvasDao.getNodeById(nodeId));
   }
 
   /// 更新节点的纯视觉样式(便签纸色等)。写入 style JSON 列,不承载业务字段。
@@ -677,6 +704,7 @@ class CanvasService {
       );
       rethrow;
     }
+    _recordNodeReplaced(node, await _database.canvasDao.getNodeById(nodeId));
   }
 
   /// 保存拖拽/缩放的最终几何，只更新几何列，不覆盖正文或样式。
@@ -696,6 +724,7 @@ class CanvasService {
         message: 'Canvas geometry must be finite and positive.',
       );
     }
+    final before = await _database.canvasDao.getNodeById(nodeId);
     try {
       final count =
           await (_database.update(_database.canvasNodes)..where(
@@ -725,6 +754,15 @@ class CanvasService {
         stackTrace: stackTrace,
       );
       rethrow;
+    }
+    if (before != null) {
+      _recordNodeGeometry(
+        before,
+        x: position.dx,
+        y: position.dy,
+        width: size.width,
+        height: size.height,
+      );
     }
   }
 
@@ -873,6 +911,23 @@ class CanvasService {
       );
       rethrow;
     }
+    if (moved.isNotEmpty) {
+      final beforePositions = <String, ({double x, double y})>{
+        for (final node in before.nodes)
+          if (moved.containsKey(node.id)) node.id: (x: node.x, y: node.y),
+      };
+      _history.record(
+        canvasId,
+        CanvasEditHistoryOp(
+          kind: 'layout',
+          targetId: canvasId,
+          recordedAt: DateTime.now(),
+          applyUndo: () =>
+              _database.canvasDao.updateNodePositions(beforePositions),
+          applyRedo: () => _database.canvasDao.updateNodePositions(moved),
+        ),
+      );
+    }
     return CanvasLayoutSaveResult(
       moved: moved.length,
       modeChanged: modeChanged,
@@ -886,6 +941,17 @@ class CanvasService {
   }
 
   Future<void> softDeleteNode(String nodeId) async {
+    // 先读快照：软删会级联硬删端点连线，撤销要把线和节点一起还原。
+    final node = await _database.canvasDao.getNodeById(nodeId);
+    final removedEdges = node == null
+        ? const <CanvasEdge>[]
+        : [
+            for (final edge in await _database.canvasDao.getEdgesByCanvas(
+              node.canvasId,
+            ))
+              if (edge.sourceNodeId == nodeId || edge.targetNodeId == nodeId)
+                edge,
+          ];
     try {
       await _database.canvasDao.softDeleteNode(nodeId);
     } catch (error, stackTrace) {
@@ -895,6 +961,9 @@ class CanvasService {
         stackTrace: stackTrace,
       );
       rethrow;
+    }
+    if (node != null) {
+      _recordNodeDeleted(node, removedEdges);
     }
   }
 
@@ -941,8 +1010,9 @@ class CanvasService {
     );
 
     final now = DateTime.now();
+    final String edgeId;
     try {
-      return await insertWithShortEntityId(
+      edgeId = await insertWithShortEntityId(
         type: ShortEntityIdType.canvasEdge,
         tableName: 'canvas_edges',
         idExists: _database.canvasDao.edgeIdExists,
@@ -968,6 +1038,11 @@ class CanvasService {
       );
       rethrow;
     }
+    final created = await _database.canvasDao.getEdgeById(edgeId);
+    if (created != null) {
+      _recordEdgeAdded(created);
+    }
+    return edgeId;
   }
 
   /// 原地编辑连线:改类型和/或说明文字。两者都为 null 视为调用方 bug。
@@ -1023,6 +1098,7 @@ class CanvasService {
       );
     }
 
+    final previous = await _database.canvasDao.getEdgeById(edgeId);
     try {
       await _database.canvasDao.updateEdge(
         edge.copyWith(
@@ -1039,9 +1115,16 @@ class CanvasService {
       );
       rethrow;
     }
+    if (previous != null) {
+      final updated = await _database.canvasDao.getEdgeById(edgeId);
+      if (updated != null) {
+        _recordEdgeUpdated(previous, updated);
+      }
+    }
   }
 
   Future<void> hardDeleteEdge(String edgeId) async {
+    final edge = await _database.canvasDao.getEdgeById(edgeId);
     try {
       await _database.canvasDao.hardDeleteEdge(edgeId);
     } catch (error, stackTrace) {
@@ -1051,6 +1134,9 @@ class CanvasService {
         stackTrace: stackTrace,
       );
       rethrow;
+    }
+    if (edge != null) {
+      _recordEdgeDeleted(edge);
     }
   }
 
@@ -1097,6 +1183,157 @@ class CanvasService {
       }
       await refreshReferenceTitle(refType: refType, refId: refId);
     }
+  }
+
+  // ---- 撤销记录 ----
+  //
+  // 只记录「结构可逆」的写操作：节点与连线的增删改、几何、布局。生成任务
+  // （出图/出片）本质不可逆，不进栈，避免给用户「撤了就不用付钱」的错觉。
+
+  Future<void> _recordNodeAdded(String canvasId, String nodeId) async {
+    final node = await _database.canvasDao.getNodeById(nodeId);
+    if (node == null) return;
+    _history.record(
+      canvasId,
+      CanvasEditHistoryOp(
+        kind: 'node.add',
+        targetId: nodeId,
+        recordedAt: DateTime.now(),
+        applyUndo: () => _database.canvasDao.softDeleteNode(nodeId),
+        applyRedo: () => _database.canvasDao.restoreHistoryNode(node),
+      ),
+    );
+  }
+
+  /// 整行替换型操作（改字段、换类型）：撤销回到 [before]，重做用回读的 [after]。
+  void _recordNodeReplaced(CanvasNode before, CanvasNode? after) {
+    _history.record(
+      before.canvasId,
+      CanvasEditHistoryOp(
+        kind: 'node.replace',
+        targetId: before.id,
+        recordedAt: DateTime.now(),
+        applyUndo: () => _restoreNodeRow(before),
+        applyRedo: () async {
+          final row = after;
+          if (row != null) {
+            await _restoreNodeRow(row);
+          }
+        },
+      ),
+    );
+  }
+
+  /// 只在节点仍存在时整行写回：节点已被删掉时，撤销「改字段」不该把它复活。
+  Future<void> _restoreNodeRow(CanvasNode row) async {
+    final current = await _database.canvasDao.getNodeById(row.id);
+    if (current == null) return;
+    await _database.canvasDao.restoreHistoryNode(row);
+  }
+
+  void _recordNodeDeleted(CanvasNode node, List<CanvasEdge> removedEdges) {
+    final id = node.id;
+    _history.record(
+      node.canvasId,
+      CanvasEditHistoryOp(
+        kind: 'node.delete',
+        targetId: id,
+        recordedAt: DateTime.now(),
+        applyUndo: () async {
+          // 软删会级联硬删端点连线，撤销必须把线和节点一起放回去。
+          await _database.canvasDao.restoreHistoryNode(node);
+          for (final edge in removedEdges) {
+            await _database.canvasDao.restoreHistoryEdge(edge);
+          }
+        },
+        applyRedo: () => _database.canvasDao.softDeleteNode(id),
+      ),
+    );
+  }
+
+  void _recordNodeGeometry(
+    CanvasNode before, {
+    required double x,
+    required double y,
+    required double? width,
+    required double? height,
+  }) {
+    _history.record(
+      before.canvasId,
+      CanvasEditHistoryOp(
+        kind: 'node.geometry',
+        targetId: before.id,
+        recordedAt: DateTime.now(),
+        applyUndo: () => _writeNodeGeometry(
+          before.id,
+          before.x,
+          before.y,
+          before.width,
+          before.height,
+        ),
+        applyRedo: () =>
+            _writeNodeGeometry(before.id, x, y, width, height),
+      ),
+    );
+  }
+
+  Future<void> _writeNodeGeometry(
+    String nodeId,
+    double x,
+    double y,
+    double? width,
+    double? height,
+  ) async {
+    final current = await _database.canvasDao.getNodeById(nodeId);
+    if (current == null) return;
+    await _database.canvasDao.updateActiveNodeFields(
+      nodeId,
+      CanvasNodesCompanion(
+        x: Value(x),
+        y: Value(y),
+        width: Value<double?>(width),
+        height: Value<double?>(height),
+      ),
+    );
+  }
+
+  void _recordEdgeAdded(CanvasEdge edge) {
+    _history.record(
+      edge.canvasId,
+      CanvasEditHistoryOp(
+        kind: 'edge.add',
+        targetId: edge.id,
+        recordedAt: DateTime.now(),
+        applyUndo: () => _database.canvasDao.hardDeleteEdge(edge.id),
+        applyRedo: () => _database.canvasDao.restoreHistoryEdge(edge),
+      ),
+    );
+  }
+
+  void _recordEdgeDeleted(CanvasEdge edge) {
+    _history.record(
+      edge.canvasId,
+      CanvasEditHistoryOp(
+        kind: 'edge.delete',
+        targetId: edge.id,
+        recordedAt: DateTime.now(),
+        applyUndo: () => _database.canvasDao.restoreHistoryEdge(edge),
+        applyRedo: () => _database.canvasDao.hardDeleteEdge(edge.id),
+      ),
+    );
+  }
+
+  void _recordEdgeUpdated(CanvasEdge before, CanvasEdge after) {
+    _history.record(
+      before.canvasId,
+      CanvasEditHistoryOp(
+        kind: 'edge.update',
+        targetId: before.id,
+        recordedAt: DateTime.now(),
+        applyUndo: () => _database.canvasDao.restoreHistoryEdge(before),
+        applyRedo: () => _database.canvasDao.restoreHistoryEdge(after),
+      ),
+    );
   }
 
   // ---- 私有辅助 ----

@@ -188,6 +188,58 @@ Future<void> productionRun(
                     LocaleKeys.productionDraftPendingHint,
                   VideoException(field: 'draft') =>
                     LocaleKeys.productionDraftUnavailable,
+                  // 视频参数预检的逐项失败：不再统一退化成「请检查配置或重试」。
+                  VideoException(
+                    field:
+                        'video_count' ||
+                        'image_count' ||
+                        'audio_count' ||
+                        'reference_count',
+                  ) => LocaleKeys.productionParamReferenceCount,
+                  VideoException(field: 'references' || 'audio_reference') =>
+                    LocaleKeys.productionParamReferenceKind,
+                  VideoException(field: 'middle_frame_count') =>
+                    LocaleKeys.productionParamReferences,
+                  VideoException(
+                    field:
+                        'video_size' ||
+                        'image_size' ||
+                        'audio_size' ||
+                        'file_size',
+                  ) => LocaleKeys.productionParamFileSize,
+                  VideoException(field: 'mime_type') =>
+                    LocaleKeys.productionParamMimeType,
+                  VideoException(field: 'dimensions') =>
+                    LocaleKeys.productionParamDimensions,
+                  VideoException(field: 'input_ratio') =>
+                    LocaleKeys.productionParamInputRatio,
+                  VideoException(
+                    field:
+                        'input_duration' ||
+                        'video_duration' ||
+                        'image_duration' ||
+                        'audio_duration',
+                  ) => LocaleKeys.productionParamInputDuration,
+                  VideoException(field: 'frame_rate') =>
+                    LocaleKeys.productionParamFrameRate,
+                  VideoException(field: 'total_duration') =>
+                    LocaleKeys.productionParamTotalDuration,
+                  VideoException(field: 'reference_url') =>
+                    LocaleKeys.productionParamReferenceUrl,
+                  VideoException(field: 'resolution') =>
+                    LocaleKeys.productionParamResolution,
+                  VideoException(field: 'duration') =>
+                    LocaleKeys.productionParamDuration,
+                  VideoException(field: 'ratio') =>
+                    LocaleKeys.productionParamRatio,
+                  VideoException(field: 'prompt' || 'prompt_extend') =>
+                    LocaleKeys.productionParamPrompt,
+                  VideoException(field: 'audio') =>
+                    LocaleKeys.productionParamAudio,
+                  VideoException(field: 'model') =>
+                    LocaleKeys.productionParamModel,
+                  VideoException(code: VideoErrorCode.configuration_required) =>
+                    LocaleKeys.productionParamModel,
                   AudioException(code: 'audio_voice_required') =>
                     LocaleKeys.productionSpeechVoiceRequired,
                   AudioException(code: 'audio_output_unavailable') =>

@@ -48,8 +48,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../shared/components/dialog_feedback.dart';
 import '../../shared/database/app_database.dart';
 import '../../shared/models/license.dart';
-import '../../shared/services/feedback/feedback_store.dart';
-import '../../shared/services/license_service.dart';
+import '../../shared/services/feedback/feedback_store.dart';import '../../shared/services/license_service.dart';
 import '../../shared/localization/app_localization.dart';
 import '../../shared/localization/locale_keys.dart';
 import '../../shared/widgets/quick_start_idea.dart';
@@ -74,6 +73,7 @@ import '../../shared/widgets/guide/trigger.dart';
 import '../../shared/widgets/settings/leave_guard.dart';
 import '../../shared/widgets/unsaved_changes_dialog.dart';
 import '../../shared/services/demo_novel.dart';
+import '../widgets/license/free_limit_message.dart';
 import '../widgets/agent_management/ai_shortcut_action_edit_panel.dart';
 import '../widgets/agent_management/agent_model_settings_page.dart';
 import '../widgets/agent_management/plugins_page.dart';
@@ -385,14 +385,7 @@ class NovelHomePage extends HookConsumerWidget {
           return;
         }
         messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              context.t(
-                LocaleKeys.settingsLicenseFreeLimitReached,
-                namedArgs: <String, String>{'limit': '${error.limit}'},
-              ),
-            ),
-          ),
+          SnackBar(content: Text(freeLimitMessage(context, error))),
         );
       } catch (error) {
         _log.error('quickStartNovel caught error=$error', error: error);
@@ -1606,7 +1599,7 @@ class NovelHomePage extends HookConsumerWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // Logo 预留位：当前用占位框，后续把品牌图标放进 assets 后替换此处。
+          // 品牌标志：书童结形 logo，随主题着色（浅色深墨、深色奶白）。
           Container(
             width: 36,
             height: 36,
@@ -1616,10 +1609,13 @@ class NovelHomePage extends HookConsumerWidget {
               borderRadius: BorderRadius.circular(RevericRadius.medium),
               border: Border.all(color: colors.border),
             ),
-            child: RevericIcon(
-              RevericIcons.menu_book_rounded,
-              size: 18,
-              color: colors.textMuted,
+            child: Image.asset(
+              'assets/logo/shutong_mark_flat_1024.png',
+              width: 22,
+              height: 22,
+              color: colors.textPrimary,
+              colorBlendMode: BlendMode.srcIn,
+              filterQuality: FilterQuality.high,
             ),
           ),
           const SizedBox(width: RevericSpacing.sm),
@@ -1909,14 +1905,7 @@ class NovelHomePage extends HookConsumerWidget {
         return;
       }
       errorMessenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            errorContext.t(
-              LocaleKeys.settingsLicenseFreeLimitReached,
-              namedArgs: <String, String>{'limit': '${error.limit}'},
-            ),
-          ),
-        ),
+        SnackBar(content: Text(freeLimitMessage(errorContext, error))),
       );
     } catch (error) {
       if (!errorContext.mounted) {

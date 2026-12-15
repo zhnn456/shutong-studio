@@ -17,6 +17,7 @@ import '../services/ai/image.dart';
 import '../services/production/image_service.dart';
 import '../services/production/image_generate_orchestrator.dart';
 import 'novel_providers.dart';
+import 'generation_gate.dart';
 import 'video_tasks.dart';
 import 'plugin_providers.dart';
 import 'trace_providers.dart';
@@ -114,6 +115,7 @@ final imageTaskServiceProvider = Provider<ImageTaskService>((ref) {
     onGenerationAttempt: ref
         .watch(traceReporterServiceProvider)
         .onMediaGenerationAttempt,
+    gate: ref.watch(generationGateProvider),
   );
   ref.onDispose(service.dispose);
   return service;

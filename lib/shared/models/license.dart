@@ -9,11 +9,16 @@
 //   lib/shared/services/novel_actions.dart
 //
 
+import 'content_kind.dart';
+
 /// 授权等级。
 enum LicenseTier { free, standard, pro }
 
-/// 免费版本地作品数量上限（只统计正式作品，不含快速开书占位草稿）。
-const int kFreeTierNovelLimit = 1;
+/// 免费版本地作品数量上限：小说 / 剧本 / 画布三个库**各算各的**。
+const int kFreeTierWorksPerKind = 1;
+
+/// 兼容旧名：免费版小说上限（与 [kFreeTierWorksPerKind] 同值）。
+const int kFreeTierNovelLimit = kFreeTierWorksPerKind;
 
 /// Keygate 许可服务地址（自托管）。
 /// 服务器上线后改用 `--dart-define=KEYGATE_BASE_URL=https://your-domain` 覆盖，
@@ -62,13 +67,20 @@ const String kPurchasePageUrl = 'mailto:282063152@qq.com';
 
 /// 免费版超出作品上限时抛出，UI 层据此引导升级，而不是显示通用失败。
 class NovelFreeLimitException implements Exception {
-  const NovelFreeLimitException(this.limit);
+  const NovelFreeLimitException(
+    this.limit, {
+    this.contentKind = contentKindNovel,
+  });
 
   /// 触发时的免费额度。
   final int limit;
 
+  /// 触发额度的库（novel / screenplay / canvas），用于提示文案点名。
+  final String contentKind;
+
   @override
-  String toString() => 'NovelFreeLimitException(limit: $limit)';
+  String toString() =>
+      'NovelFreeLimitException(limit: $limit, contentKind: $contentKind)';
 }
 
 /// 当前授权状态。只承载数据，校验与持久化在 LicenseService。
@@ -159,17 +171,40 @@ class LicenseState {
     );
   }
 
-  /// 作品数量上限；null 表示不限。
-  int? get novelLimit {
-    final raw = features['max_novels'];
+  /// 读取 features 里的整数值（数字 / 数字字符串），否则 null。
+  int? _featureInt(String key) {
+    final raw = features[key];
     if (raw is num) {
       return raw.toInt();
     }
     if (raw is String) {
-      return int.tryParse(raw);
+      return int.tryParse(raw.trim());
     }
-    return isActivated ? null : kFreeTierNovelLimit;
+    return null;
   }
+
+  /// 指定库的作品数量上限；null 表示不限。
+  ///
+  /// 取值优先级：库专属字段（max_novels / max_screenplays / max_canvases）
+  /// > max_works 兜底 > 内置默认（免费版每库 [kFreeTierWorksPerKind]，已激活不限）。
+  int? worksLimitFor(String kind) {
+    final dedicated = switch (kind) {
+      contentKindScreenplay => _featureInt('max_screenplays'),
+      contentKindCanvas => _featureInt('max_canvases'),
+      _ => _featureInt('max_novels'),
+    };
+    if (dedicated != null) {
+      return dedicated;
+    }
+    final overall = _featureInt('max_works');
+    if (overall != null) {
+      return overall;
+    }
+    return isActivated ? null : kFreeTierWorksPerKind;
+  }
+
+  /// 作品数量上限（小说库）；null 表示不限。
+  int? get novelLimit => worksLimitFor(contentKindNovel);
 
   /// 可用 = 已激活、未过期，且离线宽限未用尽。
   bool get isUsable => isActivated && !isExpired && !isCheckInGraceOver;

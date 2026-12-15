@@ -71,6 +71,7 @@ import 'history_region.dart';
 import 'history_actions.dart';
 import '../editing/shell.dart';
 import 'canvas_controls.dart';
+import 'canvas_template_panel.dart';
 import 'canvas_empty.dart';
 import 'text_composer.dart';
 import 'text_node.dart';
@@ -1553,6 +1554,13 @@ class ProductionCanvasRegion extends HookConsumerWidget {
                             onAssets: busy.value
                                 ? null
                                 : () => run(() => placeAsset(null)),
+                            onTemplates: busy.value
+                                ? null
+                                : () => openCanvasTemplatePanel(
+                                    context,
+                                    service: service,
+                                    canvasId: canvas.data!.id,
+                                  ),
                             onImport: busy.value
                                 ? null
                                 : () => run(importMedia),

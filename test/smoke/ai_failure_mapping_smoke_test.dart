@@ -4,8 +4,9 @@
 //   lib/shared/localization/ai_run_failure_localization.dart（localizeAiRunFailure）
 //   lib/shared/localization/locale_keys.dart
 //
-// 覆盖四类失败:
-//   401（凭证无效）、429（限流）、超时/网络不可达、空回包（incompleteResponse）。
+// 覆盖失败类型:
+//   401（凭证无效）、402（额度不足）、429（限流）、5xx（500 服务器错误 / 502·503 过载 / 504 网关超时）、
+//   超时（408）、网络不可达、空回包（incompleteResponse）。
 //
 // 映射语义（与源码一致）:
 //   - 无供应商原文时，HTTP 状态码走 _httpFailureLocaleKey 分支映射固定文案；
@@ -50,13 +51,54 @@ void main() {
       expect(label, isNotEmpty);
     });
 
-    test('未识别的 5xx（无原文）→ 泛化请求失败文案，输出非空且不含调试文本', () {
-      const failure = AiRunFailure.http(statusCode: 500, providerId: 'openai');
-      final label = localizeAiRunFailure(failure, identity);
-      expect(label, LocaleKeys.aiRequestFailed);
-      expect(label, isNotEmpty);
-      expect(label, isNot(contains('Exception')));
-      expect(label, isNot(contains('StackTrace')));
+    test('5xx（无原文）→ 按状态码区分服务器错误 / 服务过载 / 网关超时', () {
+      // 口径以 ai_run_failure_localization.dart 的 _httpFailureLocaleKey 为准：
+      // 500 是供应商服务器错误，502/503 是过载，504 是网关超时。
+      // 用泛化的 aiRequestFailed 会把「谁的锅」抹平，用户不知道该等还是该改配置。
+      const serverError = AiRunFailure.http(
+        statusCode: 500,
+        providerId: 'openai',
+      );
+      final serverLabel = localizeAiRunFailure(serverError, identity);
+      expect(serverLabel, LocaleKeys.aiProviderServerError);
+      expect(serverLabel, isNotEmpty);
+      expect(serverLabel, isNot(contains('Exception')));
+      expect(serverLabel, isNot(contains('StackTrace')));
+
+      const overloaded = AiRunFailure.http(
+        statusCode: 503,
+        providerId: 'openai',
+      );
+      expect(
+        localizeAiRunFailure(overloaded, identity),
+        LocaleKeys.aiServiceOverloaded,
+      );
+
+      const badGateway = AiRunFailure.http(
+        statusCode: 502,
+        providerId: 'openai',
+      );
+      expect(
+        localizeAiRunFailure(badGateway, identity),
+        LocaleKeys.aiServiceOverloaded,
+      );
+
+      const gatewayTimeout = AiRunFailure.http(
+        statusCode: 504,
+        providerId: 'openai',
+      );
+      expect(
+        localizeAiRunFailure(gatewayTimeout, identity),
+        LocaleKeys.aiProviderGatewayTimeout,
+      );
+    });
+
+    test('402（无原文）→ 额度不足文案，而不是泛化失败', () {
+      const failure = AiRunFailure.http(statusCode: 402, providerId: 'openai');
+      expect(
+        localizeAiRunFailure(failure, identity),
+        LocaleKeys.aiProviderPaymentRequired,
+      );
     });
 
     test('命中消息规则时输出固定文案，不回显供应商原始错误消息', () {

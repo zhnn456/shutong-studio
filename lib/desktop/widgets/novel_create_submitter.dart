@@ -25,6 +25,7 @@ import '../../shared/providers/novel_providers.dart';
 import '../../shared/services/novel_actions.dart'
     show NovelTitleConflictException;
 import '../pages/workspace_editor_page.dart';
+import 'license/free_limit_message.dart';
 import 'novel_form_dialog.dart';
 
 final _log = AppLogger.forModule('NovelCreate');
@@ -90,14 +91,7 @@ NovelFormSubmitter createWorkSubmitter(
         return false;
       }
       messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            context.t(
-              LocaleKeys.settingsLicenseFreeLimitReached,
-              namedArgs: <String, String>{'limit': '${error.limit}'},
-            ),
-          ),
-        ),
+        SnackBar(content: Text(freeLimitMessage(context, error))),
       );
       return false;
     } on NovelTitleConflictException catch (error) {

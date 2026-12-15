@@ -217,6 +217,7 @@ class ProductionCanvasPackageOrchestrator {
     }
   }
 
+  /// 把画布包写进**已存在的**画布（工作流模板实例化用）。
   /// 直接从画廊已解包缓存目录安装新画布作品，无需重新下载或保留压缩包。
   Future<ProductionCanvasPackageImport> importFromCacheDirectory({
     required Directory cacheDirectory,
@@ -1278,6 +1279,7 @@ Future<({int dropped, Map<String, String> nodeIds})> _writeCanvas(
   NovelActionsService? actions,
   NovelContentDatabase content, {
   bool previewMode = false,
+  String episodeId = '',
 }) async {
   var dropped = 0;
   final overlay = actions == null
@@ -1304,7 +1306,7 @@ Future<({int dropped, Map<String, String> nodeIds})> _writeCanvas(
         if (overlay != null) {
           createdNode = await canvas.addFree(canvasId, overlay: overlay);
         } else {
-          final clip = await canvas.shots.createVideo('');
+          final clip = await canvas.shots.createVideo(episodeId);
           createdNode = await canvas.shots.ensureClipNode(clip.id);
         }
       case canvasNodeTypeImage:
@@ -1401,7 +1403,7 @@ Future<({int dropped, Map<String, String> nodeIds})> _writeCanvas(
         ..['model_id'] = null;
     }
     values
-      ..['episode_id'] = ''
+      ..['episode_id'] = episodeId
       ..['character_id'] = null
       ..['location_id'] = null
       ..['item_id'] = null
