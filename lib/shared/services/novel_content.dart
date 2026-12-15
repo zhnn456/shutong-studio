@@ -20,6 +20,7 @@ import '../database/novel_content_database.dart';
 import '../database/novel_content_daos/chapter_dao.dart';
 import '../models/chapter_comment.dart';
 import '../models/content_status.dart';
+import '../models/outline_draft.dart';
 import '../models/screenplay.dart';
 import '../utils/ai_path_name_check.dart';
 import '../utils/short_entity_id.dart';
@@ -796,6 +797,54 @@ class NovelContentService {
     }
     await _syncNovelWordCount();
     await _autoSettleChapter(existing: existing, content: content);
+
+    // 写完一章就把所属节拍的状态对一次账：正文是事实，大纲跟着它走。
+    // 失败不影响保存——结账是附带动作。
+    final beatId = existing.beatId;
+    if (beatId != null) {
+      await syncBeatStatus(beatId);
+    }
+  }
+
+  /// 按"这一节拍下的章到底写没写"推进节拍状态（pending → in_progress → finished）。
+  ///
+  /// 只认可核查的事实：正文非空即算写过。不做 AI 推断，也不后退——
+  /// 作者手动标成 finished 的节拍不会因为某章被清空而被打回，
+  /// 避免软件替作者改判断。
+  Future<void> syncBeatStatus(String beatId) async {
+    try {
+      final chapters = await _database.chapterDao.chaptersOfBeat(beatId);
+      final bodies = chapters.where((item) => !item.isVolume).toList();
+      if (bodies.isEmpty) return;
+
+      final written = bodies.where((item) => item.content.trim().isNotEmpty).length;
+      if (written == 0) return;
+
+      final target = written >= bodies.length
+          ? outlineStatusFinished
+          : outlineStatusInProgress;
+
+      final row =
+          await (_database.select(_database.outlineBeats)
+                ..where((table) => table.id.equals(beatId)))
+              .getSingleOrNull();
+      if (row == null) return;
+      if (row.status == target) return;
+      // 只前进不后退。
+      if (row.status == outlineStatusFinished) return;
+
+      await _database.outlineDao.updateActiveBeatField(
+        beatId: beatId,
+        field: 'status',
+        value: target,
+      );
+    } catch (error, stackTrace) {
+      _log.error(
+        '[BeatSync] status sync failed, beatId=$beatId',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   /// 正文落盘后自动沉淀（纯代码，不调 AI）。
