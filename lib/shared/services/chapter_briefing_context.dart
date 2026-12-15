@@ -48,6 +48,8 @@ AiContextReference buildChapterBriefingReference({
   required String label,
   NovelGoal? goal,
   String? styleSample,
+  String? beatContext,
+  String? worldManualDigest,
 }) {
   return AiContextReference.file(
     itemId: 'chapter_briefing_${chapter.id}',
@@ -61,8 +63,40 @@ AiContextReference buildChapterBriefingReference({
       foreshadowings: foreshadowings,
       goal: goal,
       styleSample: styleSample,
+      beatContext: beatContext,
+      worldManualDigest: worldManualDigest,
     ),
   );
+}
+
+/// 把本章所属节拍写成一段可喂给模型的话：这段情节要到哪、要推什么。
+///
+/// 为什么要单独一段：章纲只讲"这一章"，节拍讲"这几章合起来要完成的动作"。
+/// 没有它，模型写到节拍中段就会忘记这一段的终点，章节与大纲继续各写各的。
+String? beatContextSection({
+  required String beatTitle,
+  required int beatChapterCount,
+  required int indexInBeat,
+  String? beatContent,
+}) {
+  final title = beatTitle.trim();
+  final body = (beatContent ?? '').trim();
+  if (title.isEmpty && body.isEmpty) return null;
+  final buffer = StringBuffer();
+  final position = beatChapterCount > 1
+      ? '（这一段共 $beatChapterCount 章，本章是第 $indexInBeat 章）'
+      : '';
+  buffer.writeln('## 本章所属大纲节拍');
+  buffer.writeln(
+    '节拍：${title.isEmpty ? '（未命名）' : title}$position',
+  );
+  if (body.isNotEmpty) {
+    buffer
+      ..writeln('这一段要完成的事：')
+      ..writeln(_clip(body, _outlineBudget ~/ 2));
+  }
+  buffer.writeln();
+  return buffer.toString();
 }
 
 /// 「按目标排章」时构造的上下文：整本书的规划视角，而不是某一章的切片。
@@ -195,6 +229,8 @@ String buildChapterBriefing({
   required List<Foreshadowing> foreshadowings,
   NovelGoal? goal,
   String? styleSample,
+  String? beatContext,
+  String? worldManualDigest,
 }) {
   final buffer = StringBuffer()
     ..writeln('以下是本次写章可用的全部设定（由软件按本章需要挑选，未列出的内容不要自行编造）。')
@@ -214,7 +250,15 @@ String buildChapterBriefing({
       ..writeln();
   }
 
-  // ── 优先级 1：本章章纲 / 简报 ───────────────────────────────
+  // ── 本章所属大纲节拍（这几章合起来要走到哪）────────────────
+  final beat = (beatContext ?? '').trim();
+  if (beat.isNotEmpty) {
+    buffer
+      ..writeln(beat)
+      ..writeln();
+  }
+
+  // ── 本章章纲 / 简报 ───────────────────────────────────────
   final outline = chapter.outline.trim();
   final brief = chapter.brief.trim();
   if (outline.isNotEmpty || brief.isNotEmpty) {
@@ -273,6 +317,15 @@ String buildChapterBriefing({
         ..writeln('- ${entry.title}：${_clip(entry.content, _loreItemCap)}');
     }
     buffer.writeln();
+  }
+
+  // ── 结构化世界观手册要点（作者手填的硬设定，优先于散装文档）──
+  final manual = (worldManualDigest ?? '').trim();
+  if (manual.isNotEmpty) {
+    buffer
+      ..writeln('## 世界观手册要点（作者手填，冲突时以此为准）')
+      ..writeln(_clip(manual, _loreItemCap * 3))
+      ..writeln();
   }
 
   // ── 优先级 6：未收伏笔 ────────────────────────────────────

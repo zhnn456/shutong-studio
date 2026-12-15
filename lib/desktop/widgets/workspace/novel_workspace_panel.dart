@@ -836,6 +836,7 @@ class NovelWorkspacePanel extends ConsumerWidget {
       label: context.t(LocaleKeys.flowBriefingLabel),
       goal: goal,
       styleSample: styleSample,
+      beatContext: _beatContextFor(chapter),
     );
     final sendWithReferences = onContinueWritingWithReferences;
     if (sendWithReferences != null) {
@@ -919,6 +920,7 @@ class NovelWorkspacePanel extends ConsumerWidget {
       label: context.t(LocaleKeys.flowBriefingLabel),
       goal: goal,
       styleSample: styleSample,
+      beatContext: _beatContextFor(chapter),
     );
     final sendWithReferences = onContinueWritingWithReferences;
     void send(String prompt) {
@@ -1119,6 +1121,7 @@ class NovelWorkspacePanel extends ConsumerWidget {
         label: context.t(LocaleKeys.flowBriefingLabel),
         goal: goal,
         styleSample: styleSample,
+        beatContext: _beatContextFor(chapter),
       ),
       buildChapterSettleReference(
         chapter: chapter,
@@ -1307,6 +1310,32 @@ class NovelWorkspacePanel extends ConsumerWidget {
   }
 
   /// 剧本概览需要 screenplay 根 id；根还没读出来时先留白，不闪错误态。
+  /// 本章所属节拍的上下文（节拍名、这一段共几章、本章是第几章、这一段要完成什么）。
+  ///
+  /// 章纲只讲这一章，节拍讲这几章合起来的动作。缺了它，模型写到节拍中段
+  /// 就忘了这一段的终点，章节与大纲继续各写各的。
+  String? _beatContextFor(Chapter chapter) {
+    final beatId = chapter.beatId;
+    if (beatId == null) return null;
+    final siblings = chapters
+        .where((item) => !item.isVolume && item.beatId == beatId)
+        .toList()
+      ..sort((a, b) => a.siblingOrder.compareTo(b.siblingOrder));
+    final position = siblings.indexWhere((item) => item.id == chapter.id) + 1;
+    for (final outline in outlineEntries) {
+      for (final beat in outline.beats) {
+        if (beat.id != beatId) continue;
+        return beatContextSection(
+          beatTitle: beat.title,
+          beatChapterCount: beat.chapterCount,
+          indexInBeat: position < 1 ? 1 : position,
+          beatContent: beat.content,
+        );
+      }
+    }
+    return null;
+  }
+
   /// 按大纲节拍建章：把每个节拍声明的章数落成真章节，返回新建章数。
   ///
   /// 只补差额——节拍说 3 章而库里已有 2 章时只新建 1 章，
