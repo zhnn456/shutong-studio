@@ -27,16 +27,22 @@ part 'update_providers.g.dart';
 final _log = AppLogger.forModule('UpdateProvider');
 
 /// UpdateSource 单例
+///
+/// 主源是官网 static 清单（无额度、不受 GitHub 连通性影响），GitHub Releases
+/// 只作兜底 —— 之前只依赖 GitHub API，用户点检查更新经常直接报失败。
 @Riverpod(keepAlive: true)
 UpdateSource updateSource(Ref ref) {
-  // 书童自有分发：更新清单仍走自有 GitHub Releases；上游的 R2 源本轮只摘入实现、不切换。
-  return GitHubReleasesSource(
-    owner: 'zhnn456',
-    repo: 'shutong-studio',
-    createClient: () async => IOClient(
-      await createProxyHttpClient(
-        (await ref.read(appSettingsProvider.future)).networkProxy,
-      ),
+  Future<IOClient> createClient() async => IOClient(
+    await createProxyHttpClient(
+      (await ref.read(appSettingsProvider.future)).networkProxy,
+    ),
+  );
+  return FallbackUpdateSource(
+    primary: SiteManifestSource(createClient: createClient),
+    secondary: GitHubReleasesSource(
+      owner: 'zhnn456',
+      repo: 'shutong-studio',
+      createClient: createClient,
     ),
   );
 }

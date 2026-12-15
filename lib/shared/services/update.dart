@@ -9,5 +9,7 @@ export 'update/models.dart';
 export 'update/update_source.dart';
 export 'update/update_service.dart';
 export 'update/sources/custom_api_source.dart';
+export 'update/sources/fallback_source.dart';
 export 'update/sources/github_releases_source.dart';
 export 'update/sources/r2_update_source.dart';
+export 'update/sources/site_manifest_source.dart';

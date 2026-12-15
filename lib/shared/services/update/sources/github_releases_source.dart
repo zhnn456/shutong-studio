@@ -73,7 +73,12 @@ class GitHubReleasesSource implements UpdateSource {
         'https://api.github.com/repos/$owner/$repo/releases/latest',
       );
 
-      final headers = <String, String>{'Accept': 'application/vnd.github+json'};
+      final headers = <String, String>{
+        'Accept': 'application/vnd.github+json',
+        // GitHub API 强制要求 User-Agent：dart:io 默认不发，缺了会被
+        // "Request forbidden by administrative rules" 直接 403。
+        'User-Agent': 'shutong-ai-writing',
+      };
       if (apiToken != null) {
         headers['Authorization'] = 'Bearer $apiToken';
       }
