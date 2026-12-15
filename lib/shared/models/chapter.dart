@@ -35,6 +35,9 @@ class Chapter {
   final int siblingOrder;
 
   final String? title;
+
+  /// 所属大纲节拍（outline_beats.id）。卷内的二级分组，不影响父子关系。
+  final String? beatId;
   final String outline;
   final String brief;
   final String content;
@@ -67,6 +70,7 @@ class Chapter {
     this.parentId,
     required this.siblingOrder,
     this.title,
+    this.beatId,
     this.outline = '',
     this.brief = '',
     this.content = '',
@@ -145,6 +149,7 @@ class Chapter {
       parentId: row['parent_id'] as String?,
       siblingOrder: (row['sibling_order'] as num).toInt(),
       title: row['title'] as String?,
+      beatId: row['beat_id'] as String?,
       outline: (row['outline'] as String?) ?? '',
       brief: (row['brief'] as String?) ?? '',
       content: (row['content'] as String?) ?? '',

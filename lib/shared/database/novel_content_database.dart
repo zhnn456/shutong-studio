@@ -593,6 +593,10 @@ class Chapters extends Table {
 
   TextColumn get title => text().nullable()();
 
+  /// 所属大纲节拍（outline_beats.id）。只做归组，不参与树的父子关系：
+  /// 章节仍然挂在卷下面，节拍是卷内的二级分组标签。
+  TextColumn get beatId => text().nullable()();
+
   TextColumn get outline => text().withDefault(const Constant(''))();
 
   /// 写后总结，chronicler 发布后写入。outline 保持写前规划，不被覆盖。
@@ -1682,7 +1686,7 @@ class NovelContentDatabase extends _$NovelContentDatabase {
 
   late final chapterDao = ChapterDao(this);
 
-  static const currentSchemaVersion = 4;
+  static const currentSchemaVersion = 5;
 
   @override
   int get schemaVersion => currentSchemaVersion;
@@ -1731,6 +1735,15 @@ class NovelContentDatabase extends _$NovelContentDatabase {
         ]) {
           await migrator.addColumnIfMissing(productionClips, column);
         }
+      }
+      if (from < 5) {
+        // 大纲节拍并进章节树：章节记下自己属于哪个节拍。
+        // 老库一律补空列，不做自动对账——节拍归组由用户在界面上确认，
+        // 避免按章号猜错把章节挂到别的节拍下。
+        await migrator.addColumnIfMissing(chapters, chapters.beatId);
+        // VIEW 用显式列名，加列后不会自动带出新字段，必须重建。
+        await customStatement('DROP VIEW IF EXISTS chapters');
+        await _createTreeView();
       }
     },
     onCreate: (migrator) async {
@@ -1781,7 +1794,7 @@ class NovelContentDatabase extends _$NovelContentDatabase {
       )
       SELECT
         cn.id, cn.type, cn.parent_id, cn.sibling_order,
-        cn.title, cn.outline, cn.brief, cn.content, cn.word_count, cn.stat,
+        cn.title, cn.beat_id, cn.outline, cn.brief, cn.content, cn.word_count, cn.stat,
         cn.tension, cn.emotion, cn.events, cn.comments,
         cn.embedding_sync_status, cn.embedding_synced_at,
         cn.embedding_sync_model_id, cn.created_at, cn.updated_at, cn.deleted_at,

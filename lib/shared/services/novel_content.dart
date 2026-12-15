@@ -658,6 +658,70 @@ class NovelContentService {
     });
   }
 
+  /// 按大纲节拍建章：纯本地、确定性，不经 AI，可反复执行。
+  ///
+  /// 只补差额：节拍下已有 N 章就不再建，重复点不会重复建章，
+  /// 也不会覆盖已经写了正文的章节。新建的章落在最后一卷末尾。
+  Future<List<String>> ensureChaptersForBeat({
+    required String beatId,
+    required String beatTitle,
+    required int chapterCount,
+    String? beatContent,
+  }) async {
+    final target = chapterCount < 1 ? 1 : chapterCount;
+    final existing = await _database.chapterDao.chaptersOfBeat(beatId);
+    final need = target - existing.length;
+    if (need <= 0) {
+      return const <String>[];
+    }
+
+    final now = DateTime.now();
+    final parentId = await _database.chapterDao.lastVolumeId();
+    var siblingOrder = parentId == null
+        ? await _database.chapterDao.nextSiblingOrderAtRoot()
+        : await _database.chapterDao.nextSiblingOrderInVolume(parentId);
+    final reservedIds = <String>{};
+    final created = <String>[];
+    final title = beatTitle.trim();
+    final seed = (beatContent ?? '').trim();
+
+    for (var index = 0; index < need; index++) {
+      final isFirst = index == 0;
+      final id = await insertWithShortEntityId(
+        type: ShortEntityIdType.chapter,
+        tableName: 'chapter_nodes',
+        idExists: (id) => _idExists('chapter_nodes', id),
+        reservedIds: reservedIds,
+        buildId: _buildEntityId,
+        insert: (id) => _database.chapterDao.insert(
+          ChaptersCompanion.insert(
+            id: id,
+            type: nodeTypeChapter,
+            parentId: Value(parentId),
+            siblingOrder: siblingOrder,
+            // 第一章用节拍名当标题，其余留空显示「第 N 章」。
+            title: Value(isFirst && title.isNotEmpty ? title : null),
+            beatId: Value(beatId),
+            // 章纲预填节拍描述，只给第一章，避免三章铺同一段话。
+            outline: Value(isFirst ? seed : ''),
+            content: const Value(''),
+            wordCount: const Value(0),
+            createdAt: Value(now),
+            updatedAt: Value(now),
+          ),
+        ),
+      );
+      created.add(id);
+      siblingOrder += 1;
+    }
+    return created;
+  }
+
+  /// 章节挂到节拍；[beatId] 传 null 表示取消归组。
+  Future<void> setChapterBeat(String chapterId, String? beatId) {
+    return _database.chapterDao.setBeatId(chapterId, beatId);
+  }
+
   Future<void> moveToVolume(String chapterId, String volumeId) {
     return _database.chapterDao.moveToVolume(chapterId, volumeId);
   }

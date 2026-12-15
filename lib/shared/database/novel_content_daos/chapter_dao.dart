@@ -301,6 +301,47 @@ class ChapterDao {
     return (result.first.data['next_order'] as num).toInt();
   }
 
+  /// 指定节拍下的章节（按全书章号排序）。
+  ///
+  /// 节拍只是归组标签，查出来仍然是普通章节，正文/章纲都在自己身上。
+  Future<List<Chapter>> chaptersOfBeat(String beatId) async {
+    final result = await _db
+        .customSelect(
+          '$_viewQuery AND beat_id = ? ORDER BY chapter_num',
+          variables: [Variable.withString(beatId)],
+        )
+        .get();
+    return result.map((row) => Chapter.fromViewRow(row.data)).toList();
+  }
+
+  /// 章节挂到节拍；传 null 表示取消归组（章节本身不动）。
+  Future<void> setBeatId(String chapterId, String? beatId) async {
+    await (_db.update(
+      _db.chapters,
+    )..where((t) => t.id.equals(chapterId))).write(
+      ChaptersCompanion(
+        beatId: Value(beatId),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  /// 全书最后一卷的 id；没有分卷时返回 null。
+  Future<String?> lastVolumeId() async {
+    final result = await _db
+        .customSelect(
+          'SELECT id FROM chapter_nodes '
+          'WHERE type = ? AND parent_id IS NULL AND deleted_at = 0 '
+          'ORDER BY sibling_order DESC LIMIT 1',
+          variables: [Variable.withString(nodeTypeVolume)],
+        )
+        .get();
+    if (result.isEmpty) {
+      return null;
+    }
+    return result.first.data['id'] as String?;
+  }
+
   /// 将章节移入指定卷的末尾位置：
   /// 被移动的章节 sibling_order = 卷内 MAX+1，卷内已有章节不受影响。
   Future<void> moveToVolume(String chapterId, String volumeId) async {

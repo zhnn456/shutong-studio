@@ -2058,6 +2058,15 @@ class $ChaptersTable extends Chapters
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _beatIdMeta = const VerificationMeta('beatId');
+  @override
+  late final GeneratedColumn<String> beatId = GeneratedColumn<String>(
+    'beat_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _outlineMeta = const VerificationMeta(
     'outline',
   );
@@ -2237,6 +2246,7 @@ class $ChaptersTable extends Chapters
     parentId,
     siblingOrder,
     title,
+    beatId,
     outline,
     brief,
     content,
@@ -2299,6 +2309,12 @@ class $ChaptersTable extends Chapters
       context.handle(
         _titleMeta,
         title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    }
+    if (data.containsKey('beat_id')) {
+      context.handle(
+        _beatIdMeta,
+        beatId.isAcceptableOrUnknown(data['beat_id']!, _beatIdMeta),
       );
     }
     if (data.containsKey('outline')) {
@@ -2411,6 +2427,10 @@ class $ChaptersTable extends Chapters
         DriftSqlType.string,
         data['${effectivePrefix}title'],
       ),
+      beatId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}beat_id'],
+      ),
       outline: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}outline'],
@@ -2505,6 +2525,10 @@ class ChapterData extends DataClass implements Insertable<ChapterData> {
   final String? parentId;
   final int siblingOrder;
   final String? title;
+
+  /// 所属大纲节拍（outline_beats.id）。只做归组，不参与树的父子关系：
+  /// 章节仍然挂在卷下面，节拍是卷内的二级分组标签。
+  final String? beatId;
   final String outline;
 
   /// 写后总结，chronicler 发布后写入。outline 保持写前规划，不被覆盖。
@@ -2538,6 +2562,7 @@ class ChapterData extends DataClass implements Insertable<ChapterData> {
     this.parentId,
     required this.siblingOrder,
     this.title,
+    this.beatId,
     required this.outline,
     required this.brief,
     required this.content,
@@ -2565,6 +2590,9 @@ class ChapterData extends DataClass implements Insertable<ChapterData> {
     map['sibling_order'] = Variable<int>(siblingOrder);
     if (!nullToAbsent || title != null) {
       map['title'] = Variable<String>(title);
+    }
+    if (!nullToAbsent || beatId != null) {
+      map['beat_id'] = Variable<String>(beatId);
     }
     map['outline'] = Variable<String>(outline);
     map['brief'] = Variable<String>(brief);
@@ -2613,6 +2641,9 @@ class ChapterData extends DataClass implements Insertable<ChapterData> {
       title: title == null && nullToAbsent
           ? const Value.absent()
           : Value(title),
+      beatId: beatId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(beatId),
       outline: Value(outline),
       brief: Value(brief),
       content: Value(content),
@@ -2654,6 +2685,7 @@ class ChapterData extends DataClass implements Insertable<ChapterData> {
       parentId: serializer.fromJson<String?>(json['parentId']),
       siblingOrder: serializer.fromJson<int>(json['siblingOrder']),
       title: serializer.fromJson<String?>(json['title']),
+      beatId: serializer.fromJson<String?>(json['beatId']),
       outline: serializer.fromJson<String>(json['outline']),
       brief: serializer.fromJson<String>(json['brief']),
       content: serializer.fromJson<String>(json['content']),
@@ -2686,6 +2718,7 @@ class ChapterData extends DataClass implements Insertable<ChapterData> {
       'parentId': serializer.toJson<String?>(parentId),
       'siblingOrder': serializer.toJson<int>(siblingOrder),
       'title': serializer.toJson<String?>(title),
+      'beatId': serializer.toJson<String?>(beatId),
       'outline': serializer.toJson<String>(outline),
       'brief': serializer.toJson<String>(brief),
       'content': serializer.toJson<String>(content),
@@ -2710,6 +2743,7 @@ class ChapterData extends DataClass implements Insertable<ChapterData> {
     Value<String?> parentId = const Value.absent(),
     int? siblingOrder,
     Value<String?> title = const Value.absent(),
+    Value<String?> beatId = const Value.absent(),
     String? outline,
     String? brief,
     String? content,
@@ -2731,6 +2765,7 @@ class ChapterData extends DataClass implements Insertable<ChapterData> {
     parentId: parentId.present ? parentId.value : this.parentId,
     siblingOrder: siblingOrder ?? this.siblingOrder,
     title: title.present ? title.value : this.title,
+    beatId: beatId.present ? beatId.value : this.beatId,
     outline: outline ?? this.outline,
     brief: brief ?? this.brief,
     content: content ?? this.content,
@@ -2760,6 +2795,7 @@ class ChapterData extends DataClass implements Insertable<ChapterData> {
           ? data.siblingOrder.value
           : this.siblingOrder,
       title: data.title.present ? data.title.value : this.title,
+      beatId: data.beatId.present ? data.beatId.value : this.beatId,
       outline: data.outline.present ? data.outline.value : this.outline,
       brief: data.brief.present ? data.brief.value : this.brief,
       content: data.content.present ? data.content.value : this.content,
@@ -2792,6 +2828,7 @@ class ChapterData extends DataClass implements Insertable<ChapterData> {
           ..write('parentId: $parentId, ')
           ..write('siblingOrder: $siblingOrder, ')
           ..write('title: $title, ')
+          ..write('beatId: $beatId, ')
           ..write('outline: $outline, ')
           ..write('brief: $brief, ')
           ..write('content: $content, ')
@@ -2812,12 +2849,13 @@ class ChapterData extends DataClass implements Insertable<ChapterData> {
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     type,
     parentId,
     siblingOrder,
     title,
+    beatId,
     outline,
     brief,
     content,
@@ -2833,7 +2871,7 @@ class ChapterData extends DataClass implements Insertable<ChapterData> {
     createdAt,
     updatedAt,
     deletedAt,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2843,6 +2881,7 @@ class ChapterData extends DataClass implements Insertable<ChapterData> {
           other.parentId == this.parentId &&
           other.siblingOrder == this.siblingOrder &&
           other.title == this.title &&
+          other.beatId == this.beatId &&
           other.outline == this.outline &&
           other.brief == this.brief &&
           other.content == this.content &&
@@ -2866,6 +2905,7 @@ class ChaptersCompanion extends UpdateCompanion<ChapterData> {
   final Value<String?> parentId;
   final Value<int> siblingOrder;
   final Value<String?> title;
+  final Value<String?> beatId;
   final Value<String> outline;
   final Value<String> brief;
   final Value<String> content;
@@ -2888,6 +2928,7 @@ class ChaptersCompanion extends UpdateCompanion<ChapterData> {
     this.parentId = const Value.absent(),
     this.siblingOrder = const Value.absent(),
     this.title = const Value.absent(),
+    this.beatId = const Value.absent(),
     this.outline = const Value.absent(),
     this.brief = const Value.absent(),
     this.content = const Value.absent(),
@@ -2911,6 +2952,7 @@ class ChaptersCompanion extends UpdateCompanion<ChapterData> {
     this.parentId = const Value.absent(),
     required int siblingOrder,
     this.title = const Value.absent(),
+    this.beatId = const Value.absent(),
     this.outline = const Value.absent(),
     this.brief = const Value.absent(),
     this.content = const Value.absent(),
@@ -2936,6 +2978,7 @@ class ChaptersCompanion extends UpdateCompanion<ChapterData> {
     Expression<String>? parentId,
     Expression<int>? siblingOrder,
     Expression<String>? title,
+    Expression<String>? beatId,
     Expression<String>? outline,
     Expression<String>? brief,
     Expression<String>? content,
@@ -2959,6 +3002,7 @@ class ChaptersCompanion extends UpdateCompanion<ChapterData> {
       if (parentId != null) 'parent_id': parentId,
       if (siblingOrder != null) 'sibling_order': siblingOrder,
       if (title != null) 'title': title,
+      if (beatId != null) 'beat_id': beatId,
       if (outline != null) 'outline': outline,
       if (brief != null) 'brief': brief,
       if (content != null) 'content': content,
@@ -2986,6 +3030,7 @@ class ChaptersCompanion extends UpdateCompanion<ChapterData> {
     Value<String?>? parentId,
     Value<int>? siblingOrder,
     Value<String?>? title,
+    Value<String?>? beatId,
     Value<String>? outline,
     Value<String>? brief,
     Value<String>? content,
@@ -3009,6 +3054,7 @@ class ChaptersCompanion extends UpdateCompanion<ChapterData> {
       parentId: parentId ?? this.parentId,
       siblingOrder: siblingOrder ?? this.siblingOrder,
       title: title ?? this.title,
+      beatId: beatId ?? this.beatId,
       outline: outline ?? this.outline,
       brief: brief ?? this.brief,
       content: content ?? this.content,
@@ -3045,6 +3091,9 @@ class ChaptersCompanion extends UpdateCompanion<ChapterData> {
     }
     if (title.present) {
       map['title'] = Variable<String>(title.value);
+    }
+    if (beatId.present) {
+      map['beat_id'] = Variable<String>(beatId.value);
     }
     if (outline.present) {
       map['outline'] = Variable<String>(outline.value);
@@ -3115,6 +3164,7 @@ class ChaptersCompanion extends UpdateCompanion<ChapterData> {
           ..write('parentId: $parentId, ')
           ..write('siblingOrder: $siblingOrder, ')
           ..write('title: $title, ')
+          ..write('beatId: $beatId, ')
           ..write('outline: $outline, ')
           ..write('brief: $brief, ')
           ..write('content: $content, ')
@@ -24602,6 +24652,7 @@ typedef $$ChaptersTableCreateCompanionBuilder =
       Value<String?> parentId,
       required int siblingOrder,
       Value<String?> title,
+      Value<String?> beatId,
       Value<String> outline,
       Value<String> brief,
       Value<String> content,
@@ -24626,6 +24677,7 @@ typedef $$ChaptersTableUpdateCompanionBuilder =
       Value<String?> parentId,
       Value<int> siblingOrder,
       Value<String?> title,
+      Value<String?> beatId,
       Value<String> outline,
       Value<String> brief,
       Value<String> content,
@@ -24675,6 +24727,11 @@ class $$ChaptersTableFilterComposer
 
   ColumnFilters<String> get title => $composableBuilder(
     column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get beatId => $composableBuilder(
+    column: $table.beatId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -24799,6 +24856,11 @@ class $$ChaptersTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get beatId => $composableBuilder(
+    column: $table.beatId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get outline => $composableBuilder(
     column: $table.outline,
     builder: (column) => ColumnOrderings(column),
@@ -24901,6 +24963,9 @@ class $$ChaptersTableAnnotationComposer
   GeneratedColumn<String> get title =>
       $composableBuilder(column: $table.title, builder: (column) => column);
 
+  GeneratedColumn<String> get beatId =>
+      $composableBuilder(column: $table.beatId, builder: (column) => column);
+
   GeneratedColumn<String> get outline =>
       $composableBuilder(column: $table.outline, builder: (column) => column);
 
@@ -24991,6 +25056,7 @@ class $$ChaptersTableTableManager
                 Value<String?> parentId = const Value.absent(),
                 Value<int> siblingOrder = const Value.absent(),
                 Value<String?> title = const Value.absent(),
+                Value<String?> beatId = const Value.absent(),
                 Value<String> outline = const Value.absent(),
                 Value<String> brief = const Value.absent(),
                 Value<String> content = const Value.absent(),
@@ -25014,6 +25080,7 @@ class $$ChaptersTableTableManager
                 parentId: parentId,
                 siblingOrder: siblingOrder,
                 title: title,
+                beatId: beatId,
                 outline: outline,
                 brief: brief,
                 content: content,
@@ -25038,6 +25105,7 @@ class $$ChaptersTableTableManager
                 Value<String?> parentId = const Value.absent(),
                 required int siblingOrder,
                 Value<String?> title = const Value.absent(),
+                Value<String?> beatId = const Value.absent(),
                 Value<String> outline = const Value.absent(),
                 Value<String> brief = const Value.absent(),
                 Value<String> content = const Value.absent(),
@@ -25061,6 +25129,7 @@ class $$ChaptersTableTableManager
                 parentId: parentId,
                 siblingOrder: siblingOrder,
                 title: title,
+                beatId: beatId,
                 outline: outline,
                 brief: brief,
                 content: content,
