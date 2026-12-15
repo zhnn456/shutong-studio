@@ -6273,6 +6273,10 @@ abstract final class LocaleKeys {
       'workspace.outline_beat_sequence_label';
   static const workspaceOutlineBeatChapterRange =
       'workspace.outline_beat_chapter_range';
+  static const workspaceOutlineBuildChapters =
+      'workspace.outline_build_chapters';
+  static const workspaceOutlineBuildChaptersDone =
+      'workspace.outline_build_chapters_done';
   static const workspaceOutlineTimelineExpand =
       'workspace.outline_timeline_expand';
   static const workspaceOutlineTimelineCollapse =

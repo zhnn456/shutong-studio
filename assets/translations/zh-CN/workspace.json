@@ -142,6 +142,8 @@
   "workspace.outline_beat_drag_handle": "拖动调整顺序",
   "workspace.outline_beat_sequence_label": "节拍 {index}",
   "workspace.outline_beat_chapter_range": "第 {start}–{end} 章",
+  "workspace.outline_build_chapters": "按大纲建章",
+  "workspace.outline_build_chapters_done": "已按大纲建好 {count} 章",
   "workspace.outline_timeline_expand": "展开节拍",
   "workspace.outline_timeline_collapse": "收起节拍",
   "workspace.outline_timeline_show": "显示节拍",

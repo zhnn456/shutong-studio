@@ -41,6 +41,7 @@ class OutlineEditor extends HookConsumerWidget {
     required this.onChanged,
     required this.onCreateFirstBeat,
     this.onRunShortcutAction,
+    this.onBuildBeatChapters,
     this.titleErrorText,
   });
 
@@ -48,6 +49,10 @@ class OutlineEditor extends HookConsumerWidget {
   final ValueChanged<OutlineDraft> onChanged;
   final VoidCallback onCreateFirstBeat;
   final ValueChanged<AiShortcutActionDefinition>? onRunShortcutAction;
+
+  /// 按节拍建章：把每个节拍声明的章数落成真章节，返回新建章数。
+  /// 为 null 时不显示按钮（例如没有数据库上下文）。
+  final Future<int> Function()? onBuildBeatChapters;
 
   /// 标题行下方内联展示的校验错误（如标题含 AI 路径结构字符），null 不展示。
   final String? titleErrorText;
@@ -94,6 +99,7 @@ class OutlineEditor extends HookConsumerWidget {
                 beatsExpanded: beatsExpanded.value,
                 beatShortcutActions: beatShortcutActions,
                 onRunShortcutAction: onRunShortcutAction,
+                onBuildBeatChapters: onBuildBeatChapters,
                 titleErrorText: titleErrorText,
                 onToggleBeatsExpanded: () {
                   beatsExpanded.value = !beatsExpanded.value;
@@ -198,6 +204,7 @@ class _OutlineMainPanel extends HookWidget {
     required this.beatShortcutActions,
     this.onRunShortcutAction,
     required this.onToggleBeatsExpanded,
+    this.onBuildBeatChapters,
     this.titleErrorText,
   });
 
@@ -207,12 +214,14 @@ class _OutlineMainPanel extends HookWidget {
   final List<AiShortcutActionDefinition> beatShortcutActions;
   final ValueChanged<AiShortcutActionDefinition>? onRunShortcutAction;
   final VoidCallback onToggleBeatsExpanded;
+  final Future<int> Function()? onBuildBeatChapters;
   final String? titleErrorText;
 
   @override
   Widget build(BuildContext context) {
     final controller = useTextEditingController(text: draft.content);
     final focusNode = useFocusNode();
+    final buildingChapters = useState(false);
     final draftRef = useRef(draft);
     draftRef.value = draft;
 
@@ -255,6 +264,48 @@ class _OutlineMainPanel extends HookWidget {
                 onChanged: onChanged,
                 errorText: titleErrorText,
               ),
+              if (onBuildBeatChapters != null && draft.beats.isNotEmpty) ...[
+                const SizedBox(height: RevericSpacing.md),
+                Row(
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: buildingChapters.value
+                          ? null
+                          : () async {
+                              if (buildingChapters.value) return;
+                              buildingChapters.value = true;
+                              try {
+                                final created = await onBuildBeatChapters!();
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      context.t(
+                                        LocaleKeys
+                                            .workspaceOutlineBuildChaptersDone,
+                                        namedArgs: {'count': '$created'},
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              } finally {
+                                buildingChapters.value = false;
+                              }
+                            },
+                      icon: buildingChapters.value
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.account_tree_outlined, size: 16),
+                      label: Text(
+                        context.t(LocaleKeys.workspaceOutlineBuildChapters),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: RevericSpacing.x3l),
               Expanded(
                 child: beatsExpanded

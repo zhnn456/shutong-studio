@@ -142,6 +142,8 @@
   "workspace.outline_beat_drag_handle": "Drag to reorder",
   "workspace.outline_beat_sequence_label": "Beat {index}",
   "workspace.outline_beat_chapter_range": "Ch. {start}–{end}",
+  "workspace.outline_build_chapters": "Build chapters from beats",
+  "workspace.outline_build_chapters_done": "Created {count} chapters from beats",
   "workspace.outline_timeline_expand": "Expand beats",
   "workspace.outline_timeline_collapse": "Collapse beats",
   "workspace.outline_timeline_show": "Show beats",

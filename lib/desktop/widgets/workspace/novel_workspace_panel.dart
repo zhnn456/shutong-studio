@@ -736,6 +736,10 @@ class NovelWorkspacePanel extends ConsumerWidget {
           onChanged: onOutlineChanged,
           onCreateFirstBeat: onCreateEntry,
           onRunShortcutAction: onRunShortcutAction,
+          onBuildBeatChapters: _beatChapterBuilder(
+            ref: ref,
+            draft: selectedOutline,
+          ),
           titleErrorText: selection.isCreating
               ? createFieldError
               : entryTitleFieldError,
@@ -1303,6 +1307,39 @@ class NovelWorkspacePanel extends ConsumerWidget {
   }
 
   /// 剧本概览需要 screenplay 根 id；根还没读出来时先留白，不闪错误态。
+  /// 按大纲节拍建章：把每个节拍声明的章数落成真章节，返回新建章数。
+  ///
+  /// 只补差额——节拍说 3 章而库里已有 2 章时只新建 1 章，
+  /// 已有正文的章节不会被覆盖。节拍尚未保存（id 是临时值）时不提供该动作。
+  Future<int> Function()? _beatChapterBuilder({
+    required WidgetRef ref,
+    required OutlineDraft? draft,
+  }) {
+    final path = databasePath;
+    if (path == null || draft == null) return null;
+    final beats = <OutlineBeatDraft>[
+      for (final beat in draft.beats)
+        if (!beat.isNew && beat.chapterCount > 0) beat,
+    ];
+    if (beats.isEmpty) return null;
+    return () async {
+      final service = ref.read(
+        workContentServiceProvider((path: path, novelId: novel.id)),
+      );
+      var created = 0;
+      for (final beat in beats) {
+        final ids = await service.ensureChaptersForBeat(
+          beatId: beat.id,
+          beatTitle: beat.title,
+          chapterCount: beat.chapterCount,
+          beatContent: beat.content,
+        );
+        created += ids.length;
+      }
+      return created;
+    };
+  }
+
   Widget _buildScreenplayOverview() {
     final path = novel.contentDatabasePath;
     if (path == null || path.isEmpty) {
