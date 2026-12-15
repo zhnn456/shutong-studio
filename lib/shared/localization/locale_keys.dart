@@ -6283,6 +6283,7 @@ abstract final class LocaleKeys {
   static const workspaceChapterBeatClear = 'workspace.chapter_beat_clear';
   static const workspaceChapterBeatPickTitle =
       'workspace.chapter_beat_pick_title';
+  static const workspaceChapterBeatProgress = 'workspace.chapter_beat_progress';
   static const workspaceOutlineTimelineExpand =
       'workspace.outline_timeline_expand';
   static const workspaceOutlineTimelineCollapse =

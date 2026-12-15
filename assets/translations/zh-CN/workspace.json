@@ -148,6 +148,7 @@
   "workspace.chapter_beat_assign": "归到节拍",
   "workspace.chapter_beat_clear": "移出节拍",
   "workspace.chapter_beat_pick_title": "这一章属于哪一段？",
+  "workspace.chapter_beat_progress": "已写 {done}/{total} 章",
   "workspace.outline_timeline_expand": "展开节拍",
   "workspace.outline_timeline_collapse": "收起节拍",
   "workspace.outline_timeline_show": "显示节拍",

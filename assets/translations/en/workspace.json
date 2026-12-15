@@ -148,6 +148,7 @@
   "workspace.chapter_beat_assign": "Assign to beat",
   "workspace.chapter_beat_clear": "Remove from beat",
   "workspace.chapter_beat_pick_title": "Which beat does this chapter belong to?",
+  "workspace.chapter_beat_progress": "{done}/{total} written",
   "workspace.outline_timeline_expand": "Expand beats",
   "workspace.outline_timeline_collapse": "Collapse beats",
   "workspace.outline_timeline_show": "Show beats",

@@ -286,8 +286,11 @@ extension _LeftSidebarChapterTree on _LeftSidebarState {
           const SizedBox(width: RevericSpacing.xs),
           Text(
             context.t(
-              LocaleKeys.workspaceOutlineBeatChapterCountValue,
-              namedArgs: {'count': '${row.beatChapterCount ?? 0}'},
+              LocaleKeys.workspaceChapterBeatProgress,
+              namedArgs: {
+                'done': '${row.beatDoneCount}',
+                'total': '${row.beatChapterCount ?? 0}',
+              },
             ),
             style: t.uiTiny.copyWith(color: c.textMuted),
           ),
@@ -887,13 +890,15 @@ final class _ChapterTreeData {
       for (final child in children) {
         final beatId = child.beatId;
         if (beatId != null && beatId != lastBeatId) {
+          final group = children.where((item) => item.beatId == beatId);
           rows.add(
             _ChapterTreeRow.beat(
               beatId,
               depth: beatDepth,
               title: beatTitleById[beatId] ?? '',
-              chapterCount: children
-                  .where((item) => item.beatId == beatId)
+              chapterCount: group.length,
+              doneCount: group
+                  .where((item) => item.content.trim().isNotEmpty)
                   .length,
             ),
           );
@@ -956,6 +961,7 @@ final class _ChapterTreeRow {
     this.volumeId,
     this.label,
     this.beatChapterCount,
+    this.beatDoneCount = 0,
   });
 
   const _ChapterTreeRow.volume(Chapter chapter)
@@ -970,12 +976,14 @@ final class _ChapterTreeRow {
     required int depth,
     required String title,
     required int chapterCount,
+    int doneCount = 0,
   }) : this._(
          kind: _ChapterTreeRowKind.beat,
          depth: depth,
          volumeId: beatId,
          label: title,
          beatChapterCount: chapterCount,
+         beatDoneCount: doneCount,
        );
 
   const _ChapterTreeRow.chapter(
@@ -1007,6 +1015,7 @@ final class _ChapterTreeRow {
   final String? volumeId;
   final String? label;
   final int? beatChapterCount;
+  final int beatDoneCount;
 }
 
 enum _ChapterTreeRowKind {
