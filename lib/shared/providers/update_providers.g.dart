@@ -9,16 +9,25 @@ part of 'update_providers.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 /// UpdateSource 单例
+///
+/// 主源是官网 static 清单（无额度、不受 GitHub 连通性影响），GitHub Releases
+/// 只作兜底 —— 之前只依赖 GitHub API，用户点检查更新经常直接报失败。
 
 @ProviderFor(updateSource)
 final updateSourceProvider = UpdateSourceProvider._();
 
 /// UpdateSource 单例
+///
+/// 主源是官网 static 清单（无额度、不受 GitHub 连通性影响），GitHub Releases
+/// 只作兜底 —— 之前只依赖 GitHub API，用户点检查更新经常直接报失败。
 
 final class UpdateSourceProvider
     extends $FunctionalProvider<UpdateSource, UpdateSource, UpdateSource>
     with $Provider<UpdateSource> {
   /// UpdateSource 单例
+  ///
+  /// 主源是官网 static 清单（无额度、不受 GitHub 连通性影响），GitHub Releases
+  /// 只作兜底 —— 之前只依赖 GitHub API，用户点检查更新经常直接报失败。
   UpdateSourceProvider._()
     : super(
         from: null,
@@ -52,7 +61,7 @@ final class UpdateSourceProvider
   }
 }
 
-String _$updateSourceHash() => r'e18189739497eb6f4e2bd3296120277594c3c4f9';
+String _$updateSourceHash() => r'96f985ee1731c66bb7a193c33458506438d0a88a';
 
 /// UpdateService 单例
 
