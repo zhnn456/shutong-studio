@@ -61,6 +61,9 @@ class ModelCatalogEntry {
   /// 请求采样温度的接受方式，与模型别名共用同一匹配规则。
   final ModelTemperatureSupport temperatureSupport;
 
+  /// Responses 的系统提示词是否放入首条 developer 消息，默认使用顶层 instructions。
+  final bool useResponsesDeveloperMessage;
+
   /// 上下文/输出长度限制；null 表示未知（调用方自行取保守默认）。
   /// 数值按各 provider 官方文档的家族沿袭值维护。
   final ModelCatalogLimit? limit;
@@ -75,6 +78,7 @@ class ModelCatalogEntry {
     this.useThinkingLevel = false,
     this.supportsMultimodalToolResults = false,
     this.temperatureSupport = ModelTemperatureSupport.adjustable,
+    this.useResponsesDeveloperMessage = false,
     this.limit,
     this.modalities,
   });
@@ -230,9 +234,12 @@ const _256k = 256000;
 const _384k = 384000;
 const _500k = 500000;
 const _560k = 560000;
+const _640k = 640000;
 const _1m = 1000000;
 
 const _gptLargeContextLimit = ModelCatalogLimit(context: _560k, output: _128k);
+const _gpt6Efforts = ['low', 'medium', 'high', 'xhigh', 'max'];
+const _gpt6Limit = ModelCatalogLimit(context: _640k, output: _128k);
 const _gemini4Limit = ModelCatalogLimit(context: _1m, output: _64k);
 const _geminiInputModalities = ModelCatalogModalities(
   input: ['text', 'image', 'audio', 'video'],
@@ -253,9 +260,10 @@ const Map<String, ModelCatalogEntry> modelsCatalog = {
   'gpt-6-astra': ModelCatalogEntry(
     temperatureSupport: ModelTemperatureSupport.fixed,
     matches: ['gpt-6-astra-*', 'gpt-6.1-sol', 'gpt-6.1-sol-*'],
+    useResponsesDeveloperMessage: true,
     modalities: ModelCatalogModalities(input: ['text', 'image']),
-    reasoningEfforts: ['low', 'medium', 'high', 'xhigh', 'max'],
-    limit: _gptLargeContextLimit,
+    reasoningEfforts: _gpt6Efforts,
+    limit: _gpt6Limit,
   ),
   'gpt-5.4': ModelCatalogEntry(
     temperatureSupport: ModelTemperatureSupport.omitted_while_thinking,
@@ -288,17 +296,12 @@ const Map<String, ModelCatalogEntry> modelsCatalog = {
     limit: ModelCatalogLimit(context: _256k, output: _128k),
   ),
   'gpt-6': ModelCatalogEntry(
-    matches: ['gpt-6-*'],
+    matches: ['gpt-6-*', 'gpt-6.*'],
+    useResponsesDeveloperMessage: true,
     temperatureSupport: ModelTemperatureSupport.fixed,
     modalities: ModelCatalogModalities(input: ['text', 'image']),
-    limit: _gptLargeContextLimit,
-  ),
-  'gpt-6-sol': ModelCatalogEntry(
-    matches: ['gpt-6-sol-*', 'gpt-6-luna', 'gpt-6-luna-*'],
-    temperatureSupport: ModelTemperatureSupport.fixed,
-    modalities: ModelCatalogModalities(input: ['text', 'image']),
-    reasoningEfforts: ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
-    limit: _gptLargeContextLimit,
+    reasoningEfforts: _gpt6Efforts,
+    limit: _gpt6Limit,
   ),
   // Alias "gpt-5.6" → gpt-5.6-sol, https://platform.openai.com/docs/models
   'gpt-5.6': ModelCatalogEntry(
@@ -979,17 +982,13 @@ List<String>? lookupCatalogReasoningEfforts(String modelId) {
 
 /// 从本地目录解析上下文/输出限制，未知模型返回 null。
 ModelCatalogLimit? lookupCatalogLimit(String modelId) =>
-    _catalogEntry(modelId)?.limit ?? _futureGptLimit(modelId);
+    _catalogEntry(modelId)?.limit;
 
 final _gptMajorVersion = RegExp(r'^gpt-(\d+)(?:[.-]|$)');
 
-/// 未收录的 GPT-6 及后续主版本沿用统一长度默认值，不推断推理档位。
-ModelCatalogLimit? _futureGptLimit(String modelId) {
-  final id = modelId.split('/').last.split(':').first;
-  final match = _gptMajorVersion.firstMatch(id);
-  final major = match == null ? null : int.tryParse(match.group(1)!);
-  return major != null && major >= 6 ? _gptLargeContextLimit : null;
-}
+/// Responses 的系统提示词是否作为首条 developer 消息发送（便于前缀缓存）。
+bool useResponsesDeveloperMessage(String modelId) =>
+    _catalogEntry(modelId)?.useResponsesDeveloperMessage ?? false;
 
 /// 会话/UI 层使用的 effort 档位归一化。
 ///
@@ -1056,9 +1055,19 @@ int installRemoteModelCatalog(Map<String, ModelCatalogEntry>? entries) {
 /// 当前生效的目录：服务端覆盖优先，否则内置。
 ModelCatalogMatcher get activeModelCatalog => _remoteCatalog ?? _localCatalog;
 
-/// 本地精确匹配优先于通配规则。
-ModelCatalogEntry? _catalogEntry(String modelId) =>
-    activeModelCatalog.lookup(modelId);
+/// 本地精确匹配优先于通配规则；未收录的 GPT-6 及后续主版本沿用家族配置。
+ModelCatalogEntry? _catalogEntry(String modelId) {
+  final entry = activeModelCatalog.lookup(modelId);
+  if (entry != null) {
+    return entry;
+  }
+  final id = modelId.toLowerCase().split('/').last.split(':').first;
+  final match = _gptMajorVersion.firstMatch(id);
+  if (match != null && (int.tryParse(match.group(1)!) ?? 0) >= 6) {
+    return modelsCatalog['gpt-6'];
+  }
+  return null;
+}
 
 /// 若模型使用 budget_tokens 模式，将 effort 级别映射到 token 预算值。
 /// 返回 null 表示该模型无需 budget_tokens 映射（直接用原生 effort 模式）。

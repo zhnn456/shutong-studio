@@ -97,6 +97,76 @@ void main() {
     }
   }
 
+  for (final streaming in [false, true]) {
+    for (final (model, developer) in [
+      ('gpt-5.6-sol', false),
+      ('gpt-6-astra', true),
+      ('gpt-6.1-sol', true),
+      ('gpt-6.1-terra', true),
+      ('custom-model', false),
+      ('gpt-6.2-sol', true),
+      ('openai/GPT-6.3-ASTRA-20261211:free', true),
+    ]) {
+      test('Responses system prompt $model stream=$streaming', () async {
+        Map<String, dynamic>? body;
+        http.Client transport() => MockClient((request) async {
+          body = jsonDecode(request.body) as Map<String, dynamic>;
+          final response = {
+            'id': 'resp_1',
+            'status': 'completed',
+            'output': [],
+          };
+          return http.Response(
+            streaming
+                ? _responsesSseEvent({
+                    'type': 'response.completed',
+                    'response': response,
+                  })
+                : jsonEncode(response),
+            200,
+            headers: {
+              'content-type': streaming
+                  ? 'text/event-stream'
+                  : 'application/json',
+            },
+          );
+        });
+        final client = OpenAIResponsesClient(
+          apiKey: 'test',
+          baseUrl: 'https://example.invalid',
+          model: model,
+          httpClient: transport(),
+          streamHttpClientFactory: transport,
+        );
+        final messages = [
+          AgentMessage.system(id: 's1', content: 'first'),
+          AgentMessage.system(id: 's2', content: 'second\ud800'),
+          AgentMessage.user(id: 'u', content: 'hi'),
+        ];
+        if (streaming) {
+          await client.chatStream(messages: messages).toList();
+        } else {
+          await client.chat(messages: messages);
+        }
+        const prompt = 'first\nsecond\ufffd';
+        final input = body!['input'] as List;
+        if (developer) {
+          expect(body!.containsKey('instructions'), isFalse);
+          expect(input, hasLength(2));
+          expect(input.first['role'], 'developer');
+          expect(
+            (input.first['content'] as List).single['text'],
+            prompt,
+          );
+        } else {
+          expect(body!['instructions'], prompt);
+          expect(input, hasLength(1));
+        }
+        expect(input.last['role'], 'user');
+      });
+    }
+  }
+
   group('OpenAIResponsesClient.buildInputItems', () {
     test('skips system messages', () {
       final out = _make().buildInputItems([

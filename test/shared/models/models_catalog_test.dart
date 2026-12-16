@@ -414,11 +414,16 @@ void main() {
   });
 
   test(
-    'GPT-5.6 and GPT-6+ share 560K defaults while older GPT-5 stays at 256K',
+    'GPT-5.6 keeps 560K while GPT-6+ uses 640K',
     () {
       for (final model in [
         'gpt-5.6',
         'gpt-5.6-sol',
+      ]) {
+        expect(lookupCatalogLimit(model)?.context, 560000, reason: model);
+        expect(lookupCatalogLimit(model)?.output, 128000, reason: model);
+      }
+      for (final model in [
         'gpt-6-astra',
         'gpt-6.1-sol',
         'gpt-6-sol',
@@ -427,7 +432,7 @@ void main() {
         'openai/gpt-7:free',
         'gpt-10.1-next',
       ]) {
-        expect(lookupCatalogLimit(model)?.context, 560000, reason: model);
+        expect(lookupCatalogLimit(model)?.context, 640000, reason: model);
         expect(lookupCatalogLimit(model)?.output, 128000, reason: model);
       }
       for (final model in ['gpt-5', 'gpt-5.4', 'gpt-5.5']) {
@@ -442,7 +447,7 @@ void main() {
     const cases = [
       (
         'gpt-6-astra',
-        560000,
+        640000,
         128000,
         ['low', 'medium', 'high', 'xhigh', 'max'],
       ),

@@ -16,6 +16,7 @@ import 'package:meta/meta.dart';
 import 'package:open_responses/open_responses.dart' as or;
 
 import '../../logger/app_logger.dart';
+import '../../models/models_catalog.dart' show useResponsesDeveloperMessage;
 import '../client.dart';
 import '../message.dart'
     show
@@ -232,9 +233,26 @@ class OpenAIResponsesClient implements ProviderClient {
   }
 
   @visibleForTesting
-  List<or.Item> buildInputItems(List<AgentMessage> messages) {
+  List<or.Item> buildInputItems(List<AgentMessage> messages) =>
+      _buildInput(messages).items;
+
+  /// 系统提示词只在支持缓存前缀的模型上作为首条 developer 消息发送，
+  /// 其余模型仍走顶层 instructions。
+  ({List<or.Item> items, String? instructions}) _buildInput(
+    List<AgentMessage> messages,
+  ) {
     preflightProviderHistory(messages, ProviderHistoryPolicy.openAiResponses);
-    final items = <or.Item>[];
+    final prompt = sanitizeSurrogates(
+      messages
+          .where((m) => m.role == AgentMessageRole.system)
+          .map((m) => m.content)
+          .join('\n'),
+    );
+    final asDeveloper =
+        prompt.isNotEmpty && useResponsesDeveloperMessage(model ?? '');
+    final items = <or.Item>[
+      if (asDeveloper) or.MessageItem.developerText(prompt),
+    ];
     for (final msg in messages.where(
       (m) => m.role != AgentMessageRole.system,
     )) {
@@ -247,7 +265,10 @@ class OpenAIResponsesClient implements ProviderClient {
           break;
       }
     }
-    return items;
+    return (
+      items: items,
+      instructions: prompt.isEmpty || asDeveloper ? null : prompt,
+    );
   }
 
   or.Tool _toTool(ToolDef tool) {
@@ -281,18 +302,13 @@ class OpenAIResponsesClient implements ProviderClient {
     _cancelled = false;
     final opts = options ?? const AgentConfig();
     try {
-      final systemMsgs = messages.where(
-        (m) => m.role == AgentMessageRole.system,
-      );
-      final instructions = systemMsgs.map((m) => m.content).join('\n');
+      final input = _buildInput(messages);
 
       final response = await _client.responses.create(
         or.CreateResponseRequest(
           model: model ?? '',
-          input: or.ResponseInput.items(buildInputItems(messages)),
-          instructions: instructions.isNotEmpty
-              ? sanitizeSurrogates(instructions)
-              : null,
+          input: or.ResponseInput.items(input.items),
+          instructions: input.instructions,
           tools: tools?.map(_toTool).toList(),
           parallelToolCalls: true,
           store: false,
@@ -335,16 +351,11 @@ class OpenAIResponsesClient implements ProviderClient {
     var sawTerminalEvent = false;
     var lastEventType = 'none';
     var openToolCallsAtEof = 0;
-    final inputItems = buildInputItems(messages);
+    final input = _buildInput(messages);
     try {
-      final systemMsgs = messages.where(
-        (m) => m.role == AgentMessageRole.system,
-      );
-      final instructions = systemMsgs.map((m) => m.content).join('\n');
-
       _log.info(
         'responses stream start id=$streamId model=${model ?? 'none'} '
-        'messages=${messages.length} inputItems=${inputItems.length} '
+        'messages=${messages.length} inputItems=${input.items.length} '
         'tools=${tools?.length ?? 0} '
         'temperature=${opts.requestTemperature(model) ?? 'omitted'} '
         'maxOutputTokens=${opts.maxTokens} '
@@ -353,10 +364,8 @@ class OpenAIResponsesClient implements ProviderClient {
 
       final request = or.CreateResponseRequest(
         model: model ?? '',
-        input: or.ResponseInput.items(inputItems),
-        instructions: instructions.isNotEmpty
-            ? sanitizeSurrogates(instructions)
-            : null,
+        input: or.ResponseInput.items(input.items),
+        instructions: input.instructions,
         tools: tools?.map(_toTool).toList(),
         parallelToolCalls: true,
         store: false,
