@@ -38,6 +38,15 @@ Map<String, Offset> productionTidyLayout({
   required Iterable<(String, String)> edges,
   List<String> sceneOrder = const [],
   Set<String> scope = const {},
+
+  /// 锁定的节点 id（或锁定容器下的成员）：所在单位保持不动，也不参与重排。
+  Set<String> locked = const {},
+
+  /// 额外固定不动的节点 id（外层容器成员、折叠批次内节点等）。
+  Set<String> fixed = const {},
+
+  /// 节点类型 → 泳道（`text` / `image` / `video` / `audio` / `other`），用于无连线单位分泳道。
+  Map<String, String> kindOf = const {},
 }) {
   final members = <String, List<String>>{};
   String unitOf(String id) => groupOf[id] != null
@@ -59,7 +68,12 @@ Map<String, Offset> productionTidyLayout({
     for (final id in scope)
       if (nodes.containsKey(id)) unitOf(id),
   };
-  final units = scoped.length > 1 ? scoped : rects.keys.toSet();
+  final pinned = {
+    for (final id in {...locked, ...fixed})
+      if (nodes.containsKey(id)) unitOf(id),
+  };
+  final baseUnits = scoped.length > 1 ? scoped : rects.keys.toSet();
+  final units = baseUnits.difference(pinned);
   if (units.isEmpty) {
     return const {};
   }
@@ -135,10 +149,12 @@ Map<String, Offset> productionTidyLayout({
 
     // 从 x 起竖着排一列，按已排好的上游中心排序以减少交叉；太高就折成几列。返回占用宽度。
     double stack(List<String> units, double x) {
+      // 重心排序：按已排好的上游（以及已排好的下游）中心平均值排序，减少连线交叉。
       double key(String unit) {
         final placed = [
-          for (final from in prev[unit] ?? const <String>{})
-            if (targets[from] case final at?) at.dy + rects[from]!.height / 2,
+          for (final from in {...?prev[unit], ...?next[unit]})
+            if (targets[from] case final at?)
+              at.dy + rects[from]!.height / 2,
         ];
         return placed.isEmpty
             ? rects[unit]!.center.dy - rects[block.first]!.top + top
@@ -231,22 +247,37 @@ Map<String, Offset> productionTidyLayout({
   final loose = units.where((unit) => !seen.contains(unit)).toList()
     ..sort(byPlace);
   if (loose.isNotEmpty) {
-    final area = loose
-        .map((unit) => rects[unit]!.width * rects[unit]!.height)
-        .reduce((a, b) => a + b);
-    final rowWidth = math.max(width, math.sqrt(area) * 2);
-    var x = origin.dx;
-    var rowHeight = 0.0;
+    // 无连线单位按文本 / 图片 / 视频 / 音频泳道分行排列；未知类型归入 other 泳道。
+    final lanes = <String, List<String>>{};
     for (final unit in loose) {
-      final rect = rects[unit]!;
-      if (x > origin.dx && x + rect.width - origin.dx > rowWidth) {
-        x = origin.dx;
-        top += rowHeight + _gap;
-        rowHeight = 0;
+      final kind = _unitKind(unit, members, kindOf);
+      (lanes[kind] ??= []).add(unit);
+    }
+    const laneOrder = ['text', 'image', 'video', 'audio', 'other'];
+    final orderedLanes = [
+      ...laneOrder.where(lanes.containsKey),
+      ...lanes.keys.where((kind) => !laneOrder.contains(kind)).toList()..sort(),
+    ];
+    for (final lane in orderedLanes) {
+      final laneUnits = lanes[lane]!..sort(byPlace);
+      final area = laneUnits
+          .map((unit) => rects[unit]!.width * rects[unit]!.height)
+          .reduce((a, b) => a + b);
+      final rowWidth = math.max(width, math.sqrt(area) * 2);
+      var x = origin.dx;
+      var rowHeight = 0.0;
+      for (final unit in laneUnits) {
+        final rect = rects[unit]!;
+        if (x > origin.dx && x + rect.width - origin.dx > rowWidth) {
+          x = origin.dx;
+          top += rowHeight + _gap;
+          rowHeight = 0;
+        }
+        targets[unit] = Offset(x, top);
+        x += rect.width + _gap;
+        rowHeight = math.max(rowHeight, rect.height);
       }
-      targets[unit] = Offset(x, top);
-      x += rect.width + _gap;
-      rowHeight = math.max(rowHeight, rect.height);
+      top += rowHeight + _gap;
     }
   }
 
@@ -256,6 +287,19 @@ Map<String, Offset> productionTidyLayout({
         for (final id in members[unit]!)
           id: nodes[id]!.topLeft + (at - rects[unit]!.topLeft),
   };
+}
+
+/// 一个单位所属的泳道：成员类型一致时用该类型，混合或未知归入 other。
+String _unitKind(
+  String unit,
+  Map<String, List<String>> members,
+  Map<String, String> kindOf,
+) {
+  final kinds = {
+    for (final id in members[unit] ?? const <String>[])
+      if (kindOf[id] case final kind? when kind.isNotEmpty) kind,
+  };
+  return kinds.length == 1 ? kinds.single : 'other';
 }
 
 /// 场次按色带算，其余向上带出卡片标题。

@@ -22,20 +22,26 @@ import '../../../shared/components/reveric_button.dart';
 import '../../../shared/components/reveric_dialog.dart';
 import '../../../shared/components/reveric_context_menu.dart';
 import '../../../shared/database/app_database.dart' show AssetRow;
-import '../../../shared/database/novel_content_database.dart' show CanvasNode;
+import '../../../shared/database/novel_content_database.dart';
 import '../../../shared/localization/app_localization.dart';
 import '../../../shared/localization/locale_keys.dart';
+import '../../../shared/models/ai_provider.dart' show AiProvider;
 import '../../../shared/models/production/image_layers.dart';
+import '../../../shared/models/production/image_request.dart';
 import '../../../shared/models/production/prompt_assistant.dart';
 import '../../../shared/models/production/reverse_prompt.dart';
 import '../../../shared/models/storyboard/prompt.dart';
 import '../../../shared/agent/agent_tool_dispatcher.dart'
     show AgentCancellationController;
 import '../../../shared/providers/production_prompt_assistant.dart';
+import '../../../shared/providers/settings_providers.dart';
 import '../../../shared/providers/transcription.dart'
     show transcriptionServiceProvider;
+import '../../../shared/providers/video_tasks.dart'
+    show referenceStorageServiceProvider;
 import '../../../shared/services/ai/prompt_assistant_service.dart';
 import '../../../shared/services/production/canvas_service.dart';
+import '../../../shared/services/production/layer_generation_service.dart';
 import '../../../shared/services/production/layer_orchestrator.dart';
 import '../../../shared/theme/theme.dart';
 import 'history_region.dart';
@@ -860,6 +866,27 @@ class _LayerPlanDialogState extends ConsumerState<_LayerPlanDialog> {
   ImageLayerPlan? _plan;
   bool _busy = false;
 
+  /// 找到当前图片节点已配置的生成模型；没有则 generate 图层在规划阶段就按降级处理。
+  Future<({AiProvider provider, String modelId})?> _generationTarget() async {
+    final clipId = widget.node.clipId;
+    if (clipId == null) return null;
+    final clip = await widget.service.shots.getShot(clipId);
+    final providerId = clip?.providerId;
+    final modelId = clip?.modelId;
+    if (providerId == null || modelId == null || modelId.isEmpty) return null;
+    final settings = ref
+        .read(appSettingsNotifierProvider)
+        .asData
+        ?.value
+        .aiSettings;
+    final provider = settings?.findConfigById(providerId);
+    if (provider == null) return null;
+    if (!ProductionImageCapabilities(provider, modelId).isSupported) {
+      return null;
+    }
+    return (provider: provider, modelId: modelId);
+  }
+
   Future<void> _planLayers() async {
     setState(() {
       _stage = 'planning';
@@ -868,10 +895,12 @@ class _LayerPlanDialogState extends ConsumerState<_LayerPlanDialog> {
     });
     try {
       final assistant = ref.read(promptAssistantServiceProvider);
+      final target = await _generationTarget();
       final plan = await assistant.planImageLayers(
         bytes: widget.bytes,
         mimeType: widget.mimeType,
         extra: _extra.text.trim(),
+        allowGenerate: target != null,
       );
       if (!mounted) return;
       setState(() {
@@ -892,6 +921,20 @@ class _LayerPlanDialogState extends ConsumerState<_LayerPlanDialog> {
     if (plan == null || _busy) return;
     _busy = true;
     try {
+      final target = await _generationTarget();
+      final storage = ref.read(referenceStorageServiceProvider);
+      final LayerGenerationCallback? generator = target == null
+          ? null
+          : ({required item, required sourceBytes, required mimeType}) =>
+                const LayerGenerationService().generate(
+                  provider: target.provider,
+                  modelId: target.modelId,
+                  sourceAssetId: widget.sourceAssetId ?? widget.node.id,
+                  sourceBytes: sourceBytes,
+                  mimeType: mimeType,
+                  item: item,
+                  referenceStorage: storage,
+                );
       await productionRun(context, () async {
         final result = await recordProductionChange<CanvasNode>(
           context,
@@ -902,6 +945,8 @@ class _LayerPlanDialogState extends ConsumerState<_LayerPlanDialog> {
             sourceBytes: widget.bytes,
             plan: plan,
             sourceAssetId: widget.sourceAssetId,
+            mimeType: widget.mimeType,
+            generateLayer: generator,
           ).then((value) => value.group),
         );
         if (mounted) {

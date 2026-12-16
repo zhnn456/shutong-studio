@@ -32,6 +32,9 @@ export '../../models/production/subject.dart';
 export '../../models/subject.dart';
 import '../../models/production/style.dart';
 import '../../models/production/image_request.dart';
+import '../../models/production/asset_references.dart';
+import '../../models/production/canvas_assets.dart';
+import '../../models/production/canvas_workspace.dart';
 import '../../models/production/media_versions.dart' as media_versions;
 import '../../database/daos/generation_task_dao.dart';
 import '../../models/audio/request.dart';
@@ -2318,6 +2321,140 @@ class ProductionCanvasService {
       return (await db.canvasDao.getNodeById(node.id))!;
     }),
   );
+
+  /// 读取画布外观偏好（按画布保存于 `canvases.settings`）。
+  Future<CanvasAppearance> canvasAppearance(String canvasId) async {
+    final canvas = await db.canvasDao.getCanvasById(canvasId);
+    return canvasAppearanceFromSettings(canvas?.settings);
+  }
+
+  /// 写入画布外观偏好；只更新 `settings` 列，不动节点与布局。
+  Future<CanvasAppearance> updateCanvasAppearance(
+    String canvasId,
+    CanvasAppearance appearance,
+  ) async {
+    final canvas = await db.canvasDao.getCanvasById(canvasId);
+    if (canvas == null) throw const StoryboardException('source_missing');
+    final settings = withCanvasAppearance(canvas.settings, appearance);
+    await (db.update(db.canvases)..where((t) => t.id.equals(canvasId))).write(
+      CanvasesCompanion(
+        settings: Value(settings),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+    return appearance;
+  }
+
+  /// 资产视图：从当前未删除节点与片段派生「类型→资产→版本」，并聚合批次与图层组。
+  Future<CanvasAssetViewData> assetView(String canvasId) async {
+    final content = await this.content(canvasId);
+    final clipIds = [
+      for (final node in content.nodes) ?node.clipId,
+    ];
+    final clips = clipIds.isEmpty
+        ? const <ProductionClipRow>[]
+        : await (db.select(
+            db.productionClips,
+          )..where((t) => t.id.isIn(clipIds))).get();
+    final assetIds = <String>{};
+    for (final node in content.nodes) {
+      if (node.mediaAssetId case final id?) assetIds.add(id);
+      collectMetadataAssetIds(node.metadata, assetIds);
+    }
+    for (final clip in clips) {
+      if (clip.adoptedAssetId case final adopted?) assetIds.add(adopted);
+      for (final input in clip.inputs) {
+        if (input.refType == ProductionInputType.asset) assetIds.add(input.refId);
+        if (input.voiceAssetId case final voice?) assetIds.add(voice);
+      }
+    }
+    final assets = <String, CanvasAssetInfo>{};
+    for (final id in assetIds) {
+      final asset = await library.database.assetDao.getAsset(id);
+      if (asset == null) continue;
+      assets[id] = CanvasAssetInfo(
+        id: asset.id,
+        name: asset.name,
+        type: asset.type,
+      );
+    }
+    return buildCanvasAssetView(
+      nodes: [
+        for (final node in content.nodes)
+          CanvasAssetNodeInput(
+            id: node.id,
+            title: node.title,
+            type: node.type,
+            mediaAssetId: node.mediaAssetId,
+            clipId: node.clipId,
+            parentId: node.parentId,
+            metadata: node.metadata,
+          ),
+      ],
+      clips: [
+        for (final clip in clips)
+          CanvasAssetClipInput(
+            id: clip.id,
+            adoptedAssetId: clip.adoptedAssetId,
+          ),
+      ],
+      assets: assets,
+      includeOtherTypes: true,
+    );
+  }
+
+  /// 资产视图重命名：只改资产显示名，不动文件与版本。
+  Future<void> renameCanvasAsset(String assetId, String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) throw const StoryboardException('invalid_config');
+    await library.database.assetDao.renameAsset(assetId, trimmed);
+  }
+
+  /// 资源占用扫描：返回仍被未删除节点引用的资产 id 集合。
+  ///
+  /// 统计范围包含节点展示的素材、生成片段采用结果与输入素材，以及节点元数据里的
+  /// 整个媒体版本栈、局部重绘蒙版、无损调色源图与图层源图。已删除（软删除）节点
+  /// 的版本不再受保护；仍被其它节点引用的版本资产会保留。
+  Future<Set<String>> referencedAssetIds({String? canvasId}) async {
+    final nodeQuery = db.select(db.canvasNodes);
+    if (canvasId == null) {
+      nodeQuery.where((t) => t.deletedAt.equals(notDeletedSentinel));
+    } else {
+      nodeQuery.where(
+        (t) =>
+            t.deletedAt.equals(notDeletedSentinel) & t.canvasId.equals(canvasId),
+      );
+    }
+    final nodes = await nodeQuery.get();
+    final ids = <String>{};
+    final clipIds = <String>[];
+    for (final node in nodes) {
+      if (node.mediaAssetId case final assetId?) ids.add(assetId);
+      collectMetadataAssetIds(node.metadata, ids);
+      if (node.clipId case final clipId?) clipIds.add(clipId);
+    }
+    if (clipIds.isNotEmpty) {
+      final clips = await (db.select(db.productionClips)..where(
+            (t) =>
+                t.deletedAt.equals(notDeletedSentinel) &
+                t.id.isIn(clipIds),
+          ))
+          .get();
+      for (final clip in clips) {
+        if (clip.adoptedAssetId case final adopted?) ids.add(adopted);
+        for (final input in clip.inputs) {
+          if (input.refType == ProductionInputType.asset) ids.add(input.refId);
+          final voice = input.voiceAssetId;
+          if (voice != null) ids.add(voice);
+        }
+      }
+    }
+    return ids;
+  }
+
+  /// 单个资产是否仍被任何未删除节点（含媒体版本栈）引用。
+  Future<bool> isAssetReferenced(String assetId, {String? canvasId}) async =>
+      (await referencedAssetIds(canvasId: canvasId)).contains(assetId);
 
   /// 局部更新节点业务元数据；传 null 清空。可传入 [history] 进入撤销栈。
   Future<CanvasNode> updateNodeMetadata(

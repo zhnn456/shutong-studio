@@ -58,6 +58,22 @@ class ProductionPromptController extends TextEditingController {
     return true;
   }
 
+  /// 把可见文本区间 `[replaceStart, replaceEnd)`（如 `@查询`）替换为资源引用。
+  void insertMention({
+    required int replaceStart,
+    required int replaceEnd,
+    required String inputId,
+    required String label,
+  }) {
+    final start = replaceStart.clamp(0, text.length);
+    final end = replaceEnd.clamp(start, text.length);
+    final encoded = encode(StoryboardPrompt.reference(inputId, label));
+    value = TextEditingValue(
+      text: text.replaceRange(start, end, encoded),
+      selection: TextSelection.collapsed(offset: start + encoded.length),
+    );
+  }
+
   void insertReference(String id, String label) {
     final selection = this.selection;
     final start = selection.isValid ? selection.start : text.length;

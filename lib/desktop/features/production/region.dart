@@ -276,12 +276,16 @@ class ProductionCanvasRegion extends HookConsumerWidget {
     required this.episodeId,
     required this.registerFlush,
     this.selectedClipId,
+    this.locateRequest,
     required this.sceneActions,
   });
   final Novel novel;
   final String episodeId;
   final ValueChanged<Future<void> Function()?> registerFlush;
   final String? selectedClipId;
+
+  /// 资产视图「定位回节点」：节点 id 与递增序号，触发后切换到画布视图并平移到该节点。
+  final ({String nodeId, int n})? locateRequest;
   final ProductionSceneActions sceneActions;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -468,6 +472,37 @@ class ProductionCanvasRegion extends HookConsumerWidget {
       });
       return null;
     }, [selectedClipId]);
+
+    // 资产视图定位回节点：切回画布视图、选中并平移到目标节点。
+    useEffect(() {
+      final request = locateRequest;
+      if (request == null) {
+        return null;
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!context.mounted) {
+          return;
+        }
+        final node = await service.db.canvasDao.getNodeById(request.nodeId);
+        if (!context.mounted ||
+            node == null ||
+            node.deletedAt != notDeletedSentinel) {
+          return;
+        }
+        await run(() async {
+          if (!await session.close()) {
+            return;
+          }
+          if (context.mounted) {
+            selected.value = node;
+            revealed.value = node.id;
+            focusedClip.value = node.clipId;
+            setView(ProductionViewMode.canvas);
+          }
+        });
+      });
+      return null;
+    }, [locateRequest?.n]);
 
     // 画布视图下在第二栏点场次：平移到这一场的第一个片段节点。
     final lastScene = useRef(workspace?.sceneId);

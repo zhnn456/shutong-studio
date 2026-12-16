@@ -22,6 +22,7 @@ import '../../../shared/localization/app_localization.dart';
 import '../../../shared/localization/locale_keys.dart';
 import '../../../shared/logger/app_logger.dart';
 import '../../../shared/models/ai_provider.dart';
+import '../../../shared/models/production/canvas_workspace.dart';
 import '../../../shared/services/production/canvas_service.dart';
 import '../../../shared/theme/canvas_colors.dart';
 import '../../../shared/theme/theme.dart';
@@ -164,7 +165,15 @@ class ProductionTextNode extends HookWidget {
         // 从留白拖仍能移动已选中的节点。双击仍进入编辑。
         child: RevericMarkdownPreview(
           data: node.content,
-          style: typo.bodySmall.copyWith(color: colors.textPrimary),
+          style: typo.bodySmall.copyWith(
+            color: colors.textPrimary,
+            // 字号随文本节点尺寸联动，缩放节点时正文同步变大/变小。
+            fontSize: textNodeFontSize(
+              width: node.width,
+              height: node.height,
+              base: typo.bodySmall.fontSize ?? 14,
+            ),
+          ),
           selectable: selected,
         ),
       ),
@@ -346,7 +355,11 @@ class _Editor extends HookWidget {
           hintText: context.t(LocaleKeys.commonContent),
           disabled: busy.value,
           fontFamily: typo.bodySmall.fontFamily,
-          fontSize: typo.bodySmall.fontSize?.round(),
+          fontSize: textNodeFontSize(
+            width: initial.width,
+            height: initial.height,
+            base: typo.bodySmall.fontSize ?? 14,
+          ).round(),
           lineHeight: typo.bodySmall.height,
           showToolbar: false,
           borderless: true,

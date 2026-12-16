@@ -32,13 +32,16 @@ import '../../../shared/localization/locale_keys.dart';
 import '../../../shared/database/app_database.dart' show AssetRow;
 import '../../../shared/models/production/image_request.dart';
 import '../../../shared/models/production/media_versions.dart';
-import '../../../shared/models/video/request.dart' show VideoInput, VideoInputRole;
+import '../../../shared/models/video/request.dart'
+    show VideoInput, VideoInputRole, VideoMediaKind;
 import '../../../shared/providers/novel_providers.dart';
 import '../../../shared/providers/production_images.dart';
 import '../../../shared/providers/production_media.dart';
 import '../../../shared/providers/settings_providers.dart';
 import '../../../shared/providers/video_tasks.dart';
 import '../../../shared/models/ai_provider.dart' show AiModelKind;
+import '../../../shared/models/production/video_remake.dart';
+import '../../../shared/models/provider_model.dart' show resolveVideoModel;
 import '../../../shared/services/production/canvas_service.dart';
 import '../../../shared/services/production/generate_orchestrator.dart';
 import '../../../shared/services/production/image_edit_orchestrator.dart';
@@ -67,12 +70,14 @@ import 'editing_node.dart'
 import '../editing/canvas_shell.dart' show CanvasEditingScope;
 import 'image_history.dart';
 import 'audio_history.dart';
+import 'canvas_workspace_extras.dart';
 import 'image_edit/image_edit_dialog.dart';
 import 'image_edit/layer_group_panel.dart';
 import 'media_versions_panel.dart';
 import 'node_card.dart' show ProductionSegmentTag;
 import 'popover.dart';
 import 'prompt_assistant_panel.dart';
+import 'video_remake_dialog.dart';
 import 'storage_dialog.dart';
 import 'upload.dart';
 import 'subject_picker.dart';
@@ -496,6 +501,122 @@ class ProductionNodeBar extends HookConsumerWidget {
       );
     });
 
+    bool hasAutoShotDrafts() {
+      final raw = node.metadata?['autoShots'];
+      if (raw is! Map) return false;
+      final drafts = raw['drafts'];
+      return drafts is List && drafts.isNotEmpty;
+    }
+
+    Future<void> videoRemake() async {
+      final settings = ref
+          .read(appSettingsNotifierProvider)
+          .asData
+          ?.value
+          .aiSettings;
+      final models = <VideoRemakeModelOption>[];
+      if (settings != null) {
+        for (final option in settings.availableModelOptionsForKind(
+          AiModelKind.video,
+        )) {
+          final provider = settings.findConfigById(option.providerId);
+          if (provider == null) continue;
+          final spec = resolveVideoModel(provider, option.model);
+          final caps = spec?.capabilities;
+          if (caps == null) continue;
+          models.add(
+            VideoRemakeModelOption(
+              providerId: option.providerId,
+              modelId: option.model,
+              supportsReferenceVideo:
+                  (caps.references[VideoMediaKind.video]?.maxCount ?? 0) > 0,
+              durations: caps.durations,
+              ratios: caps.ratios,
+              resolutions: caps.resolutions,
+              maxReferenceImages:
+                  caps.references[VideoMediaKind.image]?.maxCount ?? 0,
+            ),
+          );
+        }
+      }
+      final references = <VideoRemakeReference>[];
+      final inputs = await service.inputs(node.id);
+      for (final input in inputs) {
+        if (input.isPrompt) continue;
+        final name = await service.inputName(input);
+        references.add(
+          VideoRemakeReference(
+            assetId: input.refId,
+            name: name.isEmpty ? input.refId : name,
+            tags: [input.roleName],
+          ),
+        );
+      }
+      final cues = <VideoRemakeCue>[];
+      final autoShots = node.metadata?['autoShots'];
+      final segments = autoShots is Map ? autoShots['segments'] : null;
+      if (segments is List) {
+        for (final segment in segments) {
+          if (segment is! Map) continue;
+          final start = segment['startMs'];
+          final end = segment['endMs'];
+          if (start is! int || end is! int || end <= start) continue;
+          final title = segment['title'];
+          cues.add(
+            VideoRemakeCue(
+              startMs: start,
+              endMs: end,
+              description: title is String ? title : '',
+            ),
+          );
+        }
+      }
+      final clip = node.clipId == null
+          ? null
+          : await service.shots.getShot(node.clipId!);
+      if (!context.mounted) return;
+      await showProductionVideoRemakeDialog(
+        context,
+        service: service,
+        node: node,
+        models: models,
+        references: references,
+        cues: cues,
+        existingPrompt: clip?.prompt ?? '',
+        onCreated: onSelectNode,
+      );
+    }
+
+    Future<void> backfillShots() => productionRun(context, () async {
+      final result = await VideoToolOrchestrator().backfillAutoShots(
+        service,
+        node.id,
+      );
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.t(
+              LocaleKeys.productionBackfillShotsDone,
+              namedArgs: {'count': '${result.createdClipIds.length}'},
+            ),
+          ),
+          action: result.createdClipIds.isEmpty
+              ? null
+              : SnackBarAction(
+                  label: context.t(LocaleKeys.productionUndoBackfill),
+                  onPressed: () => productionRun(
+                    context,
+                    () => VideoToolOrchestrator().undoAutoShotBackfill(
+                      service,
+                      node.id,
+                    ),
+                  ),
+                ),
+        ),
+      );
+    });
+
     Future<void> autoShots() async {
       processing.value = true;
       try {
@@ -523,6 +644,12 @@ class ProductionNodeBar extends HookConsumerWidget {
                   namedArgs: {'count': '${result!.segments.length}'},
                 ),
               ),
+              action: hasAutoShotDrafts()
+                  ? SnackBarAction(
+                      label: context.t(LocaleKeys.productionBackfillShots),
+                      onPressed: backfillShots,
+                    )
+                  : null,
             ),
           );
         }
@@ -1049,6 +1176,19 @@ class ProductionNodeBar extends HookConsumerWidget {
                             onTap: autoShots,
                           ),
                           RevericMenuItem(
+                            icon: RevericIcons.list_alt_outlined,
+                            label: context.t(
+                              LocaleKeys.productionBackfillShots,
+                            ),
+                            enabled: hasAutoShotDrafts(),
+                            onTap: hasAutoShotDrafts() ? backfillShots : null,
+                          ),
+                          RevericMenuItem(
+                            icon: RevericIcons.auto_awesome,
+                            label: context.t(LocaleKeys.productionVideoRemake),
+                            onTap: videoRemake,
+                          ),
+                          RevericMenuItem(
                             icon: RevericIcons.text_fields_outlined,
                             label: context.t(LocaleKeys.productionReverseVideo),
                             onTap: () => showProductionReverseVideoDialog(
@@ -1090,6 +1230,12 @@ class ProductionNodeBar extends HookConsumerWidget {
                                   audio: true,
                                 ),
                         ),
+                      ),
+                      _BarButton(
+                        icon: RevericIcons.info_outline,
+                        label: context.t(LocaleKeys.productionNodeInfo),
+                        onTap: () =>
+                            showProductionNodeInfoDialog(context, node: node),
                       ),
                       menuButton(
                         RevericIcons.image_outlined,

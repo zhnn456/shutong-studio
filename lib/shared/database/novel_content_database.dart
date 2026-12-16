@@ -1028,6 +1028,9 @@ class Canvases extends Table {
   /// 画布用途：'user'（构思）/ 'production'（当前集制作）。
   TextColumn get kind => text().withDefault(const Constant(canvasKindUser))();
 
+  /// 画布级偏好设置（外观、隐藏连线等），不参与节点布局。
+  TextColumn get settings => text().map(const JsonMapConverter()).nullable()();
+
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
 
   DateTimeColumn get createdAt =>
@@ -1746,6 +1749,8 @@ class NovelContentDatabase extends _$NovelContentDatabase {
         await migrator.addColumnIfMissing(chapters, chapters.beatId);
         // 节点业务元数据（媒体版本栈/无损调色/图层组），老库补空列。
         await migrator.addColumnIfMissing(canvasNodes, canvasNodes.metadata);
+        // 画布偏好设置（外观、隐藏连线等），老库补空列。
+        await migrator.addColumnIfMissing(canvases, canvases.settings);
         // VIEW 用显式列名，加列后不会自动带出新字段，必须重建。
         await customStatement('DROP VIEW IF EXISTS chapters');
         await _createTreeView();

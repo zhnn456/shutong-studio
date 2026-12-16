@@ -11,10 +11,12 @@ import 'package:path/path.dart' as p;
 import '../../database/app_database.dart' show AssetRow;
 import 'package:drift/drift.dart' show BooleanExpressionOperators;
 import '../../models/production/media.dart';
+import '../../models/production/video_remake.dart';
 import '../../models/production/video_shot_detection.dart';
 import 'package:reveric/shared/models/asset_purpose.dart';
 import '../../database/novel_content_database.dart';
 import '../../logger/app_logger.dart';
+import '../storyboard/service.dart' show StoryboardException;
 import '../working_overlay.dart';
 import 'canvas_history.dart';
 import 'canvas_service.dart';
@@ -113,6 +115,43 @@ class AutoShotDraft {
     'keyframeAssetId': keyframeAssetId,
     'title': title,
   };
+
+  static AutoShotDraft? tryParse(Object? raw) {
+    if (raw is! Map) return null;
+    final index = raw['index'];
+    final startMs = raw['startMs'];
+    final endMs = raw['endMs'];
+    final videoAssetId = raw['videoAssetId'];
+    final keyframeAssetId = raw['keyframeAssetId'];
+    final title = raw['title'];
+    if (index is! int ||
+        startMs is! int ||
+        endMs is! int ||
+        endMs <= startMs ||
+        videoAssetId is! String ||
+        keyframeAssetId is! String) {
+      return null;
+    }
+    return AutoShotDraft(
+      index: index,
+      startMs: startMs,
+      endMs: endMs,
+      videoAssetId: videoAssetId,
+      keyframeAssetId: keyframeAssetId,
+      title: title is String ? title : '',
+    );
+  }
+}
+
+/// 自动拆镜回填分镜表的结果；[createdClipIds] 可用于撤销回填。
+class AutoShotBackfillResult {
+  const AutoShotBackfillResult({
+    required this.createdClipIds,
+    required this.skippedTitles,
+  });
+
+  final List<String> createdClipIds;
+  final List<String> skippedTitles;
 }
 
 class AutoShotDetectionResult {
@@ -473,6 +512,198 @@ class VideoToolOrchestrator {
       result.add(segment);
     }
     return result;
+  }
+
+  /// 把节点元数据里自动拆镜的草稿批量写入分镜表（`production_clips`）。
+  ///
+  /// 幂等：同一草稿序号已回填且片段仍在时跳过；同标题 + 时长 + 采用视频已存在的片段
+  /// 也跳过，避免重复创建。回填记录写入 `autoShots.backfilled`，供 [undoAutoShotBackfill] 撤销。
+  Future<AutoShotBackfillResult> backfillAutoShots(
+    ProductionCanvasService service,
+    String nodeId, {
+    List<int>? indexes,
+  }) async {
+    final node = await service.requireNode(nodeId);
+    final raw = node.metadata?['autoShots'];
+    if (raw is! Map) throw const StoryboardException('invalid_config');
+    final rawDrafts = raw['drafts'];
+    if (rawDrafts is! List) throw const StoryboardException('invalid_config');
+    final drafts = <AutoShotDraft>[];
+    for (final item in rawDrafts) {
+      final draft = AutoShotDraft.tryParse(item);
+      if (draft == null) continue;
+      if (indexes != null && !indexes.contains(draft.index)) continue;
+      drafts.add(draft);
+    }
+    if (drafts.isEmpty) throw const StoryboardException('invalid_config');
+    final clip = node.clipId == null
+        ? null
+        : await service.shots.getShot(node.clipId!);
+    final episodeId = clip?.episodeId;
+    if (episodeId == null) throw const StoryboardException('invalid_config');
+    final backfilled = <Map<String, dynamic>>[];
+    final previous = raw['backfilled'];
+    if (previous is List) {
+      for (final entry in previous) {
+        if (entry is Map && entry['draftIndex'] is int && entry['clipId'] is String) {
+          backfilled.add({
+            'draftIndex': entry['draftIndex'],
+            'clipId': entry['clipId'],
+            'title': entry['title'] is String ? entry['title'] : '',
+          });
+        }
+      }
+    }
+    final existing = await (service.db.select(service.db.productionClips)..where(
+          (t) =>
+              t.episodeId.equals(episodeId) &
+              t.deletedAt.equals(notDeletedSentinel),
+        ))
+        .get();
+    final created = <String>[];
+    final skipped = <String>[];
+    for (final draft in drafts) {
+      final title = _autoShotTitle(draft);
+      final durationMs = draft.endMs - draft.startMs;
+      final recorded = backfilled
+          .where((entry) => entry['draftIndex'] == draft.index)
+          .firstOrNull;
+      if (recorded != null &&
+          existing.any(
+            (row) =>
+                row.id == recorded['clipId'] &&
+                row.title == (recorded['title'] as String? ?? ''),
+          )) {
+        skipped.add(title);
+        continue;
+      }
+      if (existing.any(
+        (row) =>
+            row.title == title &&
+            row.durationMs == durationMs &&
+            row.adoptedAssetId == draft.videoAssetId,
+      )) {
+        skipped.add(title);
+        continue;
+      }
+      final values = <String, dynamic>{
+        'title': title,
+        'prompt': '',
+        'duration_ms': durationMs,
+        'adopted_asset_id': draft.videoAssetId,
+      };
+      final row = clip?.sceneId != null
+          ? await service.shots.create(clip!.sceneId!, values: values)
+          : await service.shots.createVideo(episodeId, values: values);
+      created.add(row.id);
+      backfilled.removeWhere((entry) => entry['draftIndex'] == draft.index);
+      backfilled.add({
+        'draftIndex': draft.index,
+        'clipId': row.id,
+        'title': title,
+      });
+    }
+    if (created.isNotEmpty) {
+      await service.updateNodeMetadata(nodeId, (metadata) {
+        final current = metadata?['autoShots'];
+        return {
+          ...?metadata,
+          'autoShots': {
+            if (current is Map)
+              for (final entry in current.entries)
+                if (entry.key is String) entry.key as String: entry.value,
+            'backfilled': backfilled,
+          },
+        };
+      });
+    }
+    return AutoShotBackfillResult(
+      createdClipIds: created,
+      skippedTitles: skipped,
+    );
+  }
+
+  /// 撤销最近一次自动拆镜回填：软删除由回填创建且仍存在的分镜片段，并清理回填记录。
+  Future<int> undoAutoShotBackfill(
+    ProductionCanvasService service,
+    String nodeId,
+  ) async {
+    final node = await service.requireNode(nodeId);
+    final raw = node.metadata?['autoShots'];
+    final previous = raw is Map ? raw['backfilled'] : null;
+    if (previous is! List || previous.isEmpty) return 0;
+    var removed = 0;
+    for (final entry in previous) {
+      final id = entry is Map ? entry['clipId'] : null;
+      if (id is! String) continue;
+      final row = await service.shots.getShot(id);
+      if (row == null) continue;
+      await service.shots.softDelete(id);
+      removed++;
+    }
+    await service.updateNodeMetadata(nodeId, (metadata) {
+      final current = metadata?['autoShots'];
+      return {
+        ...?metadata,
+        'autoShots': {
+          if (current is Map)
+            for (final entry in current.entries)
+              if (entry.key is String) entry.key as String: entry.value,
+          'backfilled': const <Object?>[],
+        },
+      };
+    });
+    return removed;
+  }
+
+  /// 保存视频复刻/二创草稿到节点片段：只写提示词、时长与元数据，不发起任何生成请求。
+  ///
+  /// 用户已填写提示词且 [overwritePrompt] 为 false 时抛出 `prompt_exists`，由界面提示确认后再覆盖。
+  Future<CanvasNode> saveVideoRemakeDraft(
+    ProductionCanvasService service,
+    String nodeId,
+    VideoRemakeDraft draft, {
+    bool overwritePrompt = false,
+  }) async {
+    if (!draft.canSubmit) {
+      throw const StoryboardException('invalid_config');
+    }
+    final node = await service.requireNode(nodeId);
+    final clipId = node.clipId;
+    if (clipId == null) throw const StoryboardException('invalid_config');
+    final clip = await service.shots.getShot(clipId);
+    if (clip == null) throw const MediaException(MediaFailure.invalid_media);
+    final existing = clip.prompt.trim();
+    if (existing.isNotEmpty && !overwritePrompt) {
+      throw const StoryboardException('prompt_exists');
+    }
+    final snapshot = service.shots.snapshot(clip);
+    await service.shots.apply(clipId, {
+      ...snapshot,
+      'prompt': draft.prompt,
+      if (draft.durationSeconds != null)
+        'duration_ms': draft.durationSeconds! * 1000,
+    });
+    await service.updateNodeMetadata(nodeId, (metadata) {
+      return {
+        ...?metadata,
+        'videoRemake': {
+          'preset': draft.preset.value,
+          'sourceVideoAssetId': draft.sourceVideoAssetId,
+          'modelId': draft.model?.modelId,
+          'ratio': draft.ratio,
+          'resolution': draft.resolution,
+          'warnings': draft.warnings,
+          'createdAt': DateTime.now().toUtc().toIso8601String(),
+        },
+      };
+    });
+    return service.requireNode(nodeId);
+  }
+
+  String _autoShotTitle(AutoShotDraft draft) {
+    final title = draft.title.trim();
+    return title.isEmpty ? '镜头 ${draft.index}' : title;
   }
 
   /// 分段重拍：复制原视频片段为同设定的新节点，把时长收窄为所选区间并附带补充要求，

@@ -43,6 +43,8 @@ import '../../../shared/providers/video_tasks.dart';
 import '../../../shared/services/production/canvas_service.dart';
 import '../../../shared/services/production/generate_orchestrator.dart';
 import '../../../shared/models/production/prompt_assistant.dart';
+import '../../../shared/models/production/prompt_mentions.dart';
+import '../../../shared/components/reveric_button.dart';
 import '../../../shared/services/production/reference_guard.dart';
 import '../../../shared/services/production/ffmpeg_runner.dart'
     show MediaCancellation;
@@ -52,6 +54,7 @@ import '../canvas/widgets/glass.dart';
 import 'storage_dialog.dart';
 import '../storyboard/edit_form.dart' show ShotField;
 import 'prompt_assistant_panel.dart';
+import 'prompt_zoom_dialog.dart';
 import 'prompt_controller.dart';
 import 'prompt_preview_button.dart';
 import 'input_preview.dart';
@@ -483,6 +486,21 @@ class _ComposerForm extends HookConsumerWidget {
       final matching = currentRoles()
           .where((r) => r.kind.name == asset.type)
           .toList();
+      final blocked = validateReferenceInsertion(
+        targetLocked: node.metadata?['locked'] == true,
+        sourceType: asset.type,
+        expectedKind: matching.isEmpty
+            ? currentRoles().firstOrNull?.kind.name ?? asset.type
+            : matching.first.kind.name,
+        createsCycle: false,
+        supported: matching.isNotEmpty,
+      );
+      if (blocked != null && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.t(LocaleKeys.productionMentionBlocked))),
+        );
+        return;
+      }
       Future<void> apply(VideoInputRole role) async {
         if (!context.mounted) {
           return;
@@ -642,6 +660,114 @@ class _ComposerForm extends HookConsumerWidget {
       () => value(ShotField.resolution),
     );
     final allowed = productionRoles(mode);
+    final mentionCandidates = useState<List<MentionCandidate>>(const []);
+    final mentionSignature = inputs.value
+        .map((input) => '${input.identity}:${input.roleName}')
+        .join('|');
+    useEffect(() {
+      var alive = true;
+      Future<void>(() async {
+        final connected = <MentionCandidate>[];
+        final list = inputs.value.where((input) => !input.isPrompt).toList();
+        for (var index = 0; index < list.length; index++) {
+          final input = list[index];
+          final label = await service.inputName(input);
+          connected.add(
+            MentionCandidate(
+              inputId: input.id,
+              label: label.isEmpty ? input.identity : label,
+              sequence: index + 1,
+              type: input.role.kind.name,
+              tags: [input.roleName, input.identity],
+            ),
+          );
+        }
+        if (alive) {
+          mentionCandidates.value = activeMentionCandidates(connected);
+        }
+      });
+      return () => alive = false;
+    }, [service, node.id, mentionSignature, mode]);
+
+    bool handleMentionKey(String query, {required bool next}) {
+      final selection = prompt.selection;
+      if (!selection.isValid || !selection.isCollapsed) return false;
+      final result = completeMention(
+        text: prompt.text,
+        cursor: selection.baseOffset,
+        connected: mentionCandidates.value,
+        next: next,
+      );
+      if (result.ambiguous.isNotEmpty) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                context.t(
+                  LocaleKeys.productionMentionAmbiguous,
+                  namedArgs: {'names': result.ambiguous.join(' / ')},
+                ),
+              ),
+            ),
+          );
+        }
+        return true;
+      }
+      final candidate = result.candidate;
+      if (candidate == null) return false;
+      final allowedRoles = currentRoles()
+          .where((role) => role.kind.name == candidate.type)
+          .toList();
+      final blocked = validateReferenceInsertion(
+        targetLocked: node.metadata?['locked'] == true,
+        sourceType: candidate.type ?? '',
+        expectedKind: allowedRoles.isEmpty
+            ? candidate.type ?? ''
+            : allowedRoles.first.kind.name,
+        createsCycle: false,
+        supported: allowedRoles.isNotEmpty || candidate.type == null,
+      );
+      if (blocked != null) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(context.t(LocaleKeys.productionMentionBlocked)),
+            ),
+          );
+        }
+        return true;
+      }
+      prompt.insertMention(
+        replaceStart: result.replaceStart,
+        replaceEnd: result.replaceEnd,
+        inputId: candidate.inputId,
+        label: candidate.label,
+      );
+      return true;
+    }
+
+    void referenceAllMentions() {
+      final result = convertMentionLabelsToReferences(
+        source: prompt.source,
+        connected: mentionCandidates.value,
+      );
+      if (result.ambiguous.isNotEmpty && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              context.t(
+                LocaleKeys.productionMentionAmbiguous,
+                namedArgs: {'names': result.ambiguous.join(' / ')},
+              ),
+            ),
+          ),
+        );
+      }
+      if (result.converted > 0) {
+        prompt.applyAssistantPrompt(result.text);
+      }
+    }
+
     final textNodes = ProductionTextInputScope.of(context);
     final supportsMiddleFrames =
         !productionUsesFrames(mode) ||
@@ -1159,11 +1285,32 @@ class _ComposerForm extends HookConsumerWidget {
                         footer: false,
                         maxLines: null,
                         onReference: () => productionRun(context, reference),
-                        assistantAction: ProductionPromptAssistantChip(
-                          controller: prompt,
-                          kind: PromptGenerationKind.video,
-                          targetModel: modelSelection?.$2,
-                          targetProtocol: null,
+                        onMentionComplete: handleMentionKey,
+                        assistantAction: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ProductionPromptAssistantChip(
+                              controller: prompt,
+                              kind: PromptGenerationKind.video,
+                              targetModel: modelSelection?.$2,
+                              targetProtocol: null,
+                            ),
+                            const SizedBox(width: RevericSpacing.xs),
+                            RevericButton.text(
+                              label: context.t(LocaleKeys.productionReferenceAll),
+                              size: RevericButtonSize.compact,
+                              onPressed: referenceAllMentions,
+                            ),
+                            const SizedBox(width: RevericSpacing.xs),
+                            RevericButton.text(
+                              label: context.t(LocaleKeys.productionPromptZoom),
+                              size: RevericButtonSize.compact,
+                              onPressed: () => showProductionPromptZoomDialog(
+                                context,
+                                prompt,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),

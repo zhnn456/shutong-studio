@@ -356,6 +356,33 @@ String _range(num? min, num? max, String unit) {
   return '—';
 }
 
+/// 插入引用前的通用校验结果：与提交校验（capabilities）同口径，先挡住明显不合法的插入。
+enum ReferenceInsertionBlock { locked, typeMismatch, cycle, unsupported }
+
+/// 校验向节点插入一个引用（素材 / 节点引用）是否合法并生成边。
+///
+/// * [targetLocked]：目标节点被锁定（只读或分镜成员）时禁止改输入。
+/// * [sourceType] 与 [expectedKind]：素材类型必须匹配目标输入角色需要的类型。
+/// * [createsCycle]：插入节点引用会让依赖图成环时拒绝（素材引用不会成环）。
+/// * [supported]：当前模型支持该角色时才能自动生成边。
+ReferenceInsertionBlock? validateReferenceInsertion({
+  required bool targetLocked,
+  required String sourceType,
+  required String expectedKind,
+  required bool createsCycle,
+  bool supported = true,
+}) {
+  if (targetLocked) return ReferenceInsertionBlock.locked;
+  if (!supported) return ReferenceInsertionBlock.unsupported;
+  if (sourceType.isNotEmpty &&
+      expectedKind.isNotEmpty &&
+      sourceType != expectedKind) {
+    return ReferenceInsertionBlock.typeMismatch;
+  }
+  if (createsCycle) return ReferenceInsertionBlock.cycle;
+  return null;
+}
+
 String _trim(num value) {
   final text = value == value.roundToDouble()
       ? value.round().toString()

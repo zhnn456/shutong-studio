@@ -17,7 +17,9 @@ import '../../../shared/localization/app_localization.dart';
 import '../../../shared/localization/locale_keys.dart';
 import '../../../shared/theme/theme.dart';
 import 'prompt_controller.dart';
+import 'prompt_zoom_dialog.dart';
 import '../../../shared/models/storyboard/prompt.dart';
+import '../../../shared/models/production/prompt_mentions.dart';
 import '../../../shared/components/reveric_button.dart';
 
 /// 在提示词末尾追加一个镜头模板，光标移到末尾。
@@ -43,9 +45,13 @@ class ProductionPromptField extends StatelessWidget {
     this.autofocus = false,
     this.readOnly = false,
     this.assistantAction,
+    this.onMentionComplete,
   });
   final ProductionPromptController controller;
   final VoidCallback? onReference;
+
+  /// 提示词里输入 `@查询` 后按 Tab / 回车：返回 true 表示已补全并消费按键。
+  final bool Function(String query, {required bool next})? onMentionComplete;
 
   /// 片段列表传 null 让提示词完整展开；画布浮层保持限高。
   final int? maxLines;
@@ -143,7 +149,39 @@ class ProductionPromptField extends StatelessWidget {
               },
             },
           },
-          child: TextField(
+          child: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onKeyEvent: (node, event) {
+              if (readOnly ||
+                  onMentionComplete == null ||
+                  event is! KeyDownEvent) {
+                return KeyEventResult.ignored;
+              }
+              final isTab = event.logicalKey == LogicalKeyboardKey.tab;
+              final isEnter =
+                  event.logicalKey == LogicalKeyboardKey.enter ||
+                  event.logicalKey == LogicalKeyboardKey.numpadEnter;
+              if (!isTab && !isEnter) return KeyEventResult.ignored;
+              final keyboard = HardwareKeyboard.instance;
+              if (keyboard.isControlPressed ||
+                  keyboard.isAltPressed ||
+                  (isEnter && keyboard.isShiftPressed)) {
+                return KeyEventResult.ignored;
+              }
+              final selection = controller.selection;
+              if (!selection.isValid || !selection.isCollapsed) {
+                return KeyEventResult.ignored;
+              }
+              final token = activeMentionToken(
+                controller.text,
+                selection.baseOffset,
+              );
+              if (token == null) return KeyEventResult.ignored;
+              final handled = onMentionComplete!(token.query, next: isTab);
+              return handled ? KeyEventResult.handled : KeyEventResult.ignored;
+            },
+            child: TextField(
             // Inline media spans and protocol-aware clipboard need the native editor surface.
             controller: controller,
             readOnly: readOnly,
@@ -198,6 +236,7 @@ class ProductionPromptField extends StatelessWidget {
                   ],
                 ),
           ),
+          ),
         ),
         if (assistantAction != null && !readOnly)
           Padding(
@@ -213,6 +252,12 @@ class ProductionPromptField extends StatelessWidget {
               RevericButton.text(
                 label: context.t(LocaleKeys.productionInsertShot),
                 onPressed: () => insertProductionShot(controller),
+              ),
+              const SizedBox(width: RevericSpacing.xs),
+              RevericButton.text(
+                label: context.t(LocaleKeys.productionPromptZoom),
+                onPressed: () =>
+                    showProductionPromptZoomDialog(context, controller),
               ),
               const Spacer(),
               ...actions,

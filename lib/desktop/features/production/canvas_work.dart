@@ -17,6 +17,7 @@
 import 'dart:async';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import '../../../shared/components/reveric_button.dart';
 import '../../../shared/services/director/session.dart';
 import '../../../shared/widgets/director/viewport.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -39,7 +40,9 @@ import '../../widgets/desktop_window_frame.dart';
 import '../../widgets/ai/chat/panel.dart';
 import '../../widgets/ai/chat/floating.dart';
 import '../editing/canvas_shell.dart';
+import 'canvas_assets_view.dart';
 import 'canvas_work_header.dart';
+import 'canvas_workspace_extras.dart';
 import 'edit_session.dart';
 import 'history_region.dart';
 import 'region.dart';
@@ -71,6 +74,9 @@ class CanvasWorkPage extends HookConsumerWidget {
     final titleFlush = useRef<Future<void> Function()?>(null);
     final allowPop = useState(false);
     final leaving = useRef(false);
+    final assetsView = useState(false);
+    final focusMode = useState(false);
+    final locateRequest = useState<({String nodeId, int n})?>(null);
     final overlay = useMemoized(CanvasWorkOverlayBus.new);
     useListenable(overlay);
     useEffect(() => overlay.dispose, [overlay]);
@@ -253,14 +259,84 @@ class CanvasWorkPage extends HookConsumerWidget {
                   child: Column(
                     children: [
                       if (!overlay.returnsToCanvas)
-                        CanvasWorkHeader(
-                          gestureKeys: headerKeys,
-                          novel: novel,
-                          onBack: () => productionRun(context, leave),
-                          registerFlush: (value) => titleFlush.value = value,
+                        Builder(
+                          builder: (headerContext) {
+                            final scope = ProductionHistoryScope.of(
+                              headerContext,
+                            );
+                            void locate(String nodeId) {
+                              locateRequest.value = (
+                                nodeId: nodeId,
+                                n: (locateRequest.value?.n ?? 0) + 1,
+                              );
+                              assetsView.value = false;
+                            }
+
+                            VoidCallback openTools() => () => showProductionCanvasWorkspaceDialog(
+                              headerContext,
+                              service: scope.service,
+                              canvasId: scope.canvas.id,
+                              onLocate: locate,
+                              focusMode: focusMode.value,
+                              onFocusModeChanged: (value) =>
+                                  focusMode.value = value,
+                            );
+                            return Row(
+                              children: [
+                                if (!focusMode.value)
+                                  Expanded(
+                                    child: CanvasWorkHeader(
+                                      gestureKeys: headerKeys,
+                                      novel: novel,
+                                      onBack: () =>
+                                          productionRun(context, leave),
+                                      registerFlush: (value) =>
+                                          titleFlush.value = value,
+                                      assetsView: assetsView.value,
+                                      onToggleAssets: () =>
+                                          assetsView.value = !assetsView.value,
+                                      onOpenTools: openTools(),
+                                    ),
+                                  )
+                                else
+                                  const Spacer(),
+                                if (focusMode.value)
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                      right: RevericSpacing.md,
+                                    ),
+                                    child: RevericButton.text(
+                                      label: context.t(
+                                        LocaleKeys.productionCanvasExitFocus,
+                                      ),
+                                      onPressed: () => focusMode.value = false,
+                                    ),
+                                  ),
+                              ],
+                            );
+                          },
                         ),
                       Expanded(
-                        child: ScreenplayDirectorShell(
+                        child: assetsView.value
+                            ? Builder(
+                                builder: (context) {
+                                  final scope = ProductionHistoryScope.of(
+                                    context,
+                                  );
+                                  return ProductionCanvasAssetsView(
+                                    service: scope.service,
+                                    canvasId: scope.canvas.id,
+                                    onLocate: (nodeId) {
+                                      locateRequest.value = (
+                                        nodeId: nodeId,
+                                        n: (locateRequest.value?.n ?? 0) + 1,
+                                      );
+                                      assetsView.value = false;
+                                    },
+                                  );
+                                },
+                              )
+                            : ScreenplayDirectorShell(
                           novelId: novel.id,
                           databasePath: novel.contentDatabasePath!,
                           viewportBuilder: directorViewportBuilder,
@@ -274,6 +350,7 @@ class CanvasWorkPage extends HookConsumerWidget {
                                   child: ProductionCanvasRegion(
                                     novel: novel,
                                     episodeId: '',
+                                    locateRequest: locateRequest.value,
                                     registerFlush: (saveCanvas) =>
                                         registerCanvas(
                                           saveCanvas == null

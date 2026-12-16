@@ -149,6 +149,30 @@ class AssetDao extends DatabaseAccessor<AppDatabase> with _$AssetDaoMixin {
     }
   }
 
+  /// 重命名资产显示名（不移动文件、不改版本）。
+  Future<void> renameAsset(String id, String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) throw ArgumentError('Asset name required');
+    try {
+      await (update(assets)..where(
+            (t) => t.id.equals(id) & t.deletedAt.equals(notDeletedSentinel),
+          ))
+          .write(
+            AssetsCompanion(
+              name: Value(trimmed),
+              updatedAt: Value(DateTime.now()),
+            ),
+          );
+    } catch (error, stack) {
+      _log.error(
+        '[DB] assets UPDATE rename id=$id',
+        error: error,
+        stackTrace: stack,
+      );
+      rethrow;
+    }
+  }
+
   Future<void> setFavorite(String id, bool favorite) async {
     try {
       await (update(assets)..where(

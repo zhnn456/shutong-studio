@@ -39,7 +39,13 @@ class CanvasWorkHeader extends HookConsumerWidget {
     required this.onBack,
     required this.registerFlush,
     required this.gestureKeys,
+    this.assetsView = false,
+    this.onToggleAssets,
+    this.onOpenTools,
   });
+  final bool assetsView;
+  final VoidCallback? onToggleAssets;
+  final VoidCallback? onOpenTools;
   final ({
     GlobalKey back,
     GlobalKey title,
@@ -268,6 +274,28 @@ class CanvasWorkHeader extends HookConsumerWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        if (onToggleAssets != null) ...[
+                          RevericIconButton(
+                            icon: assetsView
+                                ? RevericIcons.image_outlined
+                                : RevericIcons.inventory_2_outlined,
+                            tooltip: context.t(
+                              assetsView
+                                  ? LocaleKeys.productionCanvasView
+                                  : LocaleKeys.productionAssetsTitle,
+                            ),
+                            onPressed: onToggleAssets,
+                          ),
+                          const SizedBox(width: RevericSpacing.xs),
+                        ],
+                        if (onOpenTools != null) ...[
+                          RevericIconButton(
+                            icon: RevericIcons.settings_outlined,
+                            tooltip: context.t(LocaleKeys.productionCanvasTools),
+                            onPressed: onOpenTools,
+                          ),
+                          const SizedBox(width: RevericSpacing.xs),
+                        ],
                         Flexible(
                           child: ProductionScreenplayStyle(service: service),
                         ),

@@ -30,6 +30,7 @@ import '../../models/asset_purpose.dart';
 import '../../models/content_kind.dart';
 import '../../models/director/document.dart';
 import '../../models/editing/document.dart';
+import '../../models/production/asset_references.dart';
 import '../../models/production/media.dart';
 import '../../models/production/settings.dart';
 import '../../models/production/style.dart';
@@ -762,6 +763,7 @@ Map<String, Object?> _nodeJson(
             'adopted_asset_id': clip.adoptedAssetId,
           },
     'asset_id': node.mediaAssetId,
+    'metadata': node.metadata,
     'staging': node.type == canvasNodeTypeStaging ? document : null,
     'editing': node.type == canvasNodeTypeEditing ? document : null,
   };
@@ -821,6 +823,7 @@ Set<String> _referencedAssets(
     if (assetId != null) {
       ids.add(assetId);
     }
+    collectMetadataAssetIds(node.metadata, ids);
     final clip = clips[node.id];
     if (clip == null) {
       continue;
@@ -1419,6 +1422,17 @@ Future<({int dropped, Map<String, String> nodeIds})> _writeCanvas(
       await canvas.adopt(created[node.id]!.id, assetIds[adopted]!);
     }
   }
+  for (final node in package.nodes) {
+    final metadata = node.metadata;
+    if (metadata == null || metadata.isEmpty) continue;
+    final remapped = remapMetadataAssetIds(metadata, (id) => assetIds[id]);
+    if (remapped != null) {
+      await canvas.updateNodeMetadata(
+        created[node.id]!.id,
+        (_) => remapped,
+      );
+    }
+  }
   await canvas.write(canvasId, () async {
     for (final node in package.nodes.where(
       (node) => node.type != canvasNodeTypeGroup,
@@ -1848,6 +1862,7 @@ class _Package {
       if (node.assetId != null) {
         referenced.add(node.assetId!);
       }
+      collectMetadataAssetIds(node.metadata, referenced);
       final clip = node.clip;
       if (clip?.adoptedAssetId != null) {
         referenced.add(clip!.adoptedAssetId!);
@@ -1935,6 +1950,7 @@ class _Node {
     required this.style,
     required this.clip,
     required this.assetId,
+    required this.metadata,
     required this.staging,
     required this.editing,
     required this.group,
@@ -1954,6 +1970,7 @@ class _Node {
   final Map<String, dynamic>? style;
   final _Clip? clip;
   final String? assetId;
+  final Map<String, dynamic>? metadata;
   final Map<String, dynamic>? staging;
   final Map<String, dynamic>? editing;
   final _Group? group;
@@ -1997,6 +2014,11 @@ class _Node {
     final style = json['style'] == null ? null : _stringMap(json['style']);
     final clip = json['clip'] == null ? null : _Clip.parse(_map(json['clip']));
     final assetId = json['asset_id'];
+    final metadataRaw = json['metadata'];
+    if (metadataRaw != null && metadataRaw is! Map) {
+      throw const ProductionCanvasPackageException('invalid_package');
+    }
+    final metadata = metadataRaw == null ? null : _stringMap(metadataRaw);
     final staging = json['staging'] == null
         ? null
         : _stringMap(json['staging']);
@@ -2071,6 +2093,7 @@ class _Node {
       style: style,
       clip: clip,
       assetId: assetId as String?,
+      metadata: metadata,
       staging: staging,
       editing: editing,
       group: group,

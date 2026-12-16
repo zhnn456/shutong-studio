@@ -13651,6 +13651,15 @@ class $CanvasesTable extends Canvases
     requiredDuringInsert: false,
     defaultValue: const Constant(canvasKindUser),
   );
+  @override
+  late final GeneratedColumnWithTypeConverter<Map<String, dynamic>?, String>
+  settings = GeneratedColumn<String>(
+    'settings',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  ).withConverter<Map<String, dynamic>?>($CanvasesTable.$convertersettingsn);
   static const VerificationMeta _sortOrderMeta = const VerificationMeta(
     'sortOrder',
   );
@@ -13707,6 +13716,7 @@ class $CanvasesTable extends Canvases
     name,
     description,
     kind,
+    settings,
     sortOrder,
     createdAt,
     updatedAt,
@@ -13811,6 +13821,12 @@ class $CanvasesTable extends Canvases
         DriftSqlType.string,
         data['${effectivePrefix}kind'],
       )!,
+      settings: $CanvasesTable.$convertersettingsn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}settings'],
+        ),
+      ),
       sortOrder: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}sort_order'],
@@ -13834,6 +13850,11 @@ class $CanvasesTable extends Canvases
   $CanvasesTable createAlias(String alias) {
     return $CanvasesTable(attachedDatabase, alias);
   }
+
+  static TypeConverter<Map<String, dynamic>, String> $convertersettings =
+      const JsonMapConverter();
+  static TypeConverter<Map<String, dynamic>?, String?> $convertersettingsn =
+      NullAwareTypeConverter.wrap($convertersettings);
 }
 
 class CanvasEntry extends DataClass implements Insertable<CanvasEntry> {
@@ -13845,6 +13866,9 @@ class CanvasEntry extends DataClass implements Insertable<CanvasEntry> {
 
   /// 画布用途：'user'（构思）/ 'production'（当前集制作）。
   final String kind;
+
+  /// 画布级偏好设置（外观、隐藏连线等），不参与节点布局。
+  final Map<String, dynamic>? settings;
   final int sortOrder;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -13855,6 +13879,7 @@ class CanvasEntry extends DataClass implements Insertable<CanvasEntry> {
     required this.name,
     required this.description,
     required this.kind,
+    this.settings,
     required this.sortOrder,
     required this.createdAt,
     required this.updatedAt,
@@ -13870,6 +13895,11 @@ class CanvasEntry extends DataClass implements Insertable<CanvasEntry> {
     map['name'] = Variable<String>(name);
     map['description'] = Variable<String>(description);
     map['kind'] = Variable<String>(kind);
+    if (!nullToAbsent || settings != null) {
+      map['settings'] = Variable<String>(
+        $CanvasesTable.$convertersettingsn.toSql(settings),
+      );
+    }
     map['sort_order'] = Variable<int>(sortOrder);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
@@ -13886,6 +13916,9 @@ class CanvasEntry extends DataClass implements Insertable<CanvasEntry> {
       name: Value(name),
       description: Value(description),
       kind: Value(kind),
+      settings: settings == null && nullToAbsent
+          ? const Value.absent()
+          : Value(settings),
       sortOrder: Value(sortOrder),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
@@ -13904,6 +13937,7 @@ class CanvasEntry extends DataClass implements Insertable<CanvasEntry> {
       name: serializer.fromJson<String>(json['name']),
       description: serializer.fromJson<String>(json['description']),
       kind: serializer.fromJson<String>(json['kind']),
+      settings: serializer.fromJson<Map<String, dynamic>?>(json['settings']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -13919,6 +13953,7 @@ class CanvasEntry extends DataClass implements Insertable<CanvasEntry> {
       'name': serializer.toJson<String>(name),
       'description': serializer.toJson<String>(description),
       'kind': serializer.toJson<String>(kind),
+      'settings': serializer.toJson<Map<String, dynamic>?>(settings),
       'sortOrder': serializer.toJson<int>(sortOrder),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -13932,6 +13967,7 @@ class CanvasEntry extends DataClass implements Insertable<CanvasEntry> {
     String? name,
     String? description,
     String? kind,
+    Value<Map<String, dynamic>?> settings = const Value.absent(),
     int? sortOrder,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -13942,6 +13978,7 @@ class CanvasEntry extends DataClass implements Insertable<CanvasEntry> {
     name: name ?? this.name,
     description: description ?? this.description,
     kind: kind ?? this.kind,
+    settings: settings.present ? settings.value : this.settings,
     sortOrder: sortOrder ?? this.sortOrder,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -13956,6 +13993,7 @@ class CanvasEntry extends DataClass implements Insertable<CanvasEntry> {
           ? data.description.value
           : this.description,
       kind: data.kind.present ? data.kind.value : this.kind,
+      settings: data.settings.present ? data.settings.value : this.settings,
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -13971,6 +14009,7 @@ class CanvasEntry extends DataClass implements Insertable<CanvasEntry> {
           ..write('name: $name, ')
           ..write('description: $description, ')
           ..write('kind: $kind, ')
+          ..write('settings: $settings, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -13986,6 +14025,7 @@ class CanvasEntry extends DataClass implements Insertable<CanvasEntry> {
     name,
     description,
     kind,
+    settings,
     sortOrder,
     createdAt,
     updatedAt,
@@ -14000,6 +14040,7 @@ class CanvasEntry extends DataClass implements Insertable<CanvasEntry> {
           other.name == this.name &&
           other.description == this.description &&
           other.kind == this.kind &&
+          other.settings == this.settings &&
           other.sortOrder == this.sortOrder &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
@@ -14012,6 +14053,7 @@ class CanvasesCompanion extends UpdateCompanion<CanvasEntry> {
   final Value<String> name;
   final Value<String> description;
   final Value<String> kind;
+  final Value<Map<String, dynamic>?> settings;
   final Value<int> sortOrder;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -14023,6 +14065,7 @@ class CanvasesCompanion extends UpdateCompanion<CanvasEntry> {
     this.name = const Value.absent(),
     this.description = const Value.absent(),
     this.kind = const Value.absent(),
+    this.settings = const Value.absent(),
     this.sortOrder = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -14035,6 +14078,7 @@ class CanvasesCompanion extends UpdateCompanion<CanvasEntry> {
     required String name,
     this.description = const Value.absent(),
     this.kind = const Value.absent(),
+    this.settings = const Value.absent(),
     this.sortOrder = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -14048,6 +14092,7 @@ class CanvasesCompanion extends UpdateCompanion<CanvasEntry> {
     Expression<String>? name,
     Expression<String>? description,
     Expression<String>? kind,
+    Expression<String>? settings,
     Expression<int>? sortOrder,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -14060,6 +14105,7 @@ class CanvasesCompanion extends UpdateCompanion<CanvasEntry> {
       if (name != null) 'name': name,
       if (description != null) 'description': description,
       if (kind != null) 'kind': kind,
+      if (settings != null) 'settings': settings,
       if (sortOrder != null) 'sort_order': sortOrder,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -14074,6 +14120,7 @@ class CanvasesCompanion extends UpdateCompanion<CanvasEntry> {
     Value<String>? name,
     Value<String>? description,
     Value<String>? kind,
+    Value<Map<String, dynamic>?>? settings,
     Value<int>? sortOrder,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
@@ -14086,6 +14133,7 @@ class CanvasesCompanion extends UpdateCompanion<CanvasEntry> {
       name: name ?? this.name,
       description: description ?? this.description,
       kind: kind ?? this.kind,
+      settings: settings ?? this.settings,
       sortOrder: sortOrder ?? this.sortOrder,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -14111,6 +14159,11 @@ class CanvasesCompanion extends UpdateCompanion<CanvasEntry> {
     }
     if (kind.present) {
       map['kind'] = Variable<String>(kind.value);
+    }
+    if (settings.present) {
+      map['settings'] = Variable<String>(
+        $CanvasesTable.$convertersettingsn.toSql(settings.value),
+      );
     }
     if (sortOrder.present) {
       map['sort_order'] = Variable<int>(sortOrder.value);
@@ -14138,6 +14191,7 @@ class CanvasesCompanion extends UpdateCompanion<CanvasEntry> {
           ..write('name: $name, ')
           ..write('description: $description, ')
           ..write('kind: $kind, ')
+          ..write('settings: $settings, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -30619,6 +30673,7 @@ typedef $$CanvasesTableCreateCompanionBuilder =
       required String name,
       Value<String> description,
       Value<String> kind,
+      Value<Map<String, dynamic>?> settings,
       Value<int> sortOrder,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
@@ -30632,6 +30687,7 @@ typedef $$CanvasesTableUpdateCompanionBuilder =
       Value<String> name,
       Value<String> description,
       Value<String> kind,
+      Value<Map<String, dynamic>?> settings,
       Value<int> sortOrder,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
@@ -30671,6 +30727,16 @@ class $$CanvasesTableFilterComposer
   ColumnFilters<String> get kind => $composableBuilder(
     column: $table.kind,
     builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<
+    Map<String, dynamic>?,
+    Map<String, dynamic>,
+    String
+  >
+  get settings => $composableBuilder(
+    column: $table.settings,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
   ColumnFilters<int> get sortOrder => $composableBuilder(
@@ -30728,6 +30794,11 @@ class $$CanvasesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get settings => $composableBuilder(
+    column: $table.settings,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get sortOrder => $composableBuilder(
     column: $table.sortOrder,
     builder: (column) => ColumnOrderings(column),
@@ -30774,6 +30845,10 @@ class $$CanvasesTableAnnotationComposer
 
   GeneratedColumn<String> get kind =>
       $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Map<String, dynamic>?, String>
+  get settings =>
+      $composableBuilder(column: $table.settings, builder: (column) => column);
 
   GeneratedColumn<int> get sortOrder =>
       $composableBuilder(column: $table.sortOrder, builder: (column) => column);
@@ -30824,6 +30899,7 @@ class $$CanvasesTableTableManager
                 Value<String> name = const Value.absent(),
                 Value<String> description = const Value.absent(),
                 Value<String> kind = const Value.absent(),
+                Value<Map<String, dynamic>?> settings = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -30835,6 +30911,7 @@ class $$CanvasesTableTableManager
                 name: name,
                 description: description,
                 kind: kind,
+                settings: settings,
                 sortOrder: sortOrder,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -30848,6 +30925,7 @@ class $$CanvasesTableTableManager
                 required String name,
                 Value<String> description = const Value.absent(),
                 Value<String> kind = const Value.absent(),
+                Value<Map<String, dynamic>?> settings = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -30859,6 +30937,7 @@ class $$CanvasesTableTableManager
                 name: name,
                 description: description,
                 kind: kind,
+                settings: settings,
                 sortOrder: sortOrder,
                 createdAt: createdAt,
                 updatedAt: updatedAt,

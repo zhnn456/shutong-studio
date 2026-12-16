@@ -735,6 +735,20 @@ class ProductionBoard extends HookConsumerWidget {
         ],
         sceneOrder: [...bands.sceneLabels.keys],
         scope: scope,
+        locked: {
+          for (final node in controller.nodes.values)
+            if (node.locked) node.id,
+        },
+        kindOf: {
+          for (final row in latest.value.values)
+            row.id: switch (row.type) {
+              canvasNodeTypeText => 'text',
+              canvasNodeTypeImage => 'image',
+              canvasNodeTypeVideo => 'video',
+              canvasNodeTypeAudio => 'audio',
+              _ => 'other',
+            },
+        },
       );
       if (positions.isEmpty) {
         return;

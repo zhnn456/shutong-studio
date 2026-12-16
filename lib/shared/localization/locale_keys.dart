@@ -7320,4 +7320,124 @@ abstract final class LocaleKeys {
       'screenplay.production.trimEndMinus';
   static const productionTrimEndPlus =
       'screenplay.production.trimEndPlus';
+  static const productionBackfillShots =
+      'screenplay.production.backfillShots';
+  static const productionBackfillShotsDone =
+      'screenplay.production.backfillShotsDone';
+  static const productionUndoBackfill =
+      'screenplay.production.undoBackfill';
+  static const productionCanvasView = 'screenplay.production.canvasView';
+  static const productionAssetsTitle = 'screenplay.production.assetsTitle';
+  static const productionAssetsEmpty = 'screenplay.production.assetsEmpty';
+  static const productionAssetsBatches =
+      'screenplay.production.assetsBatches';
+  static const productionAssetsBatchAuto =
+      'screenplay.production.assetsBatchAuto';
+  static const productionAssetsBatchLayers =
+      'screenplay.production.assetsBatchLayers';
+  static const productionAssetsLocate = 'screenplay.production.assetsLocate';
+  static const productionAssetsRename = 'screenplay.production.assetsRename';
+  static const productionAssetsVersions =
+      'screenplay.production.assetsVersions';
+  static const productionAssetsSetCurrent =
+      'screenplay.production.assetsSetCurrent';
+  static const productionAssetsGroupImage =
+      'screenplay.production.assetsGroupImage';
+  static const productionAssetsGroupVideo =
+      'screenplay.production.assetsGroupVideo';
+  static const productionAssetsGroupAudio =
+      'screenplay.production.assetsGroupAudio';
+  static const productionAssetsGroupOther =
+      'screenplay.production.assetsGroupOther';
+  static const productionMentionAmbiguous =
+      'screenplay.production.mentionAmbiguous';
+  static const productionMentionBlocked =
+      'screenplay.production.mentionBlocked';
+  static const productionReferenceAll =
+      'screenplay.production.referenceAll';
+  static const productionPromptZoom = 'screenplay.production.promptZoom';
+  static const productionPromptZoomIn = 'screenplay.production.promptZoomIn';
+  static const productionPromptZoomOut = 'screenplay.production.promptZoomOut';
+  static const productionCanvasTools = 'screenplay.production.canvasTools';
+  static const productionCanvasSearch = 'screenplay.production.canvasSearch';
+  static const productionCanvasSearchHint =
+      'screenplay.production.canvasSearchHint';
+  static const productionCanvasSearchEmpty =
+      'screenplay.production.canvasSearchEmpty';
+  static const productionCanvasShortcuts =
+      'screenplay.production.canvasShortcuts';
+  static const productionTrashTitle = 'screenplay.production.trashTitle';
+  static const productionTrashNodes = 'screenplay.production.trashNodes';
+  static const productionTrashCanvases =
+      'screenplay.production.trashCanvases';
+  static const productionTrashEmpty = 'screenplay.production.trashEmpty';
+  static const productionTrashRestore = 'screenplay.production.trashRestore';
+  static const productionTrashRestored = 'screenplay.production.trashRestored';
+  static const productionCanvasAppearance =
+      'screenplay.production.canvasAppearance';
+  static const productionCanvasHideEdges =
+      'screenplay.production.canvasHideEdges';
+  static const productionCanvasFocusMode =
+      'screenplay.production.canvasFocusMode';
+  static const productionCanvasExitFocus =
+      'screenplay.production.canvasExitFocus';
+  static const productionCanvasBackgroundPlain =
+      'screenplay.production.canvasBackgroundPlain';
+  static const productionCanvasBackgroundDots =
+      'screenplay.production.canvasBackgroundDots';
+  static const productionCanvasBackgroundGrid =
+      'screenplay.production.canvasBackgroundGrid';
+  static const productionNodeInfo = 'screenplay.production.nodeInfo';
+  static const productionNodeInfoTitle =
+      'screenplay.production.nodeInfoTitle';
+  static const productionNodeInfoId = 'screenplay.production.nodeInfoId';
+  static const productionNodeInfoType = 'screenplay.production.nodeInfoType';
+  static const productionNodeInfoPosition =
+      'screenplay.production.nodeInfoPosition';
+  static const productionNodeInfoSize = 'screenplay.production.nodeInfoSize';
+  static const productionNodeInfoVersions =
+      'screenplay.production.nodeInfoVersions';
+  static const productionNodeInfoLayer =
+      'screenplay.production.nodeInfoLayer';
+  static const productionNodeInfoAssets =
+      'screenplay.production.nodeInfoAssets';
+  static const productionShortcutUndo = 'screenplay.production.shortcutUndo';
+  static const productionShortcutRedo = 'screenplay.production.shortcutRedo';
+  static const productionShortcutCopyPaste =
+      'screenplay.production.shortcutCopyPaste';
+  static const productionShortcutDelete =
+      'screenplay.production.shortcutDelete';
+  static const productionShortcutSearch =
+      'screenplay.production.shortcutSearch';
+  static const productionShortcutExitFocus =
+      'screenplay.production.shortcutExitFocus';
+  static const productionVideoRemake = 'screenplay.production.videoRemake';
+  static const productionRemakePresetRemake =
+      'screenplay.production.remakePresetRemake';
+  static const productionRemakePresetElement =
+      'screenplay.production.remakePresetElement';
+  static const productionRemakePresetStyle =
+      'screenplay.production.remakePresetStyle';
+  static const productionRemakeNoModel =
+      'screenplay.production.remakeNoModel';
+  static const productionRemakeWarning =
+      'screenplay.production.remakeWarning';
+  static const productionRemakeUnavailable =
+      'screenplay.production.remakeUnavailable';
+  static const productionRemakeSaveDraft =
+      'screenplay.production.remakeSaveDraft';
+  static const productionRemakeConfirmTitle =
+      'screenplay.production.remakeConfirmTitle';
+  static const productionRemakeConfirmBody =
+      'screenplay.production.remakeConfirmBody';
+  static const productionRemakeConfirmOverwrite =
+      'screenplay.production.remakeConfirmOverwrite';
+  static const productionRemakeRoleCharacter =
+      'screenplay.production.remakeRoleCharacter';
+  static const productionRemakeRoleScene =
+      'screenplay.production.remakeRoleScene';
+  static const productionRemakeRoleProp =
+      'screenplay.production.remakeRoleProp';
+  static const productionRemakeRoleStyle =
+      'screenplay.production.remakeRoleStyle';
 }
