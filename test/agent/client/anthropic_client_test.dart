@@ -114,6 +114,44 @@ void main() {
     }
   }
 
+  for (final (model, adaptive) in [
+    ('claude-opus-5', true),
+    ('claude-sonnet-4-6', false),
+  ]) {
+    test('thinking body $model adaptive=$adaptive', () async {
+      Map<String, dynamic>? body;
+      final client = AnthropicClient(
+        apiKey: 'test',
+        model: model,
+        httpClient: MockClient((request) async {
+          body = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response(
+            jsonEncode({
+              'id': 'msg_test',
+              'type': 'message',
+              'role': 'assistant',
+              'model': model,
+              'content': [],
+              'stop_reason': 'end_turn',
+              'usage': {'input_tokens': 1, 'output_tokens': 1},
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+      await client.chat(
+        messages: [AgentMessage.user(id: 'u', content: 'hi')],
+        options: const AgentConfig(reasoningEffort: 'high'),
+      );
+      final thinking = body!['thinking'] as Map<String, dynamic>?;
+      expect(thinking?['type'], adaptive ? 'adaptive' : 'enabled');
+      expect(thinking?.containsKey('budget_tokens'), !adaptive);
+      final outputConfig = body!['output_config'] as Map<String, dynamic>?;
+      expect(outputConfig?['effort'], adaptive ? 'high' : null);
+    });
+  }
+
   test(
     'live and restored image completions send reminder and image once in actual Anthropic payload',
     () async {

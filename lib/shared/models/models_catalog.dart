@@ -990,6 +990,37 @@ final _gptMajorVersion = RegExp(r'^gpt-(\d+)(?:[.-]|$)');
 bool useResponsesDeveloperMessage(String modelId) =>
     _catalogEntry(modelId)?.useResponsesDeveloperMessage ?? false;
 
+const _adaptiveClaudeDefaults = ModelCatalogEntry(
+  temperatureSupport: ModelTemperatureSupport.fixed,
+  reasoningEfforts: ['low', 'medium', 'high', 'xhigh', 'max'],
+);
+
+// 限制版本位数，避免把 opus-4-20250514 的日期当成版本。
+final _claudeMajorVersion = RegExp(
+  r'^(?:claude-(?:[a-z]+-)?|(?:opus|sonnet|haiku|fable|mythos)-)(\d{1,2})(?:[.-]|$)',
+);
+final _opus4MinorVersion = RegExp(
+  r'^(?:claude-)?opus-4[.-](\d{1,2})(?:[.-]|$)',
+);
+
+/// Claude 5+ 和 Opus 4.7+ 使用 adaptive thinking 与 output_config.effort。
+bool useAdaptiveThinking(String? modelId) {
+  if (modelId == null) {
+    return false;
+  }
+  final id = modelId.toLowerCase().split('/').last.split(':').first;
+  final match = _claudeMajorVersion.firstMatch(id);
+  if (match == null) {
+    return false;
+  }
+  final major = int.parse(match.group(1)!);
+  if (major != 4) {
+    return major >= 5;
+  }
+  final minor = _opus4MinorVersion.firstMatch(id);
+  return minor != null && int.parse(minor.group(1)!) >= 7;
+}
+
 /// 会话/UI 层使用的 effort 档位归一化。
 ///
 /// `['none']`（本地目录 声明「仅支持开关，无 effort 分级」）
@@ -1055,7 +1086,8 @@ int installRemoteModelCatalog(Map<String, ModelCatalogEntry>? entries) {
 /// 当前生效的目录：服务端覆盖优先，否则内置。
 ModelCatalogMatcher get activeModelCatalog => _remoteCatalog ?? _localCatalog;
 
-/// 本地精确匹配优先于通配规则；未收录的 GPT-6 及后续主版本沿用家族配置。
+/// 本地精确匹配优先于通配规则；未收录的 GPT-6 及后续主版本沿用家族配置，
+/// 未收录的新版 Claude 沿用自适应思考档位。
 ModelCatalogEntry? _catalogEntry(String modelId) {
   final entry = activeModelCatalog.lookup(modelId);
   if (entry != null) {
@@ -1066,7 +1098,7 @@ ModelCatalogEntry? _catalogEntry(String modelId) {
   if (match != null && (int.tryParse(match.group(1)!) ?? 0) >= 6) {
     return modelsCatalog['gpt-6'];
   }
-  return null;
+  return useAdaptiveThinking(modelId) ? _adaptiveClaudeDefaults : null;
 }
 
 /// 若模型使用 budget_tokens 模式，将 effort 级别映射到 token 预算值。
