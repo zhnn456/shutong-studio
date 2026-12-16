@@ -45,6 +45,7 @@ import 'audio_submit.dart';
 import 'speech_options.dart';
 import 'input_preview.dart';
 import 'prompt_controller.dart';
+import 'prompt_preview_button.dart';
 import 'composer_toolbar.dart';
 import 'prompt_field.dart';
 import 'support.dart';
@@ -612,6 +613,16 @@ class _AudioForm extends HookConsumerWidget {
                   blockedReason: blockedReason,
                 ),
                 children: [
+                  ProductionPromptPreviewButton(
+                    load: () async {
+                      if (!await save() || !context.mounted) {
+                        return null;
+                      }
+                      final preview = await ProductionAudioGenerateOrchestrator()
+                          .preview(service, node.id);
+                      return preview.request.prompt;
+                    },
+                  ),
                   Padding(
                     padding: const EdgeInsets.only(right: RevericSpacing.sm),
                     child: SizedBox(

@@ -38,6 +38,7 @@ import '../../../shared/models/production/view_presets.dart';
 import '../../../shared/models/video/request.dart';
 import '../../../shared/providers/novel_providers.dart';
 import '../../../shared/services/production/canvas_service.dart';
+import '../../../shared/services/production/image_generate_orchestrator.dart';
 import '../../../shared/theme/theme.dart';
 import '../canvas/widgets/glass.dart';
 import '../storyboard/edit_form.dart' show ShotField;
@@ -46,6 +47,7 @@ import 'history_region.dart';
 import 'image_submit.dart';
 import 'input_preview.dart';
 import 'prompt_controller.dart';
+import 'prompt_preview_button.dart';
 import 'popover.dart';
 import 'composer_toolbar.dart';
 import 'prompt_field.dart';
@@ -485,6 +487,16 @@ class _ImageForm extends HookConsumerWidget {
                   blockedReason: blockedReason,
                 ),
                 children: [
+                  ProductionPromptPreviewButton(
+                    load: () async {
+                      if (!await save() || !context.mounted) {
+                        return null;
+                      }
+                      final preview = await ProductionImageGenerateOrchestrator()
+                          .preview(service, node.id);
+                      return preview.request.prompt;
+                    },
+                  ),
                   ProductionStylePill(service: service, clipId: node.clipId!),
                   Padding(
                     padding: const EdgeInsets.symmetric(

@@ -51,6 +51,7 @@ import '../canvas/widgets/glass.dart';
 import 'storage_dialog.dart';
 import '../storyboard/edit_form.dart' show ShotField;
 import 'prompt_controller.dart';
+import 'prompt_preview_button.dart';
 import 'input_preview.dart';
 import 'reference_issue_line.dart';
 import 'character_input.dart';
@@ -1183,6 +1184,16 @@ class _ComposerForm extends HookConsumerWidget {
                     },
                   ),
                   children: [
+                    ProductionPromptPreviewButton(
+                      load: () async {
+                        if (!await save() || !context.mounted) {
+                          return null;
+                        }
+                        final preview = await ProductionGenerateOrchestrator()
+                            .preview(service, node.id);
+                        return preview.request.prompt;
+                      },
+                    ),
                     ProductionStylePill(service: service, clipId: node.clipId!),
                     Padding(
                       padding: const EdgeInsets.symmetric(

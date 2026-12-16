@@ -315,6 +315,8 @@
   "screenplay.production.exportSegment": "Seg {number}",
   "screenplay.production.exportClipsMeta": "{files} files · {missing} not adopted",
   "screenplay.production.noPrompt": "No prompt yet",
+  "screenplay.production.promptPreviewTitle": "Final prompt",
+  "screenplay.production.promptPreviewEmpty": "This node has no prompt to send yet. Write one first.",
   "screenplay.production.videoTag": "Video",
   "screenplay.production.results": "History {count}",
   "screenplay.production.previewAdopted": "Preview",

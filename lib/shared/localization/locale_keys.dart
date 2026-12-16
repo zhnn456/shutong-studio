@@ -591,6 +591,10 @@ abstract final class LocaleKeys {
   static const productionConfirm = 'screenplay.production.confirm';
   static const productionUpload = 'screenplay.production.upload';
   static const productionPrompt = 'screenplay.production.prompt';
+  static const productionPromptPreviewTitle =
+      'screenplay.production.promptPreviewTitle';
+  static const productionPromptPreviewEmpty =
+      'screenplay.production.promptPreviewEmpty';
   static const productionInvalid = 'screenplay.production.invalid';
   static const productionDraftSaveUnknown =
       'screenplay.production.draftSaveUnknown';

@@ -315,6 +315,8 @@
   "screenplay.production.exportSegment": "段 {number}",
   "screenplay.production.exportClipsMeta": "{files} 个文件 · {missing} 段未采用",
   "screenplay.production.noPrompt": "还没写提示词",
+  "screenplay.production.promptPreviewTitle": "最终提示词",
+  "screenplay.production.promptPreviewEmpty": "这个节点还没有能发出的提示词。先写一句画面描述，再来看这里。",
   "screenplay.production.videoTag": "视频",
   "screenplay.production.results": "历史 {count}",
   "screenplay.production.previewAdopted": "预览",
