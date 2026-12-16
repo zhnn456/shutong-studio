@@ -23,11 +23,19 @@ def main(tag, work_dir):
 
     packages = {
         "macos-arm64": f"reveric-{version}-macos-arm64.zip",
-        "windows": f"reveric-{version}-windows-setup.exe",
+        "windows": f"shutong-ai-writing-{version}-windows-setup.exe",
         "linux": f"reveric-{version}-linux.zip",
         "android": f"reveric-android-arm64-v8a-v{version}.apk",
     }
     assets = {asset["name"]: asset for asset in release["assets"]}
+
+    # 历史 GitHub Release 仍可能使用 reveric-* 安装包名。新包统一为
+    # shutong-ai-writing-*；只有新命名不存在时才回退旧命名。
+    if packages["windows"] not in assets:
+        legacy_windows = f"reveric-{version}-windows-setup.exe"
+        if legacy_windows in assets:
+            packages["windows"] = legacy_windows
+
     platforms = {}
     for platform, name in packages.items():
         asset = assets.get(name)

@@ -19,6 +19,7 @@ import '../../../shared/localization/locale_keys.dart';
 import '../../../shared/models/novel_workspace.dart';
 import '../../../shared/theme/theme.dart';
 import '../../../shared/utils/chapter_last_sentence.dart';
+import 'overview_palette.dart';
 
 class ContinueWritingHero extends StatelessWidget {
   const ContinueWritingHero({
@@ -48,8 +49,8 @@ class ContinueWritingHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = RevericTheme.colorsOf(context);
     final typo = RevericTheme.typographyOf(context);
+    final palette = OverviewPalette.of(context);
     final latest = _resolveLatestChapter(chapters);
     final lastWritten = lastWrittenChapter;
     final lastSentence = extractLastWrittenSentence(lastWritten?.content);
@@ -93,17 +94,28 @@ class ContinueWritingHero extends StatelessWidget {
           )
         : context.t(LocaleKeys.workspaceLastWroteText);
 
-    return LayoutBuilder(
+    final heroTheme = Theme.of(context).copyWith(
+      colorScheme: Theme.of(context).colorScheme.copyWith(
+            primary: palette.primary,
+            onPrimary: Colors.white,
+            outline: palette.line,
+          ),
+    );
+
+    return Theme(
+      data: heroTheme,
+      child: LayoutBuilder(
       builder: (context, constraints) {
         final isCompact = constraints.maxWidth < 600;
         final isWide = constraints.maxWidth > 900;
 
         return RevericElevatedCard(
-          fallback: colors.surfaceContainerHigh,
+          fallback: palette.card,
+          borderColor: palette.heroLine,
           clipBehavior: Clip.antiAlias,
           gradientColors: (fill, active) => [
-            fill,
-            colors.accentWarm.withValues(alpha: active ? 0.06 : 0.08),
+            palette.heroStart,
+            palette.heroEnd,
           ],
           child: Stack(
             children: [
@@ -112,7 +124,7 @@ class ContinueWritingHero extends StatelessWidget {
                 top: isCompact ? -50 : -30,
                 child: _DecorativeOrb(
                   size: isWide ? 280 : (isCompact ? 180 : 220),
-                  color: colors.accentAmber.withValues(alpha: 0.18),
+                  color: palette.amber.withValues(alpha: 0.16),
                 ),
               ),
               Positioned(
@@ -120,7 +132,7 @@ class ContinueWritingHero extends StatelessWidget {
                 bottom: isCompact ? -40 : -60,
                 child: _DecorativeOrb(
                   size: isWide ? 200 : (isCompact ? 120 : 160),
-                  color: colors.accent.withValues(alpha: 0.10),
+                  color: palette.accent.withValues(alpha: 0.10),
                 ),
               ),
               Padding(
@@ -138,13 +150,13 @@ class ContinueWritingHero extends StatelessWidget {
                         RevericIcon(
                           RevericIcons.eco_outlined,
                           size: 18,
-                          color: colors.accentWarm,
+                          color: palette.primary,
                         ),
                         const SizedBox(width: RevericSpacing.sm),
                         Text(
                           context.t(LocaleKeys.workspaceContinueWriting),
                           style: typo.uiSemibold.copyWith(
-                            color: colors.accentWarm,
+                            color: palette.primary,
                           ),
                         ),
                       ],
@@ -152,21 +164,23 @@ class ContinueWritingHero extends StatelessWidget {
                     const SizedBox(height: RevericSpacing.x2l),
                     Text(
                       lastWroteLabel,
-                      style: typo.uiSmall.copyWith(color: colors.textMuted),
+                      style: typo.uiSmall.copyWith(color: palette.heroMuted),
                     ),
                     const SizedBox(height: RevericSpacing.md),
                     Text(
                       lastSentence ??
                           context.t(LocaleKeys.workspaceLastWroteEmpty),
-                      style: typo.heading2.copyWith(
-                        color: colors.textPrimary,
-                        height: 1.5,
+                      style: palette.serifTitle(
+                        typo.heading2.copyWith(
+                          color: palette.heroInk,
+                          height: 1.5,
+                        ),
                       ),
                     ),
                     const SizedBox(height: RevericSpacing.md),
                     Text(
                       hintText,
-                      style: typo.uiSmall.copyWith(color: colors.textMuted),
+                      style: typo.uiSmall.copyWith(color: palette.heroMuted),
                     ),
                     const SizedBox(height: RevericSpacing.x2l),
                     if (isCompact)
@@ -212,6 +226,7 @@ class ContinueWritingHero extends StatelessWidget {
           ),
         );
       },
+      ),
     );
   }
 
@@ -220,14 +235,14 @@ class ContinueWritingHero extends StatelessWidget {
   List<Widget> _secondaryLinks(BuildContext context, bool useKickoff) {
     return [
       if (useKickoff)
-        RevericButton.text(
+        RevericButton.secondary(
           size: RevericButtonSize.compact,
           icon: RevericIcons.edit_outlined,
           label: context.t(LocaleKeys.workspaceStartFirstChapter),
           onPressed: () =>
               onContinueWriting(context.t(LocaleKeys.workspaceStartFirstChapter)),
         ),
-      RevericButton.text(
+      RevericButton.secondary(
         size: RevericButtonSize.compact,
         icon: RevericIcons.list_alt_outlined,
         label: context.t(LocaleKeys.workspaceViewOutline),
@@ -238,7 +253,7 @@ class ContinueWritingHero extends StatelessWidget {
           ),
         ),
       ),
-      RevericButton.text(
+      RevericButton.secondary(
         size: RevericButtonSize.compact,
         icon: RevericIcons.public_outlined,
         label: context.t(LocaleKeys.workspaceBrowseSettings),

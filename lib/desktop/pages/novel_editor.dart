@@ -4492,6 +4492,12 @@ class NovelEditorPage extends HookConsumerWidget {
                 );
 
                 final workspaceContent = NovelWorkspacePanel(
+                  // 每次切换栏目/条目都换 key，强制重建整块面板：Flutter 的
+                  // Column 渲染子节点在跨栏目切换时会残留一份 48px 的旧表头
+                  // （渲染树有、元素树没有），表现为顶部叠出多行面包屑。
+                  key: ValueKey<String>(
+                    'workspace-${selection.value.section.name}-${selection.value.itemId ?? ''}',
+                  ),
                   productionChat: isChatFloating
                       ? FloatingAiChat(
                           open: productionChat.open,

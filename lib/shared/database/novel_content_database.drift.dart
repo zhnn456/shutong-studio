@@ -14273,6 +14273,15 @@ class $CanvasNodesTable extends CanvasNodes
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   ).withConverter<Map<String, dynamic>?>($CanvasNodesTable.$converterstylen);
+  @override
+  late final GeneratedColumnWithTypeConverter<Map<String, dynamic>?, String>
+  metadata = GeneratedColumn<String>(
+    'metadata',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  ).withConverter<Map<String, dynamic>?>($CanvasNodesTable.$convertermetadatan);
   static const VerificationMeta _zIndexMeta = const VerificationMeta('zIndex');
   @override
   late final GeneratedColumn<int> zIndex = GeneratedColumn<int>(
@@ -14357,6 +14366,7 @@ class $CanvasNodesTable extends CanvasNodes
     width,
     height,
     style,
+    metadata,
     zIndex,
     sortOrder,
     parentId,
@@ -14532,6 +14542,12 @@ class $CanvasNodesTable extends CanvasNodes
           data['${effectivePrefix}style'],
         ),
       ),
+      metadata: $CanvasNodesTable.$convertermetadatan.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}metadata'],
+        ),
+      ),
       zIndex: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}z_index'],
@@ -14568,6 +14584,10 @@ class $CanvasNodesTable extends CanvasNodes
       const JsonMapConverter();
   static TypeConverter<Map<String, dynamic>?, String?> $converterstylen =
       NullAwareTypeConverter.wrap($converterstyle);
+  static TypeConverter<Map<String, dynamic>, String> $convertermetadata =
+      const JsonMapConverter();
+  static TypeConverter<Map<String, dynamic>?, String?> $convertermetadatan =
+      NullAwareTypeConverter.wrap($convertermetadata);
 }
 
 class CanvasNode extends DataClass implements Insertable<CanvasNode> {
@@ -14597,6 +14617,9 @@ class CanvasNode extends DataClass implements Insertable<CanvasNode> {
 
   /// 纯视觉(颜色/形状/图标),非业务数据。
   final Map<String, dynamic>? style;
+
+  /// 节点业务元数据（媒体版本栈、无损调色参数、图层规划等），不参与渲染样式。
+  final Map<String, dynamic>? metadata;
   final int zIndex;
 
   /// 分组内顺序；分镜组中即格位下标（行 × 列数 + 列）。
@@ -14620,6 +14643,7 @@ class CanvasNode extends DataClass implements Insertable<CanvasNode> {
     this.width,
     this.height,
     this.style,
+    this.metadata,
     required this.zIndex,
     required this.sortOrder,
     this.parentId,
@@ -14652,6 +14676,11 @@ class CanvasNode extends DataClass implements Insertable<CanvasNode> {
     if (!nullToAbsent || style != null) {
       map['style'] = Variable<String>(
         $CanvasNodesTable.$converterstylen.toSql(style),
+      );
+    }
+    if (!nullToAbsent || metadata != null) {
+      map['metadata'] = Variable<String>(
+        $CanvasNodesTable.$convertermetadatan.toSql(metadata),
       );
     }
     map['z_index'] = Variable<int>(zIndex);
@@ -14689,6 +14718,9 @@ class CanvasNode extends DataClass implements Insertable<CanvasNode> {
       style: style == null && nullToAbsent
           ? const Value.absent()
           : Value(style),
+      metadata: metadata == null && nullToAbsent
+          ? const Value.absent()
+          : Value(metadata),
       zIndex: Value(zIndex),
       sortOrder: Value(sortOrder),
       parentId: parentId == null && nullToAbsent
@@ -14718,6 +14750,7 @@ class CanvasNode extends DataClass implements Insertable<CanvasNode> {
       width: serializer.fromJson<double?>(json['width']),
       height: serializer.fromJson<double?>(json['height']),
       style: serializer.fromJson<Map<String, dynamic>?>(json['style']),
+      metadata: serializer.fromJson<Map<String, dynamic>?>(json['metadata']),
       zIndex: serializer.fromJson<int>(json['zIndex']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
       parentId: serializer.fromJson<String?>(json['parentId']),
@@ -14742,6 +14775,7 @@ class CanvasNode extends DataClass implements Insertable<CanvasNode> {
       'width': serializer.toJson<double?>(width),
       'height': serializer.toJson<double?>(height),
       'style': serializer.toJson<Map<String, dynamic>?>(style),
+      'metadata': serializer.toJson<Map<String, dynamic>?>(metadata),
       'zIndex': serializer.toJson<int>(zIndex),
       'sortOrder': serializer.toJson<int>(sortOrder),
       'parentId': serializer.toJson<String?>(parentId),
@@ -14764,6 +14798,7 @@ class CanvasNode extends DataClass implements Insertable<CanvasNode> {
     Value<double?> width = const Value.absent(),
     Value<double?> height = const Value.absent(),
     Value<Map<String, dynamic>?> style = const Value.absent(),
+    Value<Map<String, dynamic>?> metadata = const Value.absent(),
     int? zIndex,
     int? sortOrder,
     Value<String?> parentId = const Value.absent(),
@@ -14783,6 +14818,7 @@ class CanvasNode extends DataClass implements Insertable<CanvasNode> {
     width: width.present ? width.value : this.width,
     height: height.present ? height.value : this.height,
     style: style.present ? style.value : this.style,
+    metadata: metadata.present ? metadata.value : this.metadata,
     zIndex: zIndex ?? this.zIndex,
     sortOrder: sortOrder ?? this.sortOrder,
     parentId: parentId.present ? parentId.value : this.parentId,
@@ -14804,6 +14840,7 @@ class CanvasNode extends DataClass implements Insertable<CanvasNode> {
       width: data.width.present ? data.width.value : this.width,
       height: data.height.present ? data.height.value : this.height,
       style: data.style.present ? data.style.value : this.style,
+      metadata: data.metadata.present ? data.metadata.value : this.metadata,
       zIndex: data.zIndex.present ? data.zIndex.value : this.zIndex,
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
       parentId: data.parentId.present ? data.parentId.value : this.parentId,
@@ -14828,6 +14865,7 @@ class CanvasNode extends DataClass implements Insertable<CanvasNode> {
           ..write('width: $width, ')
           ..write('height: $height, ')
           ..write('style: $style, ')
+          ..write('metadata: $metadata, ')
           ..write('zIndex: $zIndex, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('parentId: $parentId, ')
@@ -14852,6 +14890,7 @@ class CanvasNode extends DataClass implements Insertable<CanvasNode> {
     width,
     height,
     style,
+    metadata,
     zIndex,
     sortOrder,
     parentId,
@@ -14875,6 +14914,7 @@ class CanvasNode extends DataClass implements Insertable<CanvasNode> {
           other.width == this.width &&
           other.height == this.height &&
           other.style == this.style &&
+          other.metadata == this.metadata &&
           other.zIndex == this.zIndex &&
           other.sortOrder == this.sortOrder &&
           other.parentId == this.parentId &&
@@ -14896,6 +14936,7 @@ class CanvasNodesCompanion extends UpdateCompanion<CanvasNode> {
   final Value<double?> width;
   final Value<double?> height;
   final Value<Map<String, dynamic>?> style;
+  final Value<Map<String, dynamic>?> metadata;
   final Value<int> zIndex;
   final Value<int> sortOrder;
   final Value<String?> parentId;
@@ -14916,6 +14957,7 @@ class CanvasNodesCompanion extends UpdateCompanion<CanvasNode> {
     this.width = const Value.absent(),
     this.height = const Value.absent(),
     this.style = const Value.absent(),
+    this.metadata = const Value.absent(),
     this.zIndex = const Value.absent(),
     this.sortOrder = const Value.absent(),
     this.parentId = const Value.absent(),
@@ -14937,6 +14979,7 @@ class CanvasNodesCompanion extends UpdateCompanion<CanvasNode> {
     this.width = const Value.absent(),
     this.height = const Value.absent(),
     this.style = const Value.absent(),
+    this.metadata = const Value.absent(),
     this.zIndex = const Value.absent(),
     this.sortOrder = const Value.absent(),
     this.parentId = const Value.absent(),
@@ -14959,6 +15002,7 @@ class CanvasNodesCompanion extends UpdateCompanion<CanvasNode> {
     Expression<double>? width,
     Expression<double>? height,
     Expression<String>? style,
+    Expression<String>? metadata,
     Expression<int>? zIndex,
     Expression<int>? sortOrder,
     Expression<String>? parentId,
@@ -14980,6 +15024,7 @@ class CanvasNodesCompanion extends UpdateCompanion<CanvasNode> {
       if (width != null) 'width': width,
       if (height != null) 'height': height,
       if (style != null) 'style': style,
+      if (metadata != null) 'metadata': metadata,
       if (zIndex != null) 'z_index': zIndex,
       if (sortOrder != null) 'sort_order': sortOrder,
       if (parentId != null) 'parent_id': parentId,
@@ -15003,6 +15048,7 @@ class CanvasNodesCompanion extends UpdateCompanion<CanvasNode> {
     Value<double?>? width,
     Value<double?>? height,
     Value<Map<String, dynamic>?>? style,
+    Value<Map<String, dynamic>?>? metadata,
     Value<int>? zIndex,
     Value<int>? sortOrder,
     Value<String?>? parentId,
@@ -15024,6 +15070,7 @@ class CanvasNodesCompanion extends UpdateCompanion<CanvasNode> {
       width: width ?? this.width,
       height: height ?? this.height,
       style: style ?? this.style,
+      metadata: metadata ?? this.metadata,
       zIndex: zIndex ?? this.zIndex,
       sortOrder: sortOrder ?? this.sortOrder,
       parentId: parentId ?? this.parentId,
@@ -15075,6 +15122,11 @@ class CanvasNodesCompanion extends UpdateCompanion<CanvasNode> {
         $CanvasNodesTable.$converterstylen.toSql(style.value),
       );
     }
+    if (metadata.present) {
+      map['metadata'] = Variable<String>(
+        $CanvasNodesTable.$convertermetadatan.toSql(metadata.value),
+      );
+    }
     if (zIndex.present) {
       map['z_index'] = Variable<int>(zIndex.value);
     }
@@ -15114,6 +15166,7 @@ class CanvasNodesCompanion extends UpdateCompanion<CanvasNode> {
           ..write('width: $width, ')
           ..write('height: $height, ')
           ..write('style: $style, ')
+          ..write('metadata: $metadata, ')
           ..write('zIndex: $zIndex, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('parentId: $parentId, ')
@@ -30860,6 +30913,7 @@ typedef $$CanvasNodesTableCreateCompanionBuilder =
       Value<double?> width,
       Value<double?> height,
       Value<Map<String, dynamic>?> style,
+      Value<Map<String, dynamic>?> metadata,
       Value<int> zIndex,
       Value<int> sortOrder,
       Value<String?> parentId,
@@ -30882,6 +30936,7 @@ typedef $$CanvasNodesTableUpdateCompanionBuilder =
       Value<double?> width,
       Value<double?> height,
       Value<Map<String, dynamic>?> style,
+      Value<Map<String, dynamic>?> metadata,
       Value<int> zIndex,
       Value<int> sortOrder,
       Value<String?> parentId,
@@ -30962,6 +31017,16 @@ class $$CanvasNodesTableFilterComposer
   >
   get style => $composableBuilder(
     column: $table.style,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<
+    Map<String, dynamic>?,
+    Map<String, dynamic>,
+    String
+  >
+  get metadata => $composableBuilder(
+    column: $table.metadata,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
@@ -31065,6 +31130,11 @@ class $$CanvasNodesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get metadata => $composableBuilder(
+    column: $table.metadata,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get zIndex => $composableBuilder(
     column: $table.zIndex,
     builder: (column) => ColumnOrderings(column),
@@ -31141,6 +31211,10 @@ class $$CanvasNodesTableAnnotationComposer
   GeneratedColumnWithTypeConverter<Map<String, dynamic>?, String> get style =>
       $composableBuilder(column: $table.style, builder: (column) => column);
 
+  GeneratedColumnWithTypeConverter<Map<String, dynamic>?, String>
+  get metadata =>
+      $composableBuilder(column: $table.metadata, builder: (column) => column);
+
   GeneratedColumn<int> get zIndex =>
       $composableBuilder(column: $table.zIndex, builder: (column) => column);
 
@@ -31209,6 +31283,7 @@ class $$CanvasNodesTableTableManager
                 Value<double?> width = const Value.absent(),
                 Value<double?> height = const Value.absent(),
                 Value<Map<String, dynamic>?> style = const Value.absent(),
+                Value<Map<String, dynamic>?> metadata = const Value.absent(),
                 Value<int> zIndex = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
                 Value<String?> parentId = const Value.absent(),
@@ -31229,6 +31304,7 @@ class $$CanvasNodesTableTableManager
                 width: width,
                 height: height,
                 style: style,
+                metadata: metadata,
                 zIndex: zIndex,
                 sortOrder: sortOrder,
                 parentId: parentId,
@@ -31251,6 +31327,7 @@ class $$CanvasNodesTableTableManager
                 Value<double?> width = const Value.absent(),
                 Value<double?> height = const Value.absent(),
                 Value<Map<String, dynamic>?> style = const Value.absent(),
+                Value<Map<String, dynamic>?> metadata = const Value.absent(),
                 Value<int> zIndex = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
                 Value<String?> parentId = const Value.absent(),
@@ -31271,6 +31348,7 @@ class $$CanvasNodesTableTableManager
                 width: width,
                 height: height,
                 style: style,
+                metadata: metadata,
                 zIndex: zIndex,
                 sortOrder: sortOrder,
                 parentId: parentId,

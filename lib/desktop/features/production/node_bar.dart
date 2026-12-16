@@ -16,6 +16,7 @@
 
 import 'package:drift/drift.dart' show BooleanExpressionOperators;
 import 'dart:io';
+import 'dart:isolate';
 import 'text_view.dart';
 import 'transcription_action.dart';
 import 'package:flutter/material.dart';
@@ -28,10 +29,21 @@ import '../../../shared/components/reveric_icon_button.dart';
 import '../../../shared/database/novel_content_database.dart';
 import '../../../shared/localization/app_localization.dart';
 import '../../../shared/localization/locale_keys.dart';
-import '../../../shared/models/video/request.dart' show VideoInputRole;
+import '../../../shared/database/app_database.dart' show AssetRow;
+import '../../../shared/models/production/image_request.dart';
+import '../../../shared/models/production/media_versions.dart';
+import '../../../shared/models/video/request.dart' show VideoInput, VideoInputRole;
+import '../../../shared/providers/novel_providers.dart';
+import '../../../shared/providers/production_images.dart';
 import '../../../shared/providers/production_media.dart';
+import '../../../shared/providers/settings_providers.dart';
 import '../../../shared/providers/video_tasks.dart';
+import '../../../shared/models/ai_provider.dart' show AiModelKind;
 import '../../../shared/services/production/canvas_service.dart';
+import '../../../shared/services/production/generate_orchestrator.dart';
+import '../../../shared/services/production/image_edit_orchestrator.dart';
+import '../../../shared/services/production/image_edit_service.dart';
+import '../../../shared/services/production/image_generate_orchestrator.dart';
 import '../../../shared/services/production/video_tool_orchestrator.dart';
 import '../../../shared/theme/theme.dart';
 import '../../../shared/utils/image_clipboard.dart';
@@ -39,6 +51,7 @@ import '../asset/library_menu_item.dart';
 import '../canvas/widgets/glass.dart';
 import 'certification.dart';
 import 'history.dart';
+import 'history_region.dart';
 import 'draft_completion.dart';
 import 'grid/group_bar.dart';
 import 'grid/session.dart';
@@ -54,8 +67,13 @@ import 'editing_node.dart'
 import '../editing/canvas_shell.dart' show CanvasEditingScope;
 import 'image_history.dart';
 import 'audio_history.dart';
+import 'image_edit/image_edit_dialog.dart';
+import 'image_edit/layer_group_panel.dart';
+import 'media_versions_panel.dart';
 import 'node_card.dart' show ProductionSegmentTag;
 import 'popover.dart';
+import 'prompt_assistant_panel.dart';
+import 'storage_dialog.dart';
 import 'upload.dart';
 import 'subject_picker.dart';
 import 'voices.dart';
@@ -376,23 +394,232 @@ class ProductionNodeBar extends HookConsumerWidget {
     void captureFrame(VideoFramePosition position) => process(
       (tools, place) => tools.frame(service, node.id, position, place: place),
     );
-    Future<void> trim() async {
-      final range = await showProductionTrimDialog(
-        context,
-        path: sourceVideo!.path!,
+    final mediaVersions = parseMediaVersions(node.metadata);
+    final isImageNode =
+        node.type == canvasNodeTypeImage || libraryAsset?.type == 'image';
+    final container = ProviderScope.containerOf(context, listen: false);
+    String mimeOf(AssetRow asset) {
+      final lower = asset.name.toLowerCase();
+      if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) {
+        return 'image/jpeg';
+      }
+      if (lower.endsWith('.webp')) return 'image/webp';
+      if (lower.endsWith('.mp4')) return 'video/mp4';
+      if (lower.endsWith('.mov')) return 'video/quicktime';
+      return 'image/png';
+    }
+    bool maskRedrawSupported() {
+      final providerId = clip?.providerId;
+      final modelId = clip?.modelId;
+      if (providerId == null || modelId == null) return false;
+      final settings = ref.read(appSettingsNotifierProvider).asData?.value;
+      final provider = settings?.aiSettings.findConfigById(providerId);
+      if (provider == null) return false;
+      return ProductionImageCapabilities(provider, modelId).supportsMaskRedraw;
+    }
+
+    void editImage() => showProductionImageEditDialog(
+      context,
+      service: service,
+      node: node,
+      onCreated: onSelectNode,
+    );
+
+    Future<void> submitMaskRedraw() => productionRun(context, () async {
+      final preview = await ProductionImageGenerateOrchestrator().preview(
+        service,
+        node.id,
       );
-      if (range != null) {
-        process(
-          (tools, place) => tools.trim(
-            service,
-            node.id,
-            range.start,
-            range.end,
-            place: place,
-          ),
-        );
+      final jobs = ref.read(imageTaskServiceProvider);
+      await jobs.submit(
+        novelId: preview.novelId,
+        sourceType: preview.sourceType,
+        sourceId: preview.sourceId,
+        request: preview.request,
+      );
+    });
+
+    void maskRedraw() => showProductionImageEditDialog(
+      context,
+      service: service,
+      node: node,
+      onCreated: onSelectNode,
+      initialMask: true,
+      onMaskSubmitted: () => Future<void>.microtask(submitMaskRedraw),
+    );
+
+    Future<void> cutoutImage() => productionRun(context, () async {
+      const orchestrator = ImageEditOrchestrator();
+      final loaded = await orchestrator.load(service, node);
+      final bytes = loaded.bytes;
+      final result = await Isolate.run(
+        () => const ImageEditService().removeBackground(bytes),
+      );
+      final created = await recordProductionChange<CanvasNode>(
+        context,
+        [node.id],
+        () => orchestrator.saveAsNewNode(
+          service,
+          source: node,
+          bytes: result,
+          name: '${node.title}_cutout',
+        ),
+      );
+      onSelectNode(created);
+    });
+
+    Future<void> planLayers() => productionRun(context, () async {
+      const orchestrator = ImageEditOrchestrator();
+      final loaded = await orchestrator.load(service, node);
+      if (!context.mounted) return;
+      await showProductionLayerPlanDialog(
+        context,
+        ref: container,
+        service: service,
+        node: node,
+        bytes: loaded.bytes,
+        mimeType: mimeOf(loaded.asset),
+        sourceAssetId: loaded.asset.id,
+        onCreated: onSelectNode,
+      );
+    });
+
+    Future<void> reverseImage() => productionRun(context, () async {
+      const orchestrator = ImageEditOrchestrator();
+      final loaded = await orchestrator.load(service, node);
+      if (!context.mounted) return;
+      await showProductionReverseImageDialog(
+        context,
+        ref: container,
+        bytes: loaded.bytes,
+        mimeType: mimeOf(loaded.asset),
+      );
+    });
+
+    Future<void> autoShots() async {
+      processing.value = true;
+      try {
+        AutoShotDetectionResult? result;
+        await productionRun(context, () async {
+          final place = placeDerived;
+          result = await recordProductionChange<AutoShotDetectionResult>(
+            context,
+            [node.id],
+            () => VideoToolOrchestrator().autoDetectShots(
+              service,
+              node.id,
+              place: place == null
+                  ? null
+                  : () => place(node.id, audio: false),
+            ),
+          );
+        });
+        if (result != null && context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                context.t(
+                  LocaleKeys.productionAutoShotsDone,
+                  namedArgs: {'count': '${result!.segments.length}'},
+                ),
+              ),
+            ),
+          );
+        }
+      } finally {
+        if (context.mounted) processing.value = false;
       }
     }
+
+    Future<void> cropVideo() => productionRun(context, () async {
+      final video = sourceVideo;
+      if (video?.path == null) return;
+      final info = await service.library.probePath(video!.path!);
+      if (!context.mounted) return;
+      final rect = await showProductionVideoCropDialog(
+        context,
+        width: info.width ?? 0,
+        height: info.height ?? 0,
+      );
+      if (rect == null || !context.mounted) return;
+      process(
+        (tools, place) => tools.crop(
+          service,
+          node.id,
+          x: rect.x,
+          y: rect.y,
+          width: rect.width,
+          height: rect.height,
+          place: place,
+        ),
+      );
+    });
+
+    Future<void> retakeSegment(Duration start, Duration end) async {
+      processing.value = true;
+      try {
+        await productionRun(context, () async {
+          final overlay = ref.read(workingOverlayServiceProvider(path));
+          final copy = await recordProductionChange<CanvasNode>(
+            context,
+            [node.id],
+            () => VideoToolOrchestrator().prepareRetakeSegment(
+              service,
+              node.id,
+              overlay: overlay,
+              start: start,
+              end: end,
+            ),
+          );
+          onSelectNode(copy);
+          final operation = ProductionGenerateOrchestrator();
+          final preview = await operation.preview(service, copy.id);
+          if (!context.mounted) return;
+          final tasks = await ref.read(videoTaskServiceProvider.future);
+          final needsStorage = await tasks.needsReferenceUpload(
+            providerId: preview.providerId,
+            modelId: preview.request.modelId,
+            assetIds: preview.inputs.map((input) => input.assetId),
+          );
+          if (needsStorage &&
+              !await ensureReferenceStorage(
+                context,
+                ref.read(referenceStorageServiceProvider),
+                providerId: preview.providerId,
+                modelId: preview.request.modelId,
+                inputs: preview.inputs
+                    .map(
+                      (input) => VideoInput(
+                        role: input.role,
+                        assetId: input.assetId,
+                        mimeType: input.mimeType,
+                      ),
+                    )
+                    .toList(),
+              )) {
+            return;
+          }
+          await operation.submit(
+            service,
+            tasks,
+            preview,
+            acknowledgeReferenceUpload: true,
+          );
+        });
+      } finally {
+        if (context.mounted) processing.value = false;
+      }
+    }
+
+    final videoModelAvailable =
+        (ref
+                .watch(appSettingsNotifierProvider)
+                .asData
+                ?.value
+                .aiSettings
+                .availableModelOptionsForKind(AiModelKind.video)
+                .isNotEmpty) ??
+            false;
 
     // 下拉按钮：点开在按钮下方弹出菜单。
     Widget menuButton(
@@ -459,6 +686,13 @@ class ProductionNodeBar extends HookConsumerWidget {
       );
     }
     if (node.type == canvasNodeTypeGroup) {
+      if (isImageLayerGroup(node)) {
+        return ProductionLayerGroupBar(
+          service: service,
+          node: node,
+          onCreated: onSelectNode,
+        );
+      }
       return ProductionGroupBar(
         service: service,
         node: node,
@@ -561,6 +795,29 @@ class ProductionNodeBar extends HookConsumerWidget {
                                 onAdopted: close,
                               ),
                       ),
+                      // 版本栈入口：有历史版本时显示，含 V1。
+                      if (mediaVersions.isNotEmpty)
+                        RevericPopover(
+                          trigger: (context, open, toggle) => _BarButton(
+                            icon: RevericIcons.stack,
+                            label: context.t(
+                              LocaleKeys.productionVersions,
+                              namedArgs: {'count': '${mediaVersions.length}'},
+                            ),
+                            open: open,
+                            onTap: toggle,
+                          ),
+                          panel: (_, close) => ProductionMediaVersionsPanel(
+                            service: service,
+                            node: node,
+                            currentAssetId: libraryAsset?.id,
+                            isImage: isImageNode,
+                            onCreated: (created) {
+                              close();
+                              onSelectNode(created);
+                            },
+                          ),
+                        ),
                       // 图片查看大图，视频在弹窗播放；音频保留卡片内播放。
                       if (image || node.type == canvasNodeTypeVideo)
                         _BarButton(
@@ -679,13 +936,56 @@ class ProductionNodeBar extends HookConsumerWidget {
                     ],
                   // 基于当前内容再创作。
                   [
-                    if (image || libraryAsset?.type == 'image')
+                    if (image || libraryAsset?.type == 'image') ...[
                       ProductionViewActions(
                         onCreated: onSelectNode,
                         service: service,
                         node: node,
                         assetId: libraryAsset?.id,
                       ),
+                      if (libraryAsset?.type == 'image' ||
+                          mediaVersions.isNotEmpty)
+                        button(
+                          RevericIcons.edit_outlined,
+                          context.t(LocaleKeys.productionImageEdit),
+                          editImage,
+                        ),
+                      if (libraryAsset?.type == 'image')
+                        menuButton(
+                          RevericIcons.auto_awesome,
+                          context.t(LocaleKeys.productionImageTools),
+                          () => [
+                            RevericMenuItem(
+                              icon: RevericIcons.auto_awesome,
+                              label: context.t(LocaleKeys.productionCutout),
+                              onTap: cutoutImage,
+                            ),
+                            RevericMenuItem(
+                              icon: RevericIcons.layers_outlined,
+                              label: context.t(LocaleKeys.productionLayerSplit),
+                              onTap: planLayers,
+                            ),
+                            RevericMenuItem(
+                              icon: RevericIcons.text_fields_outlined,
+                              label: context.t(
+                                LocaleKeys.productionReverseImage,
+                              ),
+                              onTap: reverseImage,
+                            ),
+                            RevericMenuItem(
+                              icon: RevericIcons.brush_outlined,
+                              label: context.t(LocaleKeys.productionMaskRedraw),
+                              tooltip: maskRedrawSupported()
+                                  ? null
+                                  : context.t(
+                                      LocaleKeys.productionMaskUnsupported,
+                                    ),
+                              enabled: maskRedrawSupported(),
+                              onTap: maskRedrawSupported() ? maskRedraw : null,
+                            ),
+                          ],
+                        ),
+                    ],
                     if (libraryAsset != null &&
                         {'audio', 'video'}.contains(libraryAsset.type))
                       ProductionTranscriptionAction(
@@ -696,6 +996,32 @@ class ProductionNodeBar extends HookConsumerWidget {
                         hasAudio: sourceVideo == null || hasAudio,
                       ),
                     if (sourceVideo != null) ...[
+                      RevericPopover(
+                        trigger: (context, open, toggle) => _BarButton(
+                          icon: RevericIcons.scissors_outlined,
+                          label: context.t(LocaleKeys.productionTrim),
+                          open: open,
+                          onTap: toggle,
+                        ),
+                        panel: (_, close) => ProductionVideoTrimPanel(
+                          service: service,
+                          node: node,
+                          source: sourceVideo,
+                          place: placeDerived == null
+                              ? null
+                              : () => placeDerived!(node.id, audio: false),
+                          onCreated: (created) {
+                            close();
+                            onSelectNode(created);
+                          },
+                          onRetake: videoModelAvailable
+                              ? (start, end) async {
+                                  close();
+                                  await retakeSegment(start, end);
+                                }
+                              : null,
+                        ),
+                      ),
                       menuButton(
                         RevericIcons.tune,
                         context.t(LocaleKeys.productionVideoTools),
@@ -713,9 +1039,24 @@ class ProductionNodeBar extends HookConsumerWidget {
                             ),
                           ),
                           RevericMenuItem(
-                            icon: RevericIcons.scissors_outlined,
-                            label: context.t(LocaleKeys.productionTrim),
-                            onTap: trim,
+                            icon: RevericIcons.crop_square,
+                            label: context.t(LocaleKeys.productionVideoCrop),
+                            onTap: cropVideo,
+                          ),
+                          RevericMenuItem(
+                            icon: RevericIcons.vertical_split_outlined,
+                            label: context.t(LocaleKeys.productionAutoShots),
+                            onTap: autoShots,
+                          ),
+                          RevericMenuItem(
+                            icon: RevericIcons.text_fields_outlined,
+                            label: context.t(LocaleKeys.productionReverseVideo),
+                            onTap: () => showProductionReverseVideoDialog(
+                              context,
+                              ref: container,
+                              service: service,
+                              asset: sourceVideo,
+                            ),
                           ),
                           if (Platform.isMacOS || Platform.isWindows)
                             RevericMenuItem(

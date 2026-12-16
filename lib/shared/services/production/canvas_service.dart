@@ -32,6 +32,8 @@ export '../../models/production/subject.dart';
 export '../../models/subject.dart';
 import '../../models/production/style.dart';
 import '../../models/production/image_request.dart';
+import '../../models/production/media_versions.dart' as media_versions;
+import '../../database/daos/generation_task_dao.dart';
 import '../../models/audio/request.dart';
 import '../../models/storyboard/prompt.dart';
 import '../../utils/random_id.dart';
@@ -2027,26 +2029,315 @@ class ProductionCanvasService {
     if (!task.resultAssetIds.contains(selected)) {
       throw const StoryboardException('invalid_result');
     }
-    await adopt(nodeId, selected);
+    await adopt(
+      nodeId,
+      selected,
+      source: media_versions.MediaVersionSource.generate,
+    );
   });
 
   /// 外部文件先在导入入口登记成资产，这里只接收资产 id。
-  Future<void> adopt(String nodeId, String assetId) => write(nodeId, () async {
+  ///
+  /// 采用后把该资产登记进节点媒体版本栈并设为当前版本；旧版本只留记录不删资源。
+  Future<void> adopt(
+    String nodeId,
+    String assetId, {
+    media_versions.MediaVersionSource source =
+        media_versions.MediaVersionSource.upload,
+  }) => write(nodeId, () async {
     final node = await requireNode(nodeId);
     if (node.clipId == null) {
       throw const StoryboardException('invalid_config');
     }
     final asset = await requireAsset(assetId, type: node.type);
-    await appendSubjectPhoto((await shots.getShot(node.clipId!))!, asset.id);
-    await (db.update(
-      db.productionClips,
-    )..where((t) => t.id.equals(node.clipId!))).write(
-      ProductionClipsCompanion(
-        adoptedAssetId: Value(asset.id),
-        updatedAt: Value(DateTime.now()),
+    final clip = (await shots.getShot(node.clipId!))!;
+    await appendSubjectPhoto(clip, asset.id);
+    await _writeAdoptedAsset(node.clipId!, asset.id);
+    await _recordAdoptedVersion(node, clip, asset.id, source);
+  });
+
+  Future<void> _writeAdoptedAsset(String clipId, String assetId) =>
+      (db.update(db.productionClips)
+            ..where((t) => t.id.equals(clipId)))
+          .write(
+            ProductionClipsCompanion(
+              adoptedAssetId: Value(assetId),
+              updatedAt: Value(DateTime.now()),
+            ),
+          );
+
+  Map<String, dynamic> _versionParams(ProductionClipRow clip) => {
+    'ratio': clip.ratio,
+    'resolution': clip.resolution,
+    if (clip.durationMs != null) 'durationMs': clip.durationMs,
+  };
+
+  /// 供生成结果自动采用链路在已开启的写事务里登记版本。
+  Future<media_versions.MediaVersion?> recordAdoptedVersion(
+    CanvasNode node,
+    ProductionClipRow clip,
+    String assetId,
+    media_versions.MediaVersionSource source,
+  ) => _recordAdoptedVersion(node, clip, assetId, source);
+
+  /// 片段对应的画布节点（用于自动采用时登记版本）。
+  Future<CanvasNode?> nodeForClip(String clipId) async {
+    final rows =
+        await (db.select(db.canvasNodes)..where(
+              (t) =>
+                  t.refType.equals(canvasNodeRefTypeProductionClip) &
+                  t.refId.equals(clipId) &
+                  t.deletedAt.equals(notDeletedSentinel),
+            ))
+            .get();
+    return rows.firstOrNull;
+  }
+
+  Future<media_versions.MediaVersion?> _recordAdoptedVersion(
+    CanvasNode node,
+    ProductionClipRow clip,
+    String assetId,
+    media_versions.MediaVersionSource source,
+  ) async {
+    final metadata = node.metadata;
+    final existing = media_versions.currentMediaVersion(
+      metadata,
+      assetId: assetId,
+    );
+    if (existing != null) {
+      if (media_versions.parseCurrentMediaVersionId(metadata) != existing.id) {
+        await db.canvasDao.updateActiveNodeFields(
+          node.id,
+          CanvasNodesCompanion(
+            metadata: Value(
+              media_versions.withCurrentMediaVersion(metadata, existing.id),
+            ),
+          ),
+        );
+      }
+      return existing;
+    }
+    final version = media_versions.MediaVersion(
+      id: buildRandomId('mv'),
+      number: media_versions.nextMediaVersionNumber(metadata),
+      assetId: assetId,
+      createdAt: DateTime.now(),
+      source: source,
+      providerId: clip.providerId,
+      modelId: clip.modelId,
+      prompt: clip.prompt,
+      params: _versionParams(clip),
+      durationMs: clip.durationMs,
+    );
+    await db.canvasDao.updateActiveNodeFields(
+      node.id,
+      CanvasNodesCompanion(
+        metadata: Value(media_versions.appendMediaVersion(metadata, version)),
       ),
     );
-  });
+    return version;
+  }
+
+  /// 把一条历史版本设为当前：更新节点指针与片段的 adoptedAssetId。
+  ///
+  /// 锁定节点或该片段生成中时拒绝切换；可传入 [history] 进入撤销栈。
+  Future<CanvasNode> adoptMediaVersion(
+    String nodeId,
+    String versionId, {
+    CanvasHistory? history,
+  }) => withCanvasHistory(
+    history,
+    shots,
+    'adoptMediaVersion',
+    [nodeId],
+    () => write(nodeId, () async {
+      final node = await requireNode(nodeId);
+      if (media_versions.mediaVersionLocked(node.metadata)) {
+        throw const StoryboardException('node_locked');
+      }
+      if (node.clipId == null) {
+        throw const StoryboardException('invalid_config');
+      }
+      final version = media_versions
+          .parseMediaVersions(node.metadata)
+          .where((item) => item.id == versionId)
+          .firstOrNull;
+      if (version == null) {
+        throw const StoryboardException('invalid_config');
+      }
+      final tasks = await library.database.generationTaskDao
+          .watchSource(
+            novelId: novelId,
+            sourceType: 'production_clip',
+            sourceId: node.clipId!,
+          )
+          .first;
+      if (tasks.any(GenerationTaskDao.blocksSource)) {
+        throw const StoryboardException('generation_running');
+      }
+      await requireAsset(
+        version.assetId,
+        type: node.isGenerationNode ? node.type : null,
+      );
+      await _writeAdoptedAsset(node.clipId!, version.assetId);
+      await db.canvasDao.updateActiveNodeFields(
+        node.id,
+        CanvasNodesCompanion(
+          metadata: Value(
+            media_versions.withCurrentMediaVersion(node.metadata, version.id),
+          ),
+        ),
+      );
+      return (await db.canvasDao.getNodeById(node.id))!;
+    }),
+  );
+
+  /// 删除非当前版本记录；不删除资产文件，当前版本不可删。
+  Future<CanvasNode> removeMediaVersion(
+    String nodeId,
+    String versionId, {
+    CanvasHistory? history,
+  }) => withCanvasHistory(
+    history,
+    shots,
+    'removeMediaVersion',
+    [nodeId],
+    () => write(nodeId, () async {
+      final node = await requireNode(nodeId);
+      final clip = node.clipId == null
+          ? null
+          : await shots.getShot(node.clipId!);
+      final next = media_versions.removeMediaVersion(
+        node.metadata,
+        versionId,
+        assetId: clip?.adoptedAssetId,
+      );
+      if (next == null) {
+        throw const StoryboardException('invalid_config');
+      }
+      await db.canvasDao.updateActiveNodeFields(
+        node.id,
+        CanvasNodesCompanion(metadata: Value(next)),
+      );
+      return (await db.canvasDao.getNodeById(node.id))!;
+    }),
+  );
+
+  /// 把某个历史版本另存为独立素材节点，放在原节点右侧，不带版本历史。
+  Future<CanvasNode> saveMediaVersionAsNode(
+    String nodeId,
+    String versionId, {
+    CanvasHistory? history,
+  }) => withCanvasHistory(
+    history,
+    shots,
+    'saveMediaVersionAsNode',
+    [nodeId],
+    () => write(nodeId, () async {
+      final node = await requireNode(nodeId);
+      final version = media_versions
+          .parseMediaVersions(node.metadata)
+          .where((item) => item.id == versionId)
+          .firstOrNull;
+      if (version == null) throw const StoryboardException('invalid_config');
+      final asset = await requireAsset(version.assetId);
+      return _insertNode(
+        node.canvasId,
+        canvasNodeTypeMedia,
+        title: '${node.title} · V${version.number}',
+        refType: canvasNodeRefTypeAsset,
+        refId: asset.id,
+        x: node.x + (node.width ?? 300) + 48,
+        y: node.y,
+      );
+    }),
+  );
+
+  /// 以图片资产新建独立图片素材节点，默认放在 [source] 右侧并参与撤销栈。
+  Future<CanvasNode> addImageAssetNode({
+    required CanvasNode source,
+    required String assetId,
+    String? title,
+    Map<String, dynamic>? metadata,
+    CanvasHistory? history,
+  }) => withCanvasHistory(
+    history,
+    shots,
+    'addImageAssetNode',
+    [source.id],
+    () => write(source.canvasId, () async {
+      final asset = await requireAsset(assetId, type: 'image');
+      final node = await _insertNode(
+        source.canvasId,
+        canvasNodeTypeMedia,
+        title: title ?? asset.name,
+        refType: canvasNodeRefTypeAsset,
+        refId: asset.id,
+        x: source.x + (source.width ?? 300) + 48,
+        y: source.y,
+      );
+      if (metadata != null) {
+        await db.canvasDao.updateActiveNodeFields(
+          node.id,
+          CanvasNodesCompanion(metadata: Value(metadata)),
+        );
+      }
+      return (await db.canvasDao.getNodeById(node.id))!;
+    }),
+  );
+
+  /// 就地更新图片素材节点引用的资产与元数据（无损调色重算/图层裁边）。
+  Future<CanvasNode> updateImageAssetNode(
+    String nodeId,
+    String assetId, {
+    Map<String, dynamic>? metadata,
+    String? title,
+    CanvasHistory? history,
+  }) => withCanvasHistory(
+    history,
+    shots,
+    'updateImageAssetNode',
+    [nodeId],
+    () => write(nodeId, () async {
+      final node = await requireNode(nodeId);
+      if (node.type != canvasNodeTypeMedia ||
+          node.refType != canvasNodeRefTypeAsset) {
+        throw const StoryboardException('invalid_config');
+      }
+      final asset = await requireAsset(assetId, type: 'image');
+      await db.canvasDao.updateActiveNodeFields(
+        node.id,
+        CanvasNodesCompanion(
+          refId: Value(asset.id),
+          title: Value(title ?? node.title),
+          metadata: metadata == null
+              ? const Value.absent()
+              : Value(metadata),
+        ),
+      );
+      return (await db.canvasDao.getNodeById(node.id))!;
+    }),
+  );
+
+  /// 局部更新节点业务元数据；传 null 清空。可传入 [history] 进入撤销栈。
+  Future<CanvasNode> updateNodeMetadata(
+    String nodeId,
+    Map<String, dynamic>? Function(Map<String, dynamic>? current) update, {
+    CanvasHistory? history,
+  }) => withCanvasHistory(
+    history,
+    shots,
+    'updateNodeMetadata',
+    [nodeId],
+    () => write(nodeId, () async {
+      final node = await requireNode(nodeId);
+      await db.canvasDao.updateActiveNodeFields(
+        node.id,
+        CanvasNodesCompanion(metadata: Value(update(node.metadata))),
+      );
+      return (await db.canvasDao.getNodeById(node.id))!;
+    }),
+  );
 
   /// 取消采用；下游输入按节点解析，不再读到旧结果。
   Future<void> unadopt(String nodeId) => write(nodeId, () async {

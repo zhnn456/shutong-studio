@@ -296,6 +296,10 @@ class CanvasHistory extends ChangeNotifier {
           prompt: promptClipIds.contains(row.id) && previous != null
               ? Value(previous.prompt)
               : const Value.absent(),
+          // 采用版本/结果切换同样进入撤销栈：恢复快照里的当前资产。
+          adoptedAssetId: previous == null
+              ? const Value.absent()
+              : Value(previous.adoptedAssetId),
           deletedAt: Value(previous?.deletedAt ?? now),
           updatedAt: Value(previous?.updatedAt ?? row.updatedAt),
         ),

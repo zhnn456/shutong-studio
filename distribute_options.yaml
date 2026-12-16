@@ -1,4 +1,6 @@
 output: dist/
+# Windows 产物由 .github/workflows/build.yaml 在上传前统一重命名为
+# shutong-ai-writing-<x.y.z>-windows-setup.exe；这里保留 fastforge 原始命名。
 artifact_name: '{{name}}-{{build_name}}{{#is_profile}}-{{build_mode}}{{/is_profile}}-{{platform}}{{#channel}}-{{channel}}{{/channel}}{{#is_installer}}-setup{{/is_installer}}.{{ext}}'
 releases:
   - name: release

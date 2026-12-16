@@ -24,6 +24,7 @@ class ImageModelCapabilities {
     this._maxAspectRatio,
     this._complexityLevels,
     this._qualityLevels,
+    this._supportsMaskRedraw,
   });
 
   final ImageReferenceTransport? _referenceTransport;
@@ -59,6 +60,10 @@ class ImageModelCapabilities {
 
   /// 空集表示未声明质量档位，只使用请求默认值。
   Set<String> get qualityLevels => _qualityLevels ?? const {};
+  final bool? _supportsMaskRedraw;
+
+  /// 渠道是否声明支持蒙版局部重绘（作重绘参考提交）；未声明即不显示入口。
+  bool get supportsMaskRedraw => _supportsMaskRedraw ?? false;
 
   ImageModelCapabilities merge(
     ImageModelCapabilities overrides,
@@ -76,6 +81,8 @@ class ImageModelCapabilities {
     maxAspectRatio: overrides._maxAspectRatio ?? _maxAspectRatio,
     complexityLevels: overrides._complexityLevels ?? _complexityLevels,
     qualityLevels: overrides._qualityLevels ?? _qualityLevels,
+    supportsMaskRedraw:
+        overrides._supportsMaskRedraw ?? _supportsMaskRedraw,
   );
 
   String? size(String ratio, String resolution) {
@@ -137,6 +144,7 @@ class ImageModelCapabilities {
     'maxAspectRatio': maxAspectRatio,
     'complexityLevels': complexityLevels.toList(),
     'qualityLevels': qualityLevels.toList(),
+    'supportsMaskRedraw': supportsMaskRedraw,
   };
   factory ImageModelCapabilities.fromJson(
     Map<String, dynamic> json,
@@ -163,6 +171,7 @@ class ImageModelCapabilities {
         ?.cast<String>()
         .toSet(),
     qualityLevels: (json['qualityLevels'] as List?)?.cast<String>().toSet(),
+    supportsMaskRedraw: json['supportsMaskRedraw'] as bool?,
   );
 }
 

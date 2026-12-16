@@ -790,6 +790,7 @@ class AiImageGenerationService {
         aspectRatio: request.aspectRatio,
         resolution: request.resolution,
         references: references,
+        mask: request.mask,
         defaults: frozen
             ? request.defaults
             : declaration?.rawDefaults ?? const {},

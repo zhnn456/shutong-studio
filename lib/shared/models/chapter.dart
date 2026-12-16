@@ -113,7 +113,17 @@ class Chapter {
     if (!isNumberedChapter) return displayTitle;
     final name = title;
     if (name == null || name.isEmpty) return '第 $chapterNum 章';
+    // 标题里已经有章号（导入的老稿）时不再拼一次，避免「第120章 · 第120章 昭陵」。
+    if (titleHasChapterNumber) return name.trim();
     return '第 $chapterNum 章 · $name';
+  }
+
+  /// 标题是否自带章号，例如「第31章 定策」「第十二回 落雪」。
+  ///
+  /// 老稿导入后标题本身带号，界面再补一次就会出现「第1章 第31章 定策」。
+  bool get titleHasChapterNumber {
+    if (!isNumberedChapter) return false;
+    return _chapterNumberTitlePattern.hasMatch(title?.trim() ?? '');
   }
 
   factory Chapter.fromViewRow(Map<String, Object?> row) {
@@ -185,6 +195,11 @@ class Chapter {
     );
   }
 }
+
+/// 章号前缀：「第31章」「第十二回」「第 3 节」。
+final RegExp _chapterNumberTitlePattern = RegExp(
+  r'^第\s*[0-9０-９一二三四五六七八九十百千零〇两]+\s*[章回节]',
+);
 
 enum ChapterEditFields implements FieldSchema {
   type(validators: [RequiredValidator()], initialValue: ''),

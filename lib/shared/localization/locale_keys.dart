@@ -6439,9 +6439,13 @@ abstract final class LocaleKeys {
   // ── flow.tools：页尾工具行（低频动作的固定归属地）─────────
   static const flowToolsLabel = 'flow.tools_label';
   static const flowToolsGoal = 'flow.tools_goal';
+  static const flowToolsGoalDesc = 'flow.tools_goal_desc';
   static const flowToolsStyle = 'flow.tools_style';
+  static const flowToolsStyleDesc = 'flow.tools_style_desc';
   static const flowToolsPlan = 'flow.tools_plan';
+  static const flowToolsPlanDesc = 'flow.tools_plan_desc';
   static const flowToolsKickoff = 'flow.tools_kickoff';
+  static const flowToolsKickoffDesc = 'flow.tools_kickoff_desc';
   static const flowKickoffPromptNoIntro = 'flow.kickoff_prompt_no_intro';
   static const flowKickoffStart = 'flow.kickoff_start';
   static const workspacePendingChangesTitle = 'workspace.pending_changes_title';
@@ -7113,4 +7117,207 @@ abstract final class LocaleKeys {
   static const storyboardBeatTo = 'screenplay.storyboard.beatTo';
   static const storyboardCrowdNote = 'screenplay.storyboard.crowdNote';
   static const storyboardNotSet = 'screenplay.storyboard.notSet';  static const screenplayReviewGroupStoryboard = 'screenplay.review.groupStoryboard';
+
+  // 书童AI 竞品借鉴修复计划（P0-1 ~ P0-5）新增文案。
+  static const productionVersions = 'screenplay.production.versions';
+  static const productionVersionsCount = 'screenplay.production.versionsCount';
+  static const productionVersionsEmpty = 'screenplay.production.versionsEmpty';
+  static const productionVersionCurrent = 'screenplay.production.versionCurrent';
+  static const productionVersionAdopt = 'screenplay.production.versionAdopt';
+  static const productionVersionCompare =
+      'screenplay.production.versionCompare';
+  static const productionVersionSaveAsNode =
+      'screenplay.production.versionSaveAsNode';
+  static const productionVersionLocked = 'screenplay.production.versionLocked';
+  static const productionVersionGenerating =
+      'screenplay.production.versionGenerating';
+  static const productionVersionPromptDiff =
+      'screenplay.production.versionPromptDiff';
+  static const productionVersionModelDiff =
+      'screenplay.production.versionModelDiff';
+  static const productionVersionDurationDiff =
+      'screenplay.production.versionDurationDiff';
+  static const productionCutout = 'screenplay.production.cutout';
+  static const productionLayerSplit = 'screenplay.production.layerSplit';
+  static const productionLayers = 'screenplay.production.layers';
+  static const productionLayersCount = 'screenplay.production.layersCount';
+  static const productionLayersEmpty = 'screenplay.production.layersEmpty';
+  static const productionLayerShow = 'screenplay.production.layerShow';
+  static const productionLayerHide = 'screenplay.production.layerHide';
+  static const productionLayerCutout = 'screenplay.production.layerCutout';
+  static const productionLayerTrim = 'screenplay.production.layerTrim';
+  static const productionLayerExport = 'screenplay.production.layerExport';
+  static const productionLayerComposite =
+      'screenplay.production.layerComposite';
+  static const productionLayerDegradedShort =
+      'screenplay.production.layerDegradedShort';
+  static const productionLayerDegraded =
+      'screenplay.production.layerDegraded';
+  static const productionLayerPlanHint =
+      'screenplay.production.layerPlanHint';
+  static const productionLayerExtraHint =
+      'screenplay.production.layerExtraHint';
+  static const productionLayerPlanning =
+      'screenplay.production.layerPlanning';
+  static const productionLayerExtracting =
+      'screenplay.production.layerExtracting';
+  static const productionLayerPlan = 'screenplay.production.layerPlan';
+  static const productionLayerCreate = 'screenplay.production.layerCreate';
+  static const productionLayerCannotPlan =
+      'screenplay.production.layerCannotPlan';
+  static const productionLayerBadCount =
+      'screenplay.production.layerBadCount';
+  static const productionLayerBadPlan = 'screenplay.production.layerBadPlan';
+  static const productionMaskRedraw = 'screenplay.production.maskRedraw';
+  static const productionMaskUnsupported =
+      'screenplay.production.maskUnsupported';
+  static const productionImageEdit = 'screenplay.production.imageEdit';
+  static const productionImageTools = 'screenplay.production.imageTools';
+  static const productionImageGradeNode =
+      'screenplay.production.imageGradeNode';
+  static const productionImageCompareHold =
+      'screenplay.production.imageCompareHold';
+  static const productionImageGradeUpdate =
+      'screenplay.production.imageGradeUpdate';
+  static const productionImageSaveAsNode =
+      'screenplay.production.imageSaveAsNode';
+  static const productionImageCrop = 'screenplay.production.imageCrop';
+  static const productionImageAnnotate = 'screenplay.production.imageAnnotate';
+  static const productionImageGrade = 'screenplay.production.imageGrade';
+  static const productionImageMask = 'screenplay.production.imageMask';
+  static const productionImageCropLeft = 'screenplay.production.imageCropLeft';
+  static const productionImageCropTop = 'screenplay.production.imageCropTop';
+  static const productionImageCropRight =
+      'screenplay.production.imageCropRight';
+  static const productionImageCropBottom =
+      'screenplay.production.imageCropBottom';
+  static const productionImageTool = 'screenplay.production.imageTool';
+  static const productionImageText = 'screenplay.production.imageText';
+  static const productionImageLineWidth =
+      'screenplay.production.imageLineWidth';
+  static const productionImageColor = 'screenplay.production.imageColor';
+  static const productionImageGradePresets =
+      'screenplay.production.imageGradePresets';
+  static const productionImageBrightness =
+      'screenplay.production.imageBrightness';
+  static const productionImageContrast =
+      'screenplay.production.imageContrast';
+  static const productionImageSaturation =
+      'screenplay.production.imageSaturation';
+  static const productionImageHue = 'screenplay.production.imageHue';
+  static const productionImageMaskHint =
+      'screenplay.production.imageMaskHint';
+  static const productionImageMaskErase =
+      'screenplay.production.imageMaskErase';
+  static const productionImageBrushSize =
+      'screenplay.production.imageBrushSize';
+  static const productionImageToolBrush =
+      'screenplay.production.imageToolBrush';
+  static const productionImageToolRect =
+      'screenplay.production.imageToolRect';
+  static const productionImageToolArrow =
+      'screenplay.production.imageToolArrow';
+  static const productionImageToolText =
+      'screenplay.production.imageToolText';
+  static const productionColorPresetOriginal =
+      'screenplay.production.colorPresetOriginal';
+  static const productionColorPresetWarmSun =
+      'screenplay.production.colorPresetWarmSun';
+  static const productionColorPresetCoolBlue =
+      'screenplay.production.colorPresetCoolBlue';
+  static const productionColorPresetVintage =
+      'screenplay.production.colorPresetVintage';
+  static const productionColorPresetVivid =
+      'screenplay.production.colorPresetVivid';
+  static const productionColorPresetMono =
+      'screenplay.production.colorPresetMono';
+  static const productionColorPresetNight =
+      'screenplay.production.colorPresetNight';
+  static const productionColorPresetSoft =
+      'screenplay.production.colorPresetSoft';
+  static const productionPromptAssistant =
+      'screenplay.production.promptAssistant';
+  static const productionPromptModeExpand =
+      'screenplay.production.promptModeExpand';
+  static const productionPromptModeRefine =
+      'screenplay.production.promptModeRefine';
+  static const productionPromptModeStyle =
+      'screenplay.production.promptModeStyle';
+  static const productionPromptModeModel =
+      'screenplay.production.promptModeModel';
+  static const productionPromptModeReference =
+      'screenplay.production.promptModeReference';
+  static const productionPromptTargetModel =
+      'screenplay.production.promptTargetModel';
+  static const productionPromptOptimizing =
+      'screenplay.production.promptOptimizing';
+  static const productionPromptCancelled =
+      'screenplay.production.promptCancelled';
+  static const productionPromptFallback =
+      'screenplay.production.promptFallback';
+  static const productionPromptOptimized =
+      'screenplay.production.promptOptimized';
+  static const productionPromptNegative =
+      'screenplay.production.promptNegative';
+  static const productionPromptChanges =
+      'screenplay.production.promptChanges';
+  static const productionPromptAssumptions =
+      'screenplay.production.promptAssumptions';
+  static const productionPromptVariants =
+      'screenplay.production.promptVariants';
+  static const productionPromptAdopt = 'screenplay.production.promptAdopt';
+  static const productionPromptApplied =
+      'screenplay.production.promptApplied';
+  static const productionPromptUndo = 'screenplay.production.promptUndo';
+  static const productionPromptNoModel =
+      'screenplay.production.promptNoModel';
+  static const productionPromptNoVisionModel =
+      'screenplay.production.promptNoVisionModel';
+  static const productionPromptEmpty = 'screenplay.production.promptEmpty';
+  static const productionPromptFailed =
+      'screenplay.production.promptFailed';
+  static const productionReverseImage =
+      'screenplay.production.reverseImage';
+  static const productionReverseVideo =
+      'screenplay.production.reverseVideo';
+  static const productionReverseWorking =
+      'screenplay.production.reverseWorking';
+  static const productionReverseStart =
+      'screenplay.production.reverseStart';
+  static const productionReverseUseTranscription =
+      'screenplay.production.reverseUseTranscription';
+  static const productionReverseTranscriptHint =
+      'screenplay.production.reverseTranscriptHint';
+  static const productionReverseSummary =
+      'screenplay.production.reverseSummary';
+  static const productionReverseKindPrompt =
+      'screenplay.production.reverseKindPrompt';
+  static const productionReverseKindStoryboard =
+      'screenplay.production.reverseKindStoryboard';
+  static const productionReverseKindFacts =
+      'screenplay.production.reverseKindFacts';
+  static const productionTrimThumbs =
+      'screenplay.production.trimThumbs';
+  static const productionSplitPoints =
+      'screenplay.production.splitPoints';
+  static const productionSplitAdd = 'screenplay.production.splitAdd';
+  static const productionSplitApply = 'screenplay.production.splitApply';
+  static const productionSegmentRetake =
+      'screenplay.production.segmentRetake';
+  static const productionVideoCrop = 'screenplay.production.videoCrop';
+  static const productionAutoShots = 'screenplay.production.autoShots';
+  static const productionAutoShotsDone =
+      'screenplay.production.autoShotsDone';
+  static const productionVideoCropHint =
+      'screenplay.production.videoCropHint';
+  static const productionVideoCropApply =
+      'screenplay.production.videoCropApply';
+  static const productionTrimStartMinus =
+      'screenplay.production.trimStartMinus';
+  static const productionTrimStartPlus =
+      'screenplay.production.trimStartPlus';
+  static const productionTrimEndMinus =
+      'screenplay.production.trimEndMinus';
+  static const productionTrimEndPlus =
+      'screenplay.production.trimEndPlus';
 }

@@ -32,12 +32,16 @@ class ProductionImageSubmit extends HookConsumerWidget {
     required this.path,
     required this.save,
     required this.blockedReason,
+    this.leading,
   });
   final ProductionCanvasService service;
   final CanvasNode node;
   final String path;
   final Future<bool> Function() save;
   final String? blockedReason;
+
+  /// 与生成按钮并排的附加操作（如参考图反推提示词）。
+  final Widget? leading;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final jobs = ref.watch(imageTaskServiceProvider);
@@ -69,7 +73,7 @@ class ProductionImageSubmit extends HookConsumerWidget {
                 : LocaleKeys.productionGenerateChecking,
           )
         : blockedReason;
-    return ProductionSendButton(
+    final sendButton = ProductionSendButton(
       icon: runs.data?.isNotEmpty ?? false
           ? RevericIcons.arrow_clockwise
           : RevericIcons.arrow_upward_rounded,
@@ -99,6 +103,12 @@ class ProductionImageSubmit extends HookConsumerWidget {
                 }
               }
             }),
+    );
+    final leading = this.leading;
+    if (leading == null) return sendButton;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [leading, const SizedBox(width: 4), sendButton],
     );
   }
 }

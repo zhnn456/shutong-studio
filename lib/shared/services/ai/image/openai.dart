@@ -151,6 +151,21 @@ class OpenAiImageClient extends ImageClient {
           throw const AiImageGenerationException('图片参考图必须是本地文件或 data URI。');
         }
       }
+      if (request.mask case final mask?) {
+        final normalized = await imageInputAsDataUri(mask, outputs);
+        if (!normalized.startsWith('data:')) {
+          throw const AiImageGenerationException('局部重绘蒙版必须是本地文件或 data URI。');
+        }
+        final comma = normalized.indexOf(',');
+        final bytes = base64Decode(normalized.substring(comma + 1));
+        // 蒙版必须保留 PNG 的 alpha 通道，不能经过参考图的有损压缩。
+        form.files.add(
+          MapEntry(
+            'mask',
+            MultipartFile.fromBytes(bytes, filename: 'mask.png'),
+          ),
+        );
+      }
 
       final response = await dio.post<Object?>(
         uri.toString(),

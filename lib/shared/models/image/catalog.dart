@@ -246,6 +246,7 @@ final imageModelsCatalog = <String, ImageModelCatalogEntry>{
       ratios: {'1:1', '16:9', '9:16', '4:3', '3:4'},
       resolutions: {'2K', '4K'},
       maxReferences: 16,
+      supportsMaskRedraw: true,
       minPixels: ConfigValue(655360),
       maxPixels: ConfigValue(8294400),
       sizes: {
@@ -712,6 +713,7 @@ const _gptImage1Capabilities = ImageModelCapabilities(
   ratios: {'1:1', '3:2', '2:3'},
   resolutions: {'1K'},
   maxReferences: 16,
+  supportsMaskRedraw: true,
   sizes: {
     '1K': {'1:1': '1024x1024', '3:2': '1536x1024', '2:3': '1024x1536'},
   },

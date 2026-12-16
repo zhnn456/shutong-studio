@@ -42,6 +42,7 @@ class ProductionPromptField extends StatelessWidget {
     this.hintText,
     this.autofocus = false,
     this.readOnly = false,
+    this.assistantAction,
   });
   final ProductionPromptController controller;
   final VoidCallback? onReference;
@@ -60,6 +61,9 @@ class ProductionPromptField extends StatelessWidget {
   final String? hintText;
   final bool autofocus;
   final bool readOnly;
+
+  /// AI 提示词助手入口（优化/参考素材）；只在只读状态外显示。
+  final Widget? assistantAction;
   @override
   Widget build(BuildContext context) {
     Future<void> copy({bool cut = false}) async {
@@ -195,6 +199,14 @@ class ProductionPromptField extends StatelessWidget {
                 ),
           ),
         ),
+        if (assistantAction != null && !readOnly)
+          Padding(
+            padding: const EdgeInsets.only(top: RevericSpacing.xxs),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: assistantAction,
+            ),
+          ),
         if (footer && !readOnly)
           Row(
             children: [

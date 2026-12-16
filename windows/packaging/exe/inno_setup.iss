@@ -3,7 +3,8 @@ AppId={{APP_ID}}
 AppVersion={{APP_VERSION}}
 AppName={cm:AppDisplayName}
 AppPublisher={{PUBLISHER_NAME}}
-DefaultDirName={autopf}\ShutongAIStudio
+; 兼容旧用户覆盖升级：普通版本不迁移安装目录。未来单独做目录迁移版本时再改。
+DefaultDirName={autopf}\Reveric
 DisableProgramGroupPage=yes
 OutputDir=.
 OutputBaseFilename={{OUTPUT_BASE_FILENAME}}

@@ -2225,6 +2225,10 @@ class NovelWorkspacePanel extends ConsumerWidget {
 
   String _chapterBreadcrumbLabel(BuildContext context, Chapter chapter) {
     final title = chapter.title?.trim() ?? '';
+    // 标题自带章号（导入的老稿）时直接用标题，避免「第120章 · 第120章 昭陵」。
+    if (chapter.titleHasChapterNumber) {
+      return title;
+    }
     final prefix = _chapterBreadcrumbPrefix(context, chapter);
     if (title.isEmpty) {
       return prefix;

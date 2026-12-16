@@ -22,15 +22,26 @@ import '../../../shared/theme/theme.dart';
 Future<void> showProductionPromptPreview(
   BuildContext context, {
   required String prompt,
+  VoidCallback? onOptimize,
 }) => showRevericDialog<void>(
   context: context,
-  builder: (dialogContext) => ProductionPromptPreviewDialog(prompt: prompt),
+  builder: (dialogContext) => ProductionPromptPreviewDialog(
+    prompt: prompt,
+    onOptimize: onOptimize,
+  ),
 );
 
 class ProductionPromptPreviewDialog extends StatelessWidget {
-  const ProductionPromptPreviewDialog({super.key, required this.prompt});
+  const ProductionPromptPreviewDialog({
+    super.key,
+    required this.prompt,
+    this.onOptimize,
+  });
 
   final String prompt;
+
+  /// 从预览回到编辑并打开 AI 提示词优化；不提供时不显示按钮。
+  final VoidCallback? onOptimize;
 
   @override
   Widget build(BuildContext context) {
@@ -71,6 +82,15 @@ class ProductionPromptPreviewDialog extends StatelessWidget {
               ),
             ),
       actions: [
+        if (onOptimize != null)
+          RevericButton.secondary(
+            label: context.t(LocaleKeys.productionPromptAssistant),
+            icon: RevericIcons.auto_awesome,
+            onPressed: () {
+              Navigator.of(context).pop();
+              onOptimize!();
+            },
+          ),
         RevericButton.secondary(
           label: context.t(LocaleKeys.commonClose),
           onPressed: () => Navigator.of(context).pop(),

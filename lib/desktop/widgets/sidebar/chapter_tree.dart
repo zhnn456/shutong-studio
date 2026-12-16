@@ -831,16 +831,18 @@ extension _LeftSidebarChapterTree on _LeftSidebarState {
     if (chapter.isExtra) {
       return null;
     }
-    if (chapter.parentId == null) {
-      return chapter.chapterNum;
-    }
-    return chapter.volumeChapterNum ?? chapter.chapterNum;
+    // 卷内序号会在每卷从 1 重新数，和标题里的全书章号对不上；优先用全书章号。
+    return chapter.chapterNum ?? chapter.volumeChapterNum;
   }
 
   String _chapterDisplayLabel(BuildContext context, Chapter chapter) {
     final title = chapter.title?.trim() ?? '';
     if (chapter.isExtra) {
       return title.isEmpty ? context.t(LocaleKeys.workspaceExtra) : title;
+    }
+    // 标题自带章号（导入的老稿）时不再补一次，避免「第1章 第31章 定策」。
+    if (chapter.titleHasChapterNumber) {
+      return title;
     }
     final chapterNumber = _chapterDisplayNumber(chapter);
     return '${context.t(LocaleKeys.commonChapterNumber, namedArgs: {'number': '${chapterNumber ?? "?"}'})} $title'

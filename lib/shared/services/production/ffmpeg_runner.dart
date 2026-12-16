@@ -131,6 +131,36 @@ Future<String> readFfmpegSessionOutput(
       : (await session.getOutput()) ?? '';
 }
 
+/// 解析 FFmpeg `select='gt(scene,N)',metadata=print:key=lavfi.scene_score` 日志。
+///
+/// 每帧输出先有 `pts_time:` 行，再有 `lavfi.scene_score=` 行；乱序或缺失分数的帧忽略。
+/// 返回按时间升序的 (时间, 分数) 候选，不做去抖/合并（由自动拆镜模型处理）。
+List<({Duration at, double score})> parseFfmpegSceneDetection(String output) {
+  final cuts = <({Duration at, double score})>[];
+  double? pending;
+  final timePattern = RegExp(r'pts_time:([0-9]+(?:\.[0-9]+)?)');
+  final scorePattern = RegExp(r'lavfi\.scene_score=([0-9]+(?:\.[0-9]+)?)');
+  for (final line in output.split('\n')) {
+    final timeMatch = timePattern.firstMatch(line);
+    if (timeMatch != null) {
+      pending = double.tryParse(timeMatch.group(1)!);
+    }
+    final scoreMatch = scorePattern.firstMatch(line);
+    if (scoreMatch != null) {
+      final score = double.tryParse(scoreMatch.group(1)!);
+      if (score != null && pending != null && score.isFinite) {
+        cuts.add((
+          at: Duration(microseconds: (pending * 1000000).round()),
+          score: score,
+        ));
+      }
+      pending = null;
+    }
+  }
+  cuts.sort((left, right) => left.at.compareTo(right.at));
+  return cuts;
+}
+
 class MediaCancellation {
   void Function(Duration processed)? onProgress;
   bool _cancelled = false;

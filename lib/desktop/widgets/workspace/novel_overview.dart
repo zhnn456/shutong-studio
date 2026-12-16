@@ -42,6 +42,7 @@ import '../../../shared/services/story_skeleton_checker.dart';
 import '../agent_management/agent_model_settings_page.dart';
 import '../novel_create_submitter.dart';
 import 'hero.dart';
+import 'overview_palette.dart';
 import 'skeleton_board.dart';
 import '../../../shared/widgets/media_asset_image.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -100,12 +101,15 @@ class NovelOverview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(
-        horizontal: RevericSpacing.x6l,
-        vertical: RevericSpacing.x5l,
-      ),
-      child: Column(
+    final palette = OverviewPalette.of(context);
+    return Container(
+      color: palette.page,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(
+          horizontal: RevericSpacing.x6l,
+          vertical: RevericSpacing.x5l,
+        ),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _TitleSection(novel: novel, onEditNovel: onEditNovel),
@@ -180,6 +184,7 @@ class NovelOverview extends StatelessWidget {
                 : () => onContinueWriting(_kickoffPrompt(context)),
           ),
         ],
+        ),
       ),
     );
   }
@@ -217,6 +222,7 @@ class _TitleSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = RevericTheme.colorsOf(context);
     final typo = RevericTheme.typographyOf(context);
+    final palette = OverviewPalette.of(context);
     final tags = novel.tags;
 
     return Column(
@@ -228,7 +234,9 @@ class _TitleSection extends ConsumerWidget {
             Flexible(
               child: Text(
                 novel.title,
-                style: typo.display.copyWith(color: colors.textPrimary),
+                style: palette.serifTitle(
+                  typo.display.copyWith(color: palette.ink),
+                ),
               ),
             ),
             const SizedBox(width: RevericSpacing.md),
@@ -400,6 +408,7 @@ class _SecondRowState extends State<_SecondRow> {
   Widget build(BuildContext context) {
     final colors = RevericTheme.colorsOf(context);
     final typo = RevericTheme.typographyOf(context);
+    final palette = OverviewPalette.of(context);
     final description = widget.novel.description.trim();
     final count = widget.foreshadowings.length;
 
@@ -415,16 +424,16 @@ class _SecondRowState extends State<_SecondRow> {
               vertical: RevericSpacing.md,
             ),
             decoration: BoxDecoration(
-              color: colors.surfaceContainerHigh,
+              color: palette.card,
               borderRadius: BorderRadius.circular(RevericRadius.card),
-              border: Border.all(color: colors.borderSubtle),
+              border: Border.all(color: palette.line),
             ),
             child: Row(
               children: [
                 RevericIcon(
                   RevericIcons.auto_awesome,
                   size: 15,
-                  color: colors.accentWarm,
+                  color: palette.accent,
                 ),
                 const SizedBox(width: RevericSpacing.sm),
                 Text(
@@ -442,7 +451,7 @@ class _SecondRowState extends State<_SecondRow> {
                         : description,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: typo.uiSmall.copyWith(color: colors.textMuted),
+                    style: typo.uiSmall.copyWith(color: palette.muted),
                   ),
                 ),
                 const SizedBox(width: RevericSpacing.md),
@@ -881,6 +890,7 @@ class _SnippetsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = RevericTheme.colorsOf(context);
     final typo = RevericTheme.typographyOf(context);
+    final palette = OverviewPalette.of(context);
     final notes = _buildNotes(context);
 
     return RevericElevatedCard(
@@ -894,7 +904,7 @@ class _SnippetsCard extends StatelessWidget {
               RevericIcon(
                 RevericIcons.auto_awesome,
                 size: 16,
-                color: colors.accentWarm,
+                color: palette.accent,
               ),
               const SizedBox(width: RevericSpacing.sm),
               Text(
@@ -915,12 +925,12 @@ class _SnippetsCard extends StatelessWidget {
                     children: [
                       Text(
                         context.t(LocaleKeys.workspaceCreativeSnippetsViewMore),
-                        style: typo.uiSmall.copyWith(color: colors.accentWarm),
+                        style: typo.uiSmall.copyWith(color: palette.accent),
                       ),
                       RevericIcon(
                         RevericIcons.chevron_right,
                         size: 14,
-                        color: colors.accentWarm,
+                        color: palette.accent,
                       ),
                     ],
                   ),
@@ -1158,7 +1168,9 @@ class _WritingEntries extends StatelessWidget {
   /// 卡片上的一句话：真实数量 + 最近一条。
   /// 之前卡片只有名字（"写作主线""世界观手册"），作者看不出里面有没有东西、
   /// 有多少、上次动过哪一份，于是每次都得点进去看。
-  List<_EntrySpec> _entries(BuildContext context, RevericColors colors) {
+  List<_EntrySpec> _entries(BuildContext context) {
+    final palette = OverviewPalette.of(context);
+    final iconColor = palette.inkSecondary;
     final body = chapters.where((chapter) => !chapter.isVolume).toList();
     final written = body
         .where((chapter) =>
@@ -1190,7 +1202,7 @@ class _WritingEntries extends StatelessWidget {
                   'title': recentTitle(lastChapter?.title),
                 },
               ),
-        tint: colors.accentAmber,
+        tint: iconColor,
         section: NovelWorkspaceSection.chapters,
       ),
       _EntrySpec(
@@ -1206,7 +1218,7 @@ class _WritingEntries extends StatelessWidget {
                   'title': recentTitle(worldbuildingEntries.last.title),
                 },
               ),
-        tint: colors.accent,
+        tint: iconColor,
         section: NovelWorkspaceSection.lore,
       ),
       _EntrySpec(
@@ -1222,7 +1234,7 @@ class _WritingEntries extends StatelessWidget {
                   'title': recentTitle(outlineEntries.last.title),
                 },
               ),
-        tint: colors.accentWarm,
+        tint: iconColor,
         section: NovelWorkspaceSection.outlines,
       ),
       _EntrySpec(
@@ -1238,7 +1250,7 @@ class _WritingEntries extends StatelessWidget {
                   'empty': '$emptyCards',
                 },
               ),
-        tint: colors.accent,
+        tint: iconColor,
         section: NovelWorkspaceSection.characters,
       ),
     ];
@@ -1248,7 +1260,7 @@ class _WritingEntries extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = RevericTheme.colorsOf(context);
     final typo = RevericTheme.typographyOf(context);
-    final entries = _entries(context, colors);
+    final entries = _entries(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1356,8 +1368,8 @@ class _EntryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = RevericTheme.colorsOf(context);
     final typo = RevericTheme.typographyOf(context);
+    final palette = OverviewPalette.of(context);
 
     return InkWell(
       onTap: onTap,
@@ -1365,16 +1377,9 @@ class _EntryCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(RevericSpacing.x2l),
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              spec.tint.withValues(alpha: 0.14),
-              spec.tint.withValues(alpha: 0.04),
-            ],
-          ),
-          borderRadius: BorderRadius.circular(RevericRadius.pill),
-          border: Border.all(color: colors.borderSubtle),
+          color: palette.card,
+          borderRadius: BorderRadius.circular(RevericRadius.card),
+          border: Border.all(color: palette.line),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1383,7 +1388,7 @@ class _EntryCard extends StatelessWidget {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: colors.surface.withValues(alpha: 0.85),
+                color: palette.iconBackground,
                 borderRadius: BorderRadius.circular(RevericRadius.large),
               ),
               alignment: Alignment.center,
@@ -1392,13 +1397,13 @@ class _EntryCard extends StatelessWidget {
             const SizedBox(height: RevericSpacing.lg),
             Text(
               spec.title,
-              style: typo.uiSemibold.copyWith(color: colors.textPrimary),
+              style: typo.uiSemibold.copyWith(color: palette.ink),
             ),
             if (spec.subtitle != null) ...[
               const SizedBox(height: RevericSpacing.xxs),
               Text(
                 spec.subtitle!,
-                style: typo.uiSmall.copyWith(color: colors.textSecondary),
+                style: typo.uiSmall.copyWith(color: palette.inkSecondary),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -1407,7 +1412,7 @@ class _EntryCard extends StatelessWidget {
             Text(
               spec.hint,
               style: typo.uiSmall.copyWith(
-                color: colors.textMuted,
+                color: palette.muted,
                 height: 1.5,
               ),
               maxLines: 2,
@@ -1420,7 +1425,7 @@ class _EntryCard extends StatelessWidget {
                 width: 28,
                 height: 28,
                 decoration: BoxDecoration(
-                  color: colors.surface.withValues(alpha: 0.85),
+                  color: palette.iconBackground,
                   shape: BoxShape.circle,
                 ),
                 alignment: Alignment.center,
@@ -1509,8 +1514,8 @@ class _FlowProgressCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = RevericTheme.colorsOf(context);
     final typo = RevericTheme.typographyOf(context);
+    final palette = OverviewPalette.of(context);
     final stage = _resolveStage();
     final bodyChapters = chapters.where((chapter) => !chapter.isVolume).toList();
     final written = bodyChapters
@@ -1528,11 +1533,12 @@ class _FlowProgressCard extends StatelessWidget {
     ];
 
     return RevericElevatedCard(
-      fallback: colors.surfaceContainerHigh,
+      fallback: palette.card,
+      borderColor: palette.line,
       clipBehavior: Clip.antiAlias,
       gradientColors: (fill, active) => [
-        fill,
-        colors.accentWarm.withValues(alpha: active ? 0.06 : 0.08),
+        palette.card,
+        palette.card,
       ],
       child: Padding(
         padding: const EdgeInsets.all(RevericSpacing.x4l),
@@ -1544,12 +1550,12 @@ class _FlowProgressCard extends StatelessWidget {
                 RevericIcon(
                   RevericIcons.auto_awesome_outlined,
                   size: 18,
-                  color: colors.accentWarm,
+                  color: palette.primary,
                 ),
                 const SizedBox(width: RevericSpacing.sm),
                 Text(
                   context.t(LocaleKeys.flowTitle),
-                  style: typo.uiSemibold.copyWith(color: colors.accentWarm),
+                  style: typo.uiSemibold.copyWith(color: palette.ink),
                 ),
                 const SizedBox(width: RevericSpacing.md),
                 Expanded(
@@ -1563,20 +1569,31 @@ class _FlowProgressCard extends StatelessWidget {
                         'chapters': '${written.length}',
                       },
                     ),
-                    style: typo.uiSmall.copyWith(color: colors.textMuted),
+                    style: typo.uiSmall.copyWith(color: palette.muted),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 const SizedBox(width: RevericSpacing.sm),
-                RevericButton.text(
-                  label:
-                      '${context.t(LocaleKeys.workspaceSkeletonBoardTitle)} ›',
-                  size: RevericButtonSize.compact,
+                TextButton(
                   onPressed: () => showDialog<void>(
                     context: context,
                     builder: (_) => SkeletonBoardPage(
                       chapters: chapters,
                       goal: goal,
+                    ),
+                  ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: palette.primary,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: RevericSpacing.sm,
+                    ),
+                    minimumSize: const Size(0, 30),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: Text(
+                    '${context.t(LocaleKeys.workspaceSkeletonBoardTitle)} ›',
+                    style: typo.uiSmallSemibold.copyWith(
+                      color: palette.primary,
                     ),
                   ),
                 ),
@@ -1607,35 +1624,65 @@ class _FlowProgressCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: RevericSpacing.x3l),
-            Text(
-              stage == -1
-                  ? context.t(LocaleKeys.flowNextTitlePublish)
-                  : _nextTitle(context, stage, written.length),
-              style: typo.heading2.copyWith(color: colors.textPrimary),
-            ),
-            const SizedBox(height: RevericSpacing.sm),
-            Text(
-              stage == -1
-                  ? context.t(LocaleKeys.flowNextDescPublish)
-                  : _nextDesc(context, stage),
-              style: typo.body.copyWith(color: colors.textSecondary),
-            ),
-            const SizedBox(height: RevericSpacing.md),
-            // 分层改造（P0）：整页只允许一个黑底主按钮，它属于「继续写作」hero。
-            // 这一站的动作降级为文字链（L3：动词 + 箭头），避免一屏两个实心按钮
-            // 让作者不知道先点哪个。
-            Align(
-              alignment: Alignment.centerLeft,
-              child: RevericButton.text(
-                label:
-                    '${stage == -1 ? context.t(LocaleKeys.flowActionPublish) : _nextActionLabel(context, stage)} ›',
-                size: RevericButtonSize.compact,
-                onPressed: () =>
-                    onSelectionChanged(WorkspaceSelection(section: _nextSection(stage))),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(RevericSpacing.x3l),
+              decoration: BoxDecoration(
+                color: palette.amberSoft,
+                borderRadius: BorderRadius.circular(RevericRadius.medium),
+                border: Border(
+                  left: BorderSide(color: palette.amber, width: 3),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    stage == -1
+                        ? context.t(LocaleKeys.flowNextTitlePublish)
+                        : _nextTitle(context, stage, written.length),
+                    style: palette.serifTitle(
+                      typo.heading2.copyWith(color: palette.ink),
+                    ),
+                  ),
+                  const SizedBox(height: RevericSpacing.sm),
+                  Text(
+                    stage == -1
+                        ? context.t(LocaleKeys.flowNextDescPublish)
+                        : _nextDesc(context, stage),
+                    style: typo.bodySmall.copyWith(color: palette.inkSecondary),
+                  ),
+                  const SizedBox(height: RevericSpacing.md),
+                  // 分层改造（P0）：整页只允许一个黑底主按钮，它属于「继续写作」hero。
+                  // 这一站的动作降级为文字链（L3：动词 + 箭头），避免一屏两个实心按钮
+                  // 让作者不知道先点哪个。
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: () => onSelectionChanged(
+                        WorkspaceSelection(section: _nextSection(stage)),
+                      ),
+                      style: TextButton.styleFrom(
+                        foregroundColor: palette.primary,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: RevericSpacing.sm,
+                        ),
+                        minimumSize: const Size(0, 30),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text(
+                        '${stage == -1 ? context.t(LocaleKeys.flowActionPublish) : _nextActionLabel(context, stage)} ›',
+                        style: typo.uiSmallSemibold.copyWith(
+                          color: palette.primary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: RevericSpacing.x3l),
-            Container(height: 1, color: colors.borderSubtle),
+            Container(height: 1, color: palette.line),
             const SizedBox(height: RevericSpacing.x2l),
             _buildGapChecklist(context, bodyChapters),
           ],
@@ -1972,64 +2019,155 @@ class _ToolRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = RevericTheme.colorsOf(context);
     final typo = RevericTheme.typographyOf(context);
+    final palette = OverviewPalette.of(context);
     final current = goal;
     final canPlan = current != null &&
         current.isUsable &&
         chaptersWithOutline < current.chapters &&
         onPlanChapters != null;
 
-    final links = <Widget>[
+    final actions = <_ToolAction>[
       if (onEditGoal != null)
-        RevericButton.text(
-          label: context.t(LocaleKeys.flowToolsGoal),
-          size: RevericButtonSize.compact,
-          onPressed: onEditGoal,
+        _ToolAction(
+          icon: RevericIcons.outlined_flag,
+          title: context.t(LocaleKeys.flowToolsGoal),
+          description: context.t(LocaleKeys.flowToolsGoalDesc),
+          onTap: onEditGoal!,
         ),
       if (onEditStyle != null)
-        RevericButton.text(
-          label: context.t(LocaleKeys.flowToolsStyle),
-          size: RevericButtonSize.compact,
-          onPressed: onEditStyle,
+        _ToolAction(
+          icon: RevericIcons.palette_outlined,
+          title: context.t(LocaleKeys.flowToolsStyle),
+          description: context.t(LocaleKeys.flowToolsStyleDesc),
+          onTap: onEditStyle!,
         ),
       if (canPlan)
-        RevericButton.text(
-          label: context.t(
+        _ToolAction(
+          icon: RevericIcons.edit_note_outlined,
+          title: context.t(
             LocaleKeys.flowToolsPlan,
             namedArgs: {'chapters': '${current.chapters}'},
           ),
-          size: RevericButtonSize.compact,
-          onPressed: onPlanChapters,
+          description: context.t(LocaleKeys.flowToolsPlanDesc),
+          onTap: onPlanChapters!,
         ),
       if (onKickoff != null)
-        RevericButton.text(
-          label: context.t(LocaleKeys.flowToolsKickoff),
-          size: RevericButtonSize.compact,
-          onPressed: onKickoff,
+        _ToolAction(
+          icon: RevericIcons.auto_awesome_outlined,
+          title: context.t(LocaleKeys.flowToolsKickoff),
+          description: context.t(LocaleKeys.flowToolsKickoffDesc),
+          onTap: onKickoff!,
         ),
     ];
 
-    if (links.isEmpty) {
+    if (actions.isEmpty) {
       return const SizedBox.shrink();
     }
 
-    return Container(
-      padding: const EdgeInsets.only(top: RevericSpacing.md),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: colors.borderSubtle)),
-      ),
-      child: Wrap(
-        spacing: RevericSpacing.lg,
-        runSpacing: RevericSpacing.xs,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text(
-            context.t(LocaleKeys.flowToolsLabel),
-            style: typo.uiSmall.copyWith(color: colors.textMuted),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          context.t(LocaleKeys.flowToolsLabel),
+          style: typo.heading2.copyWith(color: palette.ink),
+        ),
+        const SizedBox(height: RevericSpacing.lg),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            const minCardWidth = 220.0;
+            const spacing = RevericSpacing.md;
+            final columns =
+                (constraints.maxWidth / (minCardWidth + spacing)).floor().clamp(1, 4);
+            final cardWidth =
+                (constraints.maxWidth - (columns - 1) * spacing) / columns;
+            return Wrap(
+              spacing: spacing,
+              runSpacing: spacing,
+              children: [
+                for (final action in actions)
+                  SizedBox(
+                    width: cardWidth,
+                    child: _ToolCard(action: action),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _ToolAction {
+  const _ToolAction({
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.onTap,
+  });
+
+  final String icon;
+  final String title;
+  final String description;
+  final VoidCallback onTap;
+}
+
+class _ToolCard extends StatelessWidget {
+  const _ToolCard({required this.action});
+
+  final _ToolAction action;
+
+  @override
+  Widget build(BuildContext context) {
+    final typo = RevericTheme.typographyOf(context);
+    final palette = OverviewPalette.of(context);
+
+    return Material(
+      color: palette.card,
+      borderRadius: BorderRadius.circular(RevericRadius.card),
+      child: InkWell(
+        onTap: action.onTap,
+        borderRadius: BorderRadius.circular(RevericRadius.card),
+        child: Container(
+          padding: const EdgeInsets.all(RevericSpacing.x3l),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(RevericRadius.card),
+            border: Border.all(color: palette.line),
           ),
-          ...links,
-        ],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: palette.primarySoft,
+                  borderRadius: BorderRadius.circular(RevericRadius.large),
+                ),
+                alignment: Alignment.center,
+                child: RevericIcon(
+                  action.icon,
+                  size: 18,
+                  color: palette.primary,
+                ),
+              ),
+              const SizedBox(height: RevericSpacing.md),
+              Text(
+                action.title,
+                style: typo.uiSemibold.copyWith(color: palette.ink),
+              ),
+              const SizedBox(height: RevericSpacing.xxs),
+              Text(
+                action.description,
+                style: typo.uiSmall.copyWith(
+                  color: palette.muted,
+                  height: 1.5,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -2052,11 +2190,12 @@ class _GoalRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = RevericTheme.colorsOf(context);
     final typo = RevericTheme.typographyOf(context);
+    final palette = OverviewPalette.of(context);
     final current = goal;
+    final unset = current == null || !current.isUsable;
 
-    final text = current == null || !current.isUsable
+    final text = unset
         ? context.t(LocaleKeys.flowGoalUnset)
         : context.t(
             LocaleKeys.flowGoal,
@@ -2068,20 +2207,32 @@ class _GoalRow extends StatelessWidget {
             },
           );
 
-    // 分层改造（P0）：目标只在这里"读一次"，改目标/文风/排章三个动作
-    // 统一收在页尾工具行，不在进度卡里和主行动抢注意力。
-    return Row(
-      children: [
-        RevericIcon(RevericIcons.outlined_flag, size: 14, color: colors.textMuted),
-        const SizedBox(width: RevericSpacing.xs),
-        Expanded(
-          child: Text(
-            text,
-            style: typo.uiSmall.copyWith(color: colors.textMuted),
-            overflow: TextOverflow.ellipsis,
-          ),
+    final noteColor = unset ? palette.amber : palette.muted;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: RevericSpacing.md,
+        vertical: RevericSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: unset ? palette.amberSoft : palette.iconBackground,
+        borderRadius: BorderRadius.circular(RevericRadius.small),
+        border: Border(
+          left: BorderSide(color: noteColor, width: 3),
         ),
-      ],
+      ),
+      child: Row(
+        children: [
+          RevericIcon(RevericIcons.outlined_flag, size: 14, color: noteColor),
+          const SizedBox(width: RevericSpacing.xs),
+          Expanded(
+            child: Text(
+              text,
+              style: typo.uiSmall.copyWith(color: noteColor),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -2102,13 +2253,28 @@ class _StagePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = RevericTheme.colorsOf(context);
     final typo = RevericTheme.typographyOf(context);
-    final accent = current
-        ? colors.accentWarm
+    final palette = OverviewPalette.of(context);
+    final background = current
+        ? palette.accentSoft
         : done
-        ? colors.additionBorder
-        : colors.textMuted;
+        ? palette.successSoft
+        : Colors.transparent;
+    final borderColor = current
+        ? palette.accentLine
+        : done
+        ? palette.successLine
+        : Colors.transparent;
+    final foreground = current
+        ? palette.accentStrong
+        : done
+        ? palette.inkSecondary
+        : palette.muted;
+    final iconColor = current
+        ? palette.accent
+        : done
+        ? palette.success
+        : palette.muted;
 
     return Container(
       padding: const EdgeInsets.symmetric(
@@ -2116,29 +2282,27 @@ class _StagePill extends StatelessWidget {
         vertical: RevericSpacing.xxs,
       ),
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: current ? 0.12 : 0.06),
+        color: background,
         borderRadius: BorderRadius.circular(RevericRadius.full),
-        border: Border.all(color: accent.withValues(alpha: current ? 0.4 : 0.2)),
+        border: Border.all(color: borderColor),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (done)
-            RevericIcon(RevericIcons.check_circle, size: 12, color: accent)
+            RevericIcon(RevericIcons.check_circle, size: 12, color: iconColor)
           else
             Text(
               '$index',
               style: typo.uiSmall.copyWith(
-                color: accent,
+                color: foreground,
                 fontWeight: FontWeight.w600,
               ),
             ),
           const SizedBox(width: RevericSpacing.xs),
           Text(
             label,
-            style: typo.uiSmall.copyWith(
-              color: current ? colors.textPrimary : accent,
-            ),
+            style: typo.uiSmall.copyWith(color: foreground),
           ),
         ],
       ),
@@ -2166,6 +2330,7 @@ class _GapChecklistState extends State<_GapChecklist> {
   Widget build(BuildContext context) {
     final colors = RevericTheme.colorsOf(context);
     final typo = RevericTheme.typographyOf(context);
+    final palette = OverviewPalette.of(context);
     final count = widget.rows.length;
 
     if (count == 0) {
@@ -2174,13 +2339,13 @@ class _GapChecklistState extends State<_GapChecklist> {
           RevericIcon(
             RevericIcons.check_circle,
             size: 14,
-            color: colors.additionBorder,
+            color: palette.success,
           ),
           const SizedBox(width: RevericSpacing.sm),
           Expanded(
             child: Text(
               context.t(LocaleKeys.flowGapReady),
-              style: typo.uiSmall.copyWith(color: colors.textMuted),
+              style: typo.uiSmall.copyWith(color: palette.muted),
             ),
           ),
         ],
@@ -2201,7 +2366,7 @@ class _GapChecklistState extends State<_GapChecklist> {
                 RevericIcon(
                   RevericIcons.error_outline,
                   size: 14,
-                  color: colors.accentWarm,
+                  color: palette.amber,
                 ),
                 const SizedBox(width: RevericSpacing.sm),
                 Text(
@@ -2209,7 +2374,7 @@ class _GapChecklistState extends State<_GapChecklist> {
                     LocaleKeys.flowGapCollapsed,
                     namedArgs: {'count': '$count'},
                   ),
-                  style: typo.uiSmall.copyWith(color: colors.textSecondary),
+                  style: typo.uiSmall.copyWith(color: palette.inkSecondary),
                 ),
                 const SizedBox(width: RevericSpacing.xs),
                 RevericIcon(
@@ -2246,8 +2411,8 @@ class _GapRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = RevericTheme.colorsOf(context);
     final typo = RevericTheme.typographyOf(context);
+    final palette = OverviewPalette.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: RevericSpacing.xs),
       child: Row(
@@ -2257,7 +2422,7 @@ class _GapRow extends StatelessWidget {
             width: 5,
             height: 5,
             decoration: BoxDecoration(
-              color: colors.accentWarm,
+              color: palette.amber,
               shape: BoxShape.circle,
             ),
           ),
@@ -2265,7 +2430,7 @@ class _GapRow extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: typo.uiSmall.copyWith(color: colors.textSecondary),
+              style: typo.uiSmall.copyWith(color: palette.inkSecondary),
             ),
           ),
           if (actionLabel != null && onAction != null)
@@ -2278,7 +2443,7 @@ class _GapRow extends StatelessWidget {
               ),
               child: Text(
                 actionLabel!,
-                style: typo.uiSmall.copyWith(color: colors.accentWarm),
+                style: typo.uiSmall.copyWith(color: palette.primary),
               ),
             ),
         ],

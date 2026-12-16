@@ -49,6 +49,11 @@ final productionImageInvokeProvider = Provider<ProductionImageInvoke>((ref) {
       request.size,
       references: request.references.length,
     );
+    if (request.maskAssetId != null &&
+        (!capabilities.supportsMaskRedraw ||
+            request.references.isEmpty)) {
+      throw const FormatException('Unsupported image mask request');
+    }
     final context = ImageOutputContext(provider, taskId: taskId);
     final unlink = cancellation.onCancel(context.cancel);
     try {
@@ -70,6 +75,29 @@ final productionImageInvokeProvider = Provider<ProductionImageInvoke>((ref) {
         taskId: taskId,
         cancellation: cancellation,
       );
+      PreparedImageReference? mask;
+      if (request.maskAssetId case final maskId?) {
+        final asset = await database.assetDao.getAsset(maskId);
+        final path = RevericPaths.resolveStored(asset?.path);
+        if (asset == null || path == null) {
+          throw StateError('Image mask $maskId missing');
+        }
+        final preparedMask = await referenceStorage.prepareImages(
+          [
+            (
+              ProductionImageReference(assetId: maskId),
+              File(path),
+              asset.mimeType ?? 'image/png',
+            ),
+          ],
+          provider: provider,
+          transport: capabilities.referenceTransport,
+          files: context.inputScope,
+          taskId: taskId,
+          cancellation: cancellation,
+        );
+        mask = PreparedImageReference.fromJson(preparedMask.first);
+      }
       final input = SubmitImageInput(
         prompt: request.prompt,
         modelId: request.modelId,
@@ -78,6 +106,7 @@ final productionImageInvokeProvider = Provider<ProductionImageInvoke>((ref) {
         resolution: request.resolution,
         complexity: request.complexity,
         references: prepared.map(PreparedImageReference.fromJson).toList(),
+        mask: mask,
         defaults: defaults,
       );
       return await AiImageGenerationService(

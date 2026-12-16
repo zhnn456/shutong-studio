@@ -94,12 +94,16 @@ class SubmitImageInput {
     this.aspectRatio,
     this.resolution,
     this.references = const [],
+    this.mask,
     this.defaults = const {},
   });
   final String prompt, modelId;
   String get model => modelId;
   final String? size, quality, complexity, aspectRatio, resolution;
   final List<PreparedImageReference> references;
+
+  /// 局部重绘蒙版：PNG 带 alpha，透明区域为需要重绘的部分（OpenAI Images edit 协议）。
+  final PreparedImageReference? mask;
   final Map<String, dynamic> defaults;
   ImageRequestDefaults get nativeDefaults =>
       ImageRequestDefaults.fromJson(defaults);
@@ -115,5 +119,6 @@ class SubmitImageInput {
       'defaults': defaults,
     },
     'references': references.map((value) => value.toJson()).toList(),
+    if (mask != null) 'mask': mask!.toJson(),
   };
 }

@@ -32,6 +32,32 @@ class ProductionPromptController extends TextEditingController {
   /// Visible text remains readable while the user is typing an incomplete tag.
   String get plainText =>
       text.split('').map((c) => _references[c]?.label ?? c).join();
+  /// AI 提示词优化「采用」前的文本，供撤销回填。
+  String? _assistantUndo;
+
+  /// 只有用户点「采用」才回填；记录原文本用于撤销。
+  void applyAssistantPrompt(String source) {
+    _assistantUndo = this.source;
+    final encoded = encode(source);
+    value = TextEditingValue(
+      text: encoded,
+      selection: TextSelection.collapsed(offset: encoded.length),
+    );
+  }
+
+  /// 撤销最近一次 AI 回填；没有可撤销内容时返回 false。
+  bool undoAssistantPrompt() {
+    final previous = _assistantUndo;
+    if (previous == null) return false;
+    _assistantUndo = null;
+    final encoded = encode(previous);
+    value = TextEditingValue(
+      text: encoded,
+      selection: TextSelection.collapsed(offset: encoded.length),
+    );
+    return true;
+  }
+
   void insertReference(String id, String label) {
     final selection = this.selection;
     final start = selection.isValid ? selection.start : text.length;

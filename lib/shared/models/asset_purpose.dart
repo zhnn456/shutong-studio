@@ -23,6 +23,7 @@ enum AssetPurpose {
   production_generated('production.generated'),
   production_video_tool('production.video_tool'),
   production_output('production.output'),
+  production_image_edit('production.image_edit'),
   editing_upload('editing.upload');
 
   const AssetPurpose(this.value);

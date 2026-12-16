@@ -38,6 +38,7 @@ import '../../../shared/logger/app_logger.dart';
 import '../../../shared/models/director/document.dart';
 export '../../../shared/models/production/group_layout.dart'
     show productionAspect;
+import '../../../shared/models/production/media_versions.dart';
 import '../../../shared/models/storyboard/prompt.dart';
 import '../../../shared/providers/production_media.dart';
 import '../../../shared/services/director/file_output.dart';
@@ -578,6 +579,12 @@ class _NodeHeader extends StatelessWidget {
       color: colors.textMuted,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
+    final versionNumber = mediaVersionDisplayNumber(
+      node.row.metadata,
+      assetId:
+          clip?.adoptedAssetId ??
+          (node.row.type == canvasNodeTypeMedia ? node.row.refId : null),
+    );
     return Align(
       alignment: Alignment.topLeft,
       child: Row(
@@ -605,6 +612,24 @@ class _NodeHeader extends StatelessWidget {
               )
             else if (segmentLabel == null)
               Text(context.t(type), maxLines: 1, style: muted),
+            if (versionNumber != null) ...[
+              const SizedBox(width: RevericSpacing.xxs),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                decoration: BoxDecoration(
+                  color: colors.surfaceDim,
+                  borderRadius: BorderRadius.circular(RevericRadius.small),
+                  border: Border.all(color: colors.borderSubtle),
+                ),
+                child: Text(
+                  'V$versionNumber',
+                  style: typo.uiTiny.copyWith(
+                    color: colors.textSecondary,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ],
             ?certification,
           ],
         ],

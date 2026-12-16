@@ -14,6 +14,7 @@ import '../../logger/app_logger.dart';
 import '../../models/generation/task.dart';
 import '../../models/ai_provider.dart';
 import '../../models/image/channels.dart' show imageComplexityFor;
+import '../../models/production/image_edit.dart';
 import '../../models/production/image_request.dart';
 import '../../models/production/view_presets.dart';
 import '../../models/storyboard/prompt.dart';
@@ -128,6 +129,20 @@ class ProductionImageGenerateOrchestrator {
     final style = await service.effectiveStyle(clip);
     final prompt = style?.assemble(text) ?? text;
     final capabilities = ProductionImageCapabilities(provider, modelId);
+    // 局部重绘：仅当渠道确实支持 mask 时把当前采用图作为第一张参考，并把蒙版一起提交。
+    String? activeMask;
+    final maskAssetId = maskRedrawAssetId(node.metadata);
+    if (maskAssetId != null && capabilities.supportsMaskRedraw) {
+      final sourceId = clip.adoptedAssetId;
+      if (sourceId == null) {
+        _logPreviewRejection(clip, provider, 'mask_source_missing');
+        throw const StoryboardException('invalid_config');
+      }
+      final sourceAsset = await service.requireAsset(sourceId, type: 'image');
+      await service.requireAsset(maskAssetId, type: 'image');
+      references.insert(0, ProductionImageReference(assetId: sourceAsset.id));
+      activeMask = maskAssetId;
+    }
     try {
       capabilities.validate(
         prompt: prompt,
@@ -165,6 +180,7 @@ class ProductionImageGenerateOrchestrator {
         size: capabilities.size(clip.ratio, clip.resolution),
         complexity: imageComplexityFor(provider, modelId, preset.complexity),
         references: references,
+        maskAssetId: activeMask,
         capabilities: capabilities.effectiveCapabilities,
         requestDefaults:
             resolveImageModel(provider, modelId)?.rawDefaults ?? {},

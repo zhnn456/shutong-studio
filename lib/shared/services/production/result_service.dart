@@ -10,6 +10,7 @@ import 'package:drift/drift.dart';
 import '../../database/app_database.dart' as app;
 import '../../database/novel_content_database.dart';
 import '../../logger/app_logger.dart';
+import '../../models/production/media_versions.dart' show MediaVersionSource;
 import '../storyboard/service.dart';
 import 'canvas_service.dart';
 
@@ -194,6 +195,15 @@ class ProductionResultService {
           updatedAt: Value(DateTime.now()),
         ),
       );
+      final node = await service.nodeForClip(shot.id);
+      if (node != null) {
+        await service.recordAdoptedVersion(
+          node,
+          shot,
+          asset.id,
+          MediaVersionSource.generate,
+        );
+      }
     }
   });
 

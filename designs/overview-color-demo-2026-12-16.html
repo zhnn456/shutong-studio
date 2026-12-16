@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>妙手偶得 · 概览页配色方案</title>
+  <style>
+    :root {
+      --page: #f4f2ee;
+      --canvas: #f7f5f1;
+      --surface: #ffffff;
+      --surface-2: #faf9f7;
+      --surface-3: #f1efea;
+      --line: #e7e3dc;
+      --line-strong: #d6d1c7;
+      --ink: #211d19;
+      --ink-2: #57504a;
+      --muted: #8a8178;
+      --faint: #b6ada3;
+
+      --primary: #8a5a44;
+      --primary-strong: #744936;
+      --primary-soft: #f4ece5;
+      --primary-line: #e4d2c4;
+      --accent: #0f766e;
+      --accent-strong: #115e59;
+      --accent-soft: #ecfdf5;
+      --accent-line: #99f6e4;
+
+      --violet: #6d28d9;
+      --violet-soft: #f3efff;
+      --violet-line: #ddd6fe;
+      --amber: #b45309;
+      --amber-soft: #fff8eb;
+      --amber-line: #fde68a;
+      --rose: #be123c;
+      --rose-soft: #fff1f2;
+      --rose-line: #fecdd3;
+      --green: #15803d;
+      --green-soft: #f0fdf4;
+      --green-line: #bbf7d0;
+
+      --hero: #fff8ee;
+      --hero-2: #f3e3cf;
+      --hero-text: #2b211b;
+      --hero-muted: #806b58;
+      --hero-line: #ead8c2;
+
+      --shadow: 0 1px 2px rgba(40,32,24,.05), 0 10px 28px rgba(40,32,24,.06);
+      --radius: 16px;
+      --radius-sm: 10px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --serif: "Noto Serif SC", "Songti SC", "SimSun", serif;
+    }
+
+    body[data-theme="old"] {
+      --page: #eef0ee;
+      --canvas: #f3f4f2;
+      --surface: #f7f8f7;
+      --surface-2: #e9ebe8;
+      --surface-3: #dfe2de;
+      --line: #e2e5e1;
+      --line-strong: #d2d6d1;
+      --ink: #202421;
+      --ink-2: #4b514d;
+      --muted: #7b827d;
+      --faint: #a7ada8;
+      --primary: #111412;
+      --primary-soft: #e4e7e3;
+      --accent: #52605a;
+      --accent-strong: #39443f;
+      --accent-soft: #e8ece9;
+      --accent-line: #d2d8d4;
+      --violet: #52605a;
+      --violet-soft: #e8ece9;
+      --violet-line: #d2d8d4;
+      --amber: #52605a;
+      --amber-soft: #e8ece9;
+      --amber-line: #d2d8d4;
+      --rose: #52605a;
+      --rose-soft: #e8ece9;
+      --rose-line: #d2d8d4;
+      --green: #52605a;
+      --green-soft: #e8ece9;
+      --green-line: #d2d8d4;
+      --hero: #d9dcd8;
+      --hero-2: #c9cec9;
+      --hero-text: #1f2421;
+      --hero-muted: #5d6660;
+      --hero-line: rgba(0,0,0,.08);
+      --shadow: none;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      background: var(--page);
+      color: var(--ink);
+      font-family: var(--font);
+      font-size: 14px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    button { font: inherit; }
+    .page { width: min(1280px, calc(100% - 40px)); margin: 0 auto; padding: 28px 0 56px; }
+
+    .toolbar {
+      display: flex; align-items: center; gap: 14px; margin-bottom: 18px;
+    }
+    .toolbar h1 { margin: 0; font-size: 22px; letter-spacing: -.3px; }
+    .toolbar p { margin: 3px 0 0; color: var(--muted); font-size: 13px; }
+    .toolbar .spacer { flex: 1; }
+    .switch {
+      display: inline-flex; padding: 4px; border: 1px solid var(--line);
+      background: var(--surface); border-radius: 999px;
+    }
+    .switch button {
+      border: 0; background: transparent; color: var(--muted);
+      padding: 7px 14px; border-radius: 999px; cursor: pointer; font-weight: 700;
+    }
+    .switch button.active { background: var(--primary); color: #fff; }
+    body[data-theme="old"] .switch button.active { color: #fff; }
+
+    .frame {
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: var(--canvas);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .mock { padding: 28px 34px 30px; }
+
+    .book-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 20px; }
+    .book-title { font-family: var(--serif); font-size: 30px; line-height: 1.15; font-weight: 800; letter-spacing: -.5px; }
+    .icon-btn {
+      width: 28px; height: 28px; border: 0; background: transparent; color: var(--muted);
+      border-radius: 8px; display: grid; place-items: center; cursor: pointer;
+    }
+    .icon-btn:hover { background: var(--surface-3); color: var(--ink); }
+    .edit-tag {
+      display: inline-flex; align-items: center; gap: 5px; color: var(--muted);
+      font-size: 13px; padding: 4px 8px; border-radius: 8px;
+    }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 6px; margin-top: 9px;
+      padding: 4px 10px; border-radius: 999px; background: var(--surface-3);
+      color: var(--ink-2); font-size: 12px; font-weight: 700;
+    }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+    .book-tags { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .book-tag {
+      padding: 3px 10px; border-radius: 999px; background: var(--surface);
+      border: 1px solid var(--line); color: var(--ink-2); font-size: 12px;
+    }
+
+    .hero {
+      position: relative; overflow: hidden;
+      border-radius: var(--radius);
+      background: linear-gradient(135deg, var(--hero) 0%, var(--hero-2) 100%);
+      color: var(--hero-text);
+      padding: 26px 30px 24px;
+      margin-bottom: 16px;
+      border: 1px solid var(--hero-line);
+    }
+    .hero::after {
+      content: "120";
+      position: absolute; right: 34px; top: 50%; transform: translateY(-50%);
+      font-family: var(--serif); font-size: 118px; line-height: 1; font-weight: 900;
+      color: rgba(138,90,68,.08); letter-spacing: -8px; pointer-events: none;
+    }
+    body[data-theme="old"] .hero::after { color: rgba(0,0,0,.055); }
+    .hero-kicker { display: flex; align-items: center; gap: 8px; color: var(--hero-muted); font-size: 13px; font-weight: 700; }
+    .hero-kicker svg { width: 16px; height: 16px; }
+    .hero-last { margin-top: 14px; color: var(--hero-muted); font-size: 13px; }
+    .hero-title { margin: 5px 0 7px; font-family: var(--serif); font-size: 25px; line-height: 1.35; font-weight: 800; }
+    .hero-desc { color: var(--hero-muted); margin: 0 0 18px; }
+    .hero-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; position: relative; z-index: 1; }
+    .btn {
+      height: 36px; padding: 0 15px; border-radius: 10px; border: 1px solid transparent;
+      display: inline-flex; align-items: center; gap: 7px; cursor: pointer; font-weight: 750;
+    }
+    .btn svg { width: 15px; height: 15px; }
+    .btn-primary { background: var(--primary); color: #fff; box-shadow: 0 6px 16px rgba(122,82,58,.16); }
+    .btn-primary:hover { background: var(--primary-strong); }
+    .btn-ghost { background: rgba(255,255,255,.62); border-color: #e4d0b8; color: #6e5540; }
+    .btn-ghost:hover { background: #fff; border-color: #d6b99c; }
+    body[data-theme="old"] .btn-primary { background: #111412; color: #fff; box-shadow: none; }
+    body[data-theme="old"] .btn-ghost { background: rgba(0,0,0,.04); border-color: var(--line); color: var(--ink); }
+
+    .panel {
+      background: var(--surface); border: 1px solid var(--line);
+      border-radius: var(--radius); padding: 20px 22px; margin-bottom: 16px;
+    }
+    .panel-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .panel-title { font-size: 16px; font-weight: 850; }
+    .panel-meta { color: var(--muted); font-size: 12.5px; }
+    .panel-link { margin-left: auto; color: var(--accent); font-weight: 750; text-decoration: none; font-size: 13px; }
+    body[data-theme="old"] .panel-link { color: var(--ink-2); }
+    .goal-note {
+      display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; margin-bottom: 13px;
+    }
+    .steps { display: flex; align-items: center; gap: 0; margin: 12px 0 18px; flex-wrap: wrap; }
+    .step { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: 999px; font-size: 12.5px; color: var(--muted); }
+    .step i {
+      width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+      background: var(--surface-3); color: var(--muted); font-style: normal; font-size: 11px; font-weight: 850;
+    }
+    .step.done { color: var(--ink-2); }
+    .step.done i { background: var(--green-soft); color: var(--green); }
+    .step.current { background: var(--accent-soft); color: var(--accent-strong); font-weight: 850; }
+    .step.current i { background: var(--accent); color: #fff; }
+    .step-line { width: 22px; height: 1px; background: var(--line-strong); margin: 0 3px; }
+
+    .next-box {
+      border: 1px solid var(--line); border-left: 4px solid var(--accent);
+      background: var(--surface-2); border-radius: 12px; padding: 15px 17px;
+    }
+    .next-title { font-family: var(--serif); font-size: 20px; font-weight: 850; margin-bottom: 5px; }
+    .next-desc { color: var(--ink-2); margin: 0 0 10px; }
+    .text-link { color: var(--accent); font-weight: 800; text-decoration: none; }
+    body[data-theme="old"] .text-link { color: var(--ink); }
+    .next-foot { display: flex; align-items: center; gap: 8px; margin-top: 14px; padding-top: 13px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; }
+
+    .section-title { font-size: 18px; font-weight: 850; margin: 22px 0 12px; }
+    .library { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .lib-card {
+      position: relative; text-align: left; min-height: 154px;
+      background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+      padding: 17px 17px 15px; cursor: pointer; transition: transform .16s, border-color .16s, box-shadow .16s;
+    }
+    .lib-card:hover { transform: translateY(-2px); border-color: var(--line-strong); box-shadow: var(--shadow); }
+    .lib-icon {
+      width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; margin-bottom: 13px;
+      background: var(--surface-3); color: var(--ink-2);
+    }
+    .lib-icon svg { width: 18px; height: 18px; }
+    body[data-theme="old"] .lib-icon { background: var(--surface-3); color: var(--ink-2); }
+    .lib-name { font-size: 15px; font-weight: 850; margin-bottom: 5px; }
+    .lib-meta { color: var(--muted); font-size: 12px; margin-bottom: 7px; }
+    .lib-desc { color: var(--ink-2); font-size: 12.5px; line-height: 1.55; }
+    .lib-arrow {
+      position: absolute; right: 14px; bottom: 14px; width: 26px; height: 26px; border-radius: 50%;
+      display: grid; place-items: center; background: var(--surface-3); color: var(--muted);
+    }
+    .lib-arrow svg { width: 13px; height: 13px; }
+
+    .material {
+      margin-top: 12px; display: flex; align-items: center; gap: 10px;
+      background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+      padding: 12px 15px; color: var(--ink-2); font-size: 13px;
+    }
+    .material b { color: var(--ink); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .material .spark { color: var(--accent); }
+    .material .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .quick-tools {
+      margin: 4px 0 18px;
+      padding: 15px 16px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+    }
+    .qt-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
+    .qt-head b { font-size: 14px; font-weight: 850; }
+    .qt-head span { color: var(--muted); font-size: 12.5px; }
+    .qt-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .qt-card {
+      display: flex; align-items: center; gap: 11px; text-align: left;
+      padding: 12px 13px; border: 1px solid var(--line); border-radius: 12px;
+      background: var(--surface-2); color: var(--ink); cursor: pointer;
+      transition: border-color .16s, background .16s, transform .16s;
+    }
+    .qt-card:hover { transform: translateY(-1px); border-color: var(--line-strong); background: #fff; }
+    .qt-icon {
+      flex: 0 0 34px; width: 34px; height: 34px; border-radius: 10px;
+      display: grid; place-items: center; background: var(--surface-3); color: var(--ink-2);
+    }
+    .qt-icon svg { width: 17px; height: 17px; }
+    .qt-text { min-width: 0; }
+    .qt-text b { display: block; font-size: 13px; font-weight: 850; line-height: 1.35; }
+    .qt-text small { display: block; margin-top: 2px; color: var(--muted); font-size: 11.5px; line-height: 1.45; }
+    .qt-card.primary { background: var(--primary-soft); border-color: var(--primary-line); }
+    .qt-card.primary .qt-icon { background: #fff; color: var(--primary); }
+    .qt-card.primary b { color: var(--primary-strong); }
+    body[data-theme="old"] .qt-card.primary { background: var(--surface-2); border-color: var(--line); }
+    body[data-theme="old"] .qt-card.primary .qt-icon { background: var(--surface-3); color: var(--ink-2); }
+    body[data-theme="old"] .qt-card.primary b { color: var(--ink); }
+
+    .rules { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 22px; }
+    .rule { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+    .rule h3 { margin: 0 0 8px; font-size: 14px; }
+    .rule p { margin: 0; color: var(--ink-2); font-size: 12.5px; }
+    .swatches { display: flex; gap: 6px; margin: 12px 0 8px; }
+    .swatch { width: 28px; height: 28px; border-radius: 8px; border: 1px solid rgba(0,0,0,.08); }
+    .token-table { width: 100%; border-collapse: collapse; margin-top: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+    .token-table th, .token-table td { padding: 11px 14px; border-bottom: 1px solid var(--line); text-align: left; font-size: 12.5px; }
+    .token-table th { background: var(--surface-2); color: var(--muted); font-weight: 800; }
+    .token-table tr:last-child td { border-bottom: 0; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: var(--accent-strong); }
+    body[data-theme="old"] code { color: var(--ink-2); }
+
+    @media (max-width: 980px) {
+      .library, .rules, .qt-grid { grid-template-columns: repeat(2, 1fr); }
+      .mock { padding: 22px 18px; }
+      .hero::after { display: none; }
+    }
+  </style>
+</head>
+<body data-theme="new">
+  <main class="page">
+    <div class="toolbar">
+      <div>
+        <h1>概览页配色重规划</h1>
+        <p>核心原则：正文写作是第一焦点；分类色只用于图标和状态，不把整张卡片染成彩色。</p>
+      </div>
+      <div class="spacer"></div>
+      <div class="switch" role="tablist" aria-label="配色对比">
+        <button id="newBtn" class="active" type="button">推荐配色</button>
+        <button id="oldBtn" type="button">当前灰阶</button>
+      </div>
+    </div>
+
+    <section class="frame">
+      <div class="mock">
+        <header class="book-head">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="book-title">孤臣灭国</span>
+              <button class="icon-btn" type="button" aria-label="编辑书名">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              </button>
+              <span class="edit-tag">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg>
+                改编
+              </span>
+            </div>
+            <div class="status-pill"><span class="status-dot"></span><span>创作中</span></div>
+            <div class="book-tags">
+              <span class="book-tag">智斗</span>
+              <span class="book-tag">西域风土</span>
+              <span class="book-tag">贞观朝堂</span>
+              <span class="book-tag">一人灭一国</span>
+            </div>
+          </div>
+        </header>
+
+        <section class="hero">
+          <div class="hero-kicker">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            <span>继续写作</span>
+          </div>
+          <div class="hero-last"><span>你上次写到：</span></div>
+          <h2 class="hero-title">新章节空空如也，从一句话开始吧。</h2>
+          <p class="hero-desc"><span>慢慢写，让故事自然生长。</span></p>
+          <div class="hero-actions">
+            <button class="btn btn-primary" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              <span>继续写第 120 章</span>
+            </button>
+            <button class="btn btn-ghost" type="button"><span>查看大纲</span></button>
+            <button class="btn btn-ghost" type="button"><span>翻看设定</span></button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <span class="panel-title">写作进度</span>
+            <span class="panel-meta"><span>世界观 10 · 角色 10 · 伏笔 0 · 正文 0 章</span></span>
+            <a class="panel-link" href="javascript:void(0)"><span>骨架看板 ›</span></a>
+          </div>
+          <div class="goal-note">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9"/><path d="M3 4v5h5"/></svg>
+            <span>还没设定全书目标（建议先定章节数与每章字数，写作节奏才有依据）</span>
+          </div>
+          <div class="steps">
+            <span class="step done"><i>✓</i><span>立项</span></span>
+            <span class="step done"><i>✓</i><span>世界观</span></span>
+            <span class="step done"><i>✓</i><span>人物</span></span>
+            <span class="step done"><i>✓</i><span>大纲</span></span>
+            <span class="step current"><i>5</i><span>章纲</span></span>
+            <span class="step"><i>6</i><span>正文</span></span>
+            <span class="step"><i>7</i><span>沉淀</span></span>
+          </div>
+
+          <div class="next-box">
+            <div class="next-title">给本章写章纲</div>
+            <p class="next-desc"><span>章节里的大纲字段就是章纲：本章目的、出场人物、冲突、章末钩子。</span></p>
+            <a class="text-link" href="javascript:void(0)"><span>去写章纲 ›</span></a>
+          </div>
+          <div class="next-foot">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            <span>还差 2 项 ›</span>
+          </div>
+        </section>
+
+        <section class="quick-tools" aria-label="写作工具">
+          <div class="qt-head">
+            <b>写作工具</b>
+            <span>先定目标和风格，或直接让 AI 起一版初稿</span>
+          </div>
+          <div class="qt-grid">
+            <button class="qt-card" type="button">
+              <span class="qt-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>
+              </span>
+              <span class="qt-text"><b>更新全书目标</b><small>设置章节数、每章字数和写作节奏</small></span>
+            </button>
+            <button class="qt-card" type="button">
+              <span class="qt-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7v5l3 2"/><path d="M19 3v4h-4"/></svg>
+              </span>
+              <span class="qt-text"><b>写作风格</b><small>统一叙述口吻、节奏和文风偏好</small></span>
+            </button>
+            <button class="qt-card primary" type="button">
+              <span class="qt-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.8 4.7L18.5 9.5 13.8 11.3 12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/></svg>
+              </span>
+              <span class="qt-text"><b>一键起稿</b><small>根据当前章纲生成可修改的初稿</small></span>
+            </button>
+          </div>
+        </section>
+
+        <h3 class="section-title">内容库</h3>
+        <div class="library">
+          <button class="lib-card writing" type="button">
+            <span class="lib-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            </span>
+            <div class="lib-name"><span>正文创作</span></div>
+            <div class="lib-meta"><span>120 章 · 最近：未命名</span></div>
+            <div class="lib-desc"><span>沉浸写作，流转记录故事的每一步。</span></div>
+            <span class="lib-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg></span>
+          </button>
+
+          <button class="lib-card setting" type="button">
+            <span class="lib-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18Z"/></svg>
+            </span>
+            <div class="lib-name"><span>设定</span></div>
+            <div class="lib-meta"><span>10 条 · 最近：世界观手册</span></div>
+            <div class="lib-desc"><span>先约束规则、历史与势力，避免后续冲突。</span></div>
+            <span class="lib-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg></span>
+          </button>
+
+          <button class="lib-card outline" type="button">
+            <span class="lib-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+            </span>
+            <div class="lib-name"><span>大纲与剧情</span></div>
+            <div class="lib-meta"><span>6 条 · 最近：主线：卷三 破城擒王</span></div>
+            <div class="lib-desc"><span>梳理故事脉络，安排冲突与转折。</span></div>
+            <span class="lib-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg></span>
+          </button>
+
+          <button class="lib-card character" type="button">
+            <span class="lib-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+            </span>
+            <div class="lib-name"><span>人物管理</span></div>
+            <div class="lib-meta"><span>10 张 · 0 张是空的</span></div>
+            <div class="lib-desc"><span>塑造立体角色，记录人物关系与成长。</span></div>
+            <span class="lib-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg></span>
+          </button>
+        </div>
+
+        <div class="material">
+          <b><span class="spark">✦</span><span>素材</span></b>
+          <span class="ellipsis">贞观二十一年，从七品小官王玄策三十一人出使天竺。行至中天竺，权臣阿罗那顺篡位，一夜之间劫杀使团。三十一人尽殁，唯他生还。没有人知道那夜发生了什么，也没有人知道一个文官能做什么。他赴吐蕃，借泥婆罗，七千人马破城擒王。可灭一个国，只是谜局的开头。</span>
+          <span>›</span>
+        </div>
+
+      </div>
+    </section>
+
+    <section class="rules">
+      <article class="rule">
+        <h3>1. 主行动用暖纸和赭石强调</h3>
+        <p>“继续写第 120 章”放在暖宣纸色 Hero 中，主按钮用低饱和赭石茶褐；查看大纲、翻看设定降为浅描边按钮，避免黑色块压住页面。</p>
+        <div class="swatches">
+          <span class="swatch" style="background:#fff8ee"></span>
+          <span class="swatch" style="background:#8a5a44"></span>
+          <span class="swatch" style="background:#0f766e"></span>
+        </div>
+      </article>
+      <article class="rule">
+        <h3>2. 流程状态用颜色区分完成与当前</h3>
+        <p>已完成用绿色，当前“章纲”用写作青；未开始保持中性灰。不要把七个步骤全部染成同一种绿色。</p>
+        <div class="swatches">
+          <span class="swatch" style="background:#15803d"></span>
+          <span class="swatch" style="background:#0f766e"></span>
+          <span class="swatch" style="background:#d6d1c7"></span>
+        </div>
+      </article>
+      <article class="rule">
+        <h3>3. 内容库图标保持中性</h3>
+        <p>四张卡片本体和图标都使用同一套灰阶，分类靠标题、说明和位置识别；颜色只留给当前步骤、待办和主操作。</p>
+        <div class="swatches">
+          <span class="swatch" style="background:#f1efea"></span>
+          <span class="swatch" style="background:#57504a"></span>
+          <span class="swatch" style="background:#ffffff"></span>
+        </div>
+      </article>
+      <article class="rule">
+        <h3>4. 风险和下一步用暖色提示</h3>
+        <p>“还没设定全书目标”“还差 2 项”属于待办，用琥珀色左边线和浅底；普通说明仍用灰色，不制造红色告警。</p>
+        <div class="swatches">
+          <span class="swatch" style="background:#b45309"></span>
+          <span class="swatch" style="background:#fff8eb"></span>
+          <span class="swatch" style="background:#fde68a"></span>
+        </div>
+      </article>
+    </section>
+
+    <table class="token-table">
+      <thead>
+        <tr><th>用途</th><th>建议色值</th><th>使用位置</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><span>页面底色</span></td><td><code>#F4F2EE</code></td><td><span>概览页最外层背景，偏暖纸色，减少纯白的冷硬感。</span></td></tr>
+        <tr><td><span>卡片底色</span></td><td><code>#FFFFFF</code></td><td><span>进度卡、内容库卡、素材条。</span></td></tr>
+        <tr><td><span>标题与正文</span></td><td><code>#2B211B</code></td><td><span>页面标题、正文和主要说明文字。</span></td></tr>
+        <tr><td><span>主行动色</span></td><td><code>#8A5A44</code> / <code>#F4ECE5</code></td><td><span>继续写作按钮、关键操作和少量强调。</span></td></tr>
+        <tr><td><span>写作主色</span></td><td><code>#0F766E</code> / <code>#ECFDF5</code></td><td><span>当前步骤、正文创作图标、链接和重点引导。</span></td></tr>
+        <tr><td><span>内容库图标</span></td><td><code>#F1EFEA</code> / <code>#57504A</code></td><td><span>正文、设定、大纲、人物统一中性灰，不做彩色分类。</span></td></tr>
+        <tr><td><span>待办提示</span></td><td><code>#B45309</code> / <code>#FFF8EB</code> / <code>#FDE68A</code></td><td><span>未设目标、还差项目、章纲引导。</span></td></tr>
+        <tr><td><span>完成状态</span></td><td><code>#15803D</code> / <code>#F0FDF4</code></td><td><span>已完成的立项、世界观、人物、大纲步骤。</span></td></tr>
+      </tbody>
+    </table>
+  </main>
+
+  <script>
+    const body = document.body;
+    const newBtn = document.getElementById('newBtn');
+    const oldBtn = document.getElementById('oldBtn');
+    function setTheme(theme) {
+      body.dataset.theme = theme;
+      newBtn.classList.toggle('active', theme === 'new');
+      oldBtn.classList.toggle('active', theme === 'old');
+    }
+    newBtn.addEventListener('click', () => setTheme('new'));
+    oldBtn.addEventListener('click', () => setTheme('old'));
+  </script>
+</body>
+</html>

@@ -42,6 +42,7 @@ import '../../../shared/providers/settings_providers.dart';
 import '../../../shared/providers/video_tasks.dart';
 import '../../../shared/services/production/canvas_service.dart';
 import '../../../shared/services/production/generate_orchestrator.dart';
+import '../../../shared/models/production/prompt_assistant.dart';
 import '../../../shared/services/production/reference_guard.dart';
 import '../../../shared/services/production/ffmpeg_runner.dart'
     show MediaCancellation;
@@ -50,6 +51,7 @@ import '../../../shared/theme/theme.dart';
 import '../canvas/widgets/glass.dart';
 import 'storage_dialog.dart';
 import '../storyboard/edit_form.dart' show ShotField;
+import 'prompt_assistant_panel.dart';
 import 'prompt_controller.dart';
 import 'prompt_preview_button.dart';
 import 'input_preview.dart';
@@ -1157,6 +1159,12 @@ class _ComposerForm extends HookConsumerWidget {
                         footer: false,
                         maxLines: null,
                         onReference: () => productionRun(context, reference),
+                        assistantAction: ProductionPromptAssistantChip(
+                          controller: prompt,
+                          kind: PromptGenerationKind.video,
+                          targetModel: modelSelection?.$2,
+                          targetProtocol: null,
+                        ),
                       ),
                     ),
                   ),

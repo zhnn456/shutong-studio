@@ -61,6 +61,7 @@ class ProductionImageRequest {
     this.complexity,
     this.capabilities,
     this.requestDefaults,
+    this.maskAssetId,
     List<ProductionImageReference> references = const [],
   }) : references = List.unmodifiable(references);
   final String providerId;
@@ -73,6 +74,7 @@ class ProductionImageRequest {
   final String? complexity;
   final ImageModelCapabilities? capabilities;
   final Map<String, dynamic>? requestDefaults;
+  final String? maskAssetId;
   final List<ProductionImageReference> references;
   ProductionImageRequest withModelSnapshot(
     ImageModelCapabilities? capabilities,
@@ -86,6 +88,7 @@ class ProductionImageRequest {
     resolution: resolution,
     size: size,
     complexity: complexity,
+    maskAssetId: maskAssetId,
     references: references,
     capabilities: capabilities,
     requestDefaults: defaults == null ? null : Map.unmodifiable(defaults),
@@ -102,6 +105,7 @@ class ProductionImageRequest {
     if (complexity != null) 'complexity': complexity,
     if (capabilities != null) 'capabilities': capabilities!.toJson(),
     'requestDefaults': ?requestDefaults,
+    'mask_asset_id': ?maskAssetId,
     'references': references.map((r) => r.toJson()).toList(),
   };
   factory ProductionImageRequest.fromJson(Map<String, dynamic> json) {
@@ -123,6 +127,7 @@ class ProductionImageRequest {
               json['capabilities'] as Map<String, dynamic>,
             ),
       requestDefaults: json['requestDefaults'] as Map<String, dynamic>?,
+      maskAssetId: json['mask_asset_id'] as String?,
       references: (json['references'] as List)
           .map(
             (r) => ProductionImageReference.fromJson(r as Map<String, dynamic>),
@@ -176,6 +181,12 @@ class ProductionImageCapabilities {
   /// 只暴露渠道登记的能力，未登记型号返回 null。
   ImageModelCapabilities? get verifiedCapabilities =>
       supports(provider) ? _spec?.capabilities : null;
+
+  /// 只有走 OpenAI Images multipart edits 协议的渠道才会真正上传 `mask` 字段；
+  /// 其它协议即使目录标了也不开放，避免入口可用但请求丢弃蒙版。
+  bool get supportsMaskRedraw =>
+      provider.typeConfig.imageProtocol == ImageProtocol.openai_images &&
+      (verifiedCapabilities?.supportsMaskRedraw ?? false);
 
   List<String> get ratios => _capabilities?.ratios.toList() ?? const [];
   List<String> get resolutions =>

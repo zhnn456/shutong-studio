@@ -1080,6 +1080,9 @@ class CanvasNodes extends Table {
   /// 纯视觉(颜色/形状/图标),非业务数据。
   TextColumn get style => text().map(const JsonMapConverter()).nullable()();
 
+  /// 节点业务元数据（媒体版本栈、无损调色参数、图层规划等），不参与渲染样式。
+  TextColumn get metadata => text().map(const JsonMapConverter()).nullable()();
+
   IntColumn get zIndex => integer().withDefault(const Constant(0))();
 
   /// 分组内顺序；分镜组中即格位下标（行 × 列数 + 列）。
@@ -1741,6 +1744,8 @@ class NovelContentDatabase extends _$NovelContentDatabase {
         // 老库一律补空列，不做自动对账——节拍归组由用户在界面上确认，
         // 避免按章号猜错把章节挂到别的节拍下。
         await migrator.addColumnIfMissing(chapters, chapters.beatId);
+        // 节点业务元数据（媒体版本栈/无损调色/图层组），老库补空列。
+        await migrator.addColumnIfMissing(canvasNodes, canvasNodes.metadata);
         // VIEW 用显式列名，加列后不会自动带出新字段，必须重建。
         await customStatement('DROP VIEW IF EXISTS chapters');
         await _createTreeView();

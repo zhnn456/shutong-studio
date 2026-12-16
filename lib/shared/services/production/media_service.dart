@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import '../../logger/app_logger.dart';
 import '../../models/production/media.dart';
+import '../../models/production/video_shot_detection.dart';
 import 'ffmpeg_runner.dart';
 import 'frame_capture.dart';
 
@@ -262,6 +263,96 @@ class MediaService {
       '-movflags',
       '+faststart',
     ], token);
+  }
+
+  /// 画面空间裁切：按原图像素矩形裁切并重新编码；宽高自动收敛为偶数并在边界内。
+  Future<EncodedMedia> crop(
+    String input, {
+    required int x,
+    required int y,
+    required int width,
+    required int height,
+    MediaCancellation? cancellation,
+  }) async {
+    final token = cancellation ?? MediaCancellation();
+    final source = await probe(input, cancellation: token);
+    if (!source.hasVideo || width < 2 || height < 2 || x < 0 || y < 0) {
+      throw const MediaException(MediaFailure.invalid_media);
+    }
+    final sourceWidth = source.width ?? 0;
+    final sourceHeight = source.height ?? 0;
+    if (sourceWidth < 2 || sourceHeight < 2) {
+      throw const MediaException(MediaFailure.invalid_media);
+    }
+    final left = x.clamp(0, sourceWidth - 2);
+    final top = y.clamp(0, sourceHeight - 2);
+    var cropWidth = width.clamp(2, sourceWidth - left);
+    var cropHeight = height.clamp(2, sourceHeight - top);
+    cropWidth -= cropWidth.isOdd ? 1 : 0;
+    cropHeight -= cropHeight.isOdd ? 1 : 0;
+    if (cropWidth < 2 || cropHeight < 2) {
+      throw const MediaException(MediaFailure.invalid_media);
+    }
+    return _transform(input, '.mp4', [
+      '-i',
+      input,
+      '-map',
+      '0:v:0',
+      '-map',
+      '0:a:0?',
+      '-vf',
+      'crop=$cropWidth:$cropHeight:$left:$top,'
+          'scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p',
+      '-c:v',
+      'libx264',
+      '-crf',
+      '18',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '192k',
+      '-movflags',
+      '+faststart',
+    ], token);
+  }
+
+  /// 用 FFmpeg 场景分数检测候选切点（未去抖/合并，由调用方按模型归一化）。
+  Future<List<SceneCutCandidate>> detectScenes(
+    String input, {
+    double threshold = 0.35,
+    MediaCancellation? cancellation,
+  }) async {
+    final token = cancellation ?? MediaCancellation();
+    final source = await probe(input, cancellation: token);
+    if (!source.hasVideo) {
+      throw const MediaException(MediaFailure.invalid_media);
+    }
+    final value = threshold.clamp(0.05, 0.95).toStringAsFixed(2);
+    final outcome = await _runner.executeCommand([
+      '-v',
+      'info',
+      '-i',
+      input,
+      '-vf',
+      "select='gt(scene,$value)',metadata=print:key=lavfi.scene_score",
+      '-an',
+      '-f',
+      'null',
+      '-',
+    ], cancellation: token);
+    if (outcome.cancelled || token.cancelled) {
+      throw const MediaException(MediaFailure.cancelled);
+    }
+    if (outcome.exitCode != 0) {
+      throw MediaException(
+        MediaFailure.encoding_failed,
+        message: outcome.error,
+      );
+    }
+    return [
+      for (final cut in parseFfmpegSceneDetection(outcome.output))
+        SceneCutCandidate(at: cut.at, score: cut.score),
+    ];
   }
 
   /// libx264 要求偶数宽高。

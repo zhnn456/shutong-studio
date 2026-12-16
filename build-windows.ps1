@@ -31,6 +31,8 @@ $ErrorActionPreference = "Stop"
 $ProjectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $BackupFile = Join-Path $ProjectRoot "pubspec.yaml.bak"
 
+Write-Warning "build-windows.ps1 是 GitHub Actions 同款 fastforge 旧链路，产物仍在 dist\。正式本地发版请使用 tools\pack.ps1，产物统一进入 D:\shutong studio\release\windows\<版本号>\。"
+
 function Write-Step($msg) {
   Write-Host "`n==> $msg" -ForegroundColor Cyan
 }

@@ -38,17 +38,54 @@ import sys
 
 import paramiko
 
-HOST = "47.82.118.138"
-USER = "root"
-PWD = "Aa20261019"
+HOST = os.environ.get("SHUTONG_RELEASE_HOST", "47.82.118.138")
+USER = os.environ.get("SHUTONG_RELEASE_USER", "root")
+PWD = os.environ.get("SHUTONG_RELEASE_SSH_PASSWORD", "")
 SITE_DIR = "/var/www/homeshow/shutong"
 DOWNLOAD_DIR = "/var/www/downloads/shutong"
 SITE_URL = "https://debiaoai.com/shutong"
 
 REPO_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECT_DIR = os.path.dirname(REPO_DIR)
-INSTALLER_DIR = os.path.join(PROJECT_DIR, "_build_unstable", "installer")
+RELEASE_ROOT = os.path.join(PROJECT_DIR, "release", "windows")
 WEBSITE_INDEX = os.path.join(PROJECT_DIR, "website-shutong", "index.html")
+
+
+def version_dir(version: str) -> str:
+    return os.path.join(RELEASE_ROOT, version)
+
+
+def installer_path(version: str) -> str:
+    return os.path.join(
+        version_dir(version),
+        "shutong-ai-writing-%s-windows-setup.exe" % version,
+    )
+
+
+def portable_path(version: str) -> str:
+    return os.path.join(
+        version_dir(version),
+        "shutong-ai-writing-%s-windows-portable.zip" % version,
+    )
+
+
+def write_checksums(version: str, artifacts: list[str], write_file: bool = True) -> list[str]:
+    lines = []
+    for path in artifacts:
+        if path and os.path.exists(path):
+            sha256 = hashlib.sha256()
+            with open(path, "rb") as f:
+                for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                    sha256.update(chunk)
+            lines.append("%s  %s" % (sha256.hexdigest(), os.path.basename(path)))
+    if not lines:
+        raise SystemExit("没有可写入 SHA256SUMS.txt 的产物")
+    if write_file:
+        checksum_file = os.path.join(version_dir(version), "SHA256SUMS.txt")
+        with open(checksum_file, "w", encoding="ascii", newline="\n") as f:
+            f.write("\n".join(lines) + "\n")
+        log("校验文件已生成：%s" % checksum_file)
+    return lines
 
 
 def log(msg: str) -> None:
@@ -95,9 +132,8 @@ def parse_notes(path: str) -> tuple[str, list[str], str]:
 
 
 def build(version: str) -> str:
-    exe = os.path.join(
-        INSTALLER_DIR, "shutong-ai-writing-%s-latest-windows-setup.exe" % version
-    )
+    exe = installer_path(version)
+    os.makedirs(version_dir(version), exist_ok=True)
     run(
         [
             "pwsh",
@@ -253,6 +289,10 @@ def publish(exe: str, version: str, manifest: dict, dry: bool) -> None:
     if dry:
         log("dry-run：会传 %s -> %s" % (exe, remote_exe))
         return
+    if not PWD:
+        raise SystemExit(
+            "未配置 SHUTONG_RELEASE_SSH_PASSWORD 环境变量，拒绝使用硬编码密码发布"
+        )
     client = paramiko.SSHClient()
     client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
     client.connect(HOST, username=USER, password=PWD, timeout=25,
@@ -291,7 +331,16 @@ def git_release(version: str, notes_path: str, dry: bool) -> None:
     env["HTTPS_PROXY"] = env.get("HTTPS_PROXY", "http://127.0.0.1:7897")
     env["HTTP_PROXY"] = env.get("HTTP_PROXY", "http://127.0.0.1:7897")
     steps = [
-        ["add", "lib", "pubspec.yaml", "docs", "tools"],
+        [
+            "add",
+            "lib",
+            "pubspec.yaml",
+            "docs",
+            "tools",
+            "scripts",
+            "windows/packaging/exe",
+            ".github/workflows/build.yaml",
+        ],
         ["commit", "-m", "release: v%s" % version],
         ["tag", "v%s" % version],
         ["push", "shutong-studio", "HEAD:unstable"],
@@ -327,9 +376,8 @@ def main() -> None:
     title, bullets, summary = parse_notes(notes_path)
     log("版本 v%s，标题：%s，条目 %d 条" % (version, title, len(bullets)))
 
-    exe = os.path.join(
-        INSTALLER_DIR, "shutong-ai-writing-%s-latest-windows-setup.exe" % version
-    )
+    exe = installer_path(version)
+    portable = portable_path(version)
     if args.no_build:
         if not os.path.exists(exe):
             raise SystemExit("--no-build 但安装包不存在：%s" % exe)
@@ -339,7 +387,17 @@ def main() -> None:
     size, sha256, md5 = checksums(exe)
     log("安装包 %.1f MB sha256=%s md5=%s" % (size / 1024 / 1024, sha256, md5))
 
+    write_checksums(version, [exe, portable], write_file=not args.dry_run)
     manifest = make_manifest(version, size, sha256, summary)
+    local_manifest = os.path.join(version_dir(version), "update.json")
+    if args.dry_run:
+        log("dry-run：会生成本地更新清单 %s" % local_manifest)
+    else:
+        with open(local_manifest, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(manifest, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+        log("本地更新清单已生成：%s" % local_manifest)
+
     patch_index(version, size, sha256, title, bullets, args.dry_run)
     publish(exe, version, manifest, args.dry_run)
     if not args.no_push:

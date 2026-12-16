@@ -273,6 +273,23 @@ jobs:
         run: |
           ./third/depth-native/prepare-product-windows.ps1
           fastforge release --name release --jobs windows-exe --skip-clean
+      - name: Normalize Windows installer filename
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.version.outputs.tag }}"
+          if ($tag -notmatch '^v\d+\.\d+\.\d+$') {
+            throw "Unexpected release tag: $tag"
+          }
+          $version = $tag.TrimStart('v')
+          $installer = Get-ChildItem -Path dist -Recurse -Filter *.exe -File | Select-Object -First 1
+          if (-not $installer) {
+            throw 'No Windows installer found in dist/'
+          }
+          $target = Join-Path $installer.DirectoryName "shutong-ai-writing-$version-windows-setup.exe"
+          if ($installer.FullName -ne $target) {
+            Move-Item -LiteralPath $installer.FullName -Destination $target -Force
+          }
+          Write-Host "Canonical installer: $target"
       # 打包产物核对：dist 里没有 exe 直接失败，避免出现"流水线成功但 Release 没有安装包"。
       - name: Verify installer output
         shell: pwsh

@@ -20,9 +20,11 @@
 //   .agents/rules/design-system.md
 import '../../../shared/hooks/use_ai_providers.dart';
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import '../../../shared/components/reveric_button.dart';
 import '../../../shared/components/reveric_context_menu.dart';
 import '../../../shared/components/reveric_select.dart';
 import '../../../shared/database/novel_content_database.dart';
@@ -34,6 +36,7 @@ import '../../../shared/logger/app_logger.dart';
 import '../../../shared/models/ai_provider.dart';
 import '../../../shared/models/image/channels.dart';
 import '../../../shared/models/production/image_request.dart';
+import '../../../shared/models/production/prompt_assistant.dart';
 import '../../../shared/models/production/view_presets.dart';
 import '../../../shared/models/video/request.dart';
 import '../../../shared/providers/novel_providers.dart';
@@ -46,6 +49,7 @@ import 'edit_session.dart';
 import 'history_region.dart';
 import 'image_submit.dart';
 import 'input_preview.dart';
+import 'prompt_assistant_panel.dart';
 import 'prompt_controller.dart';
 import 'prompt_preview_button.dart';
 import 'popover.dart';
@@ -465,6 +469,12 @@ class _ImageForm extends HookConsumerWidget {
                       footer: false,
                       maxLines: null,
                       onReference: () => productionRun(context, reference),
+                      assistantAction: ProductionPromptAssistantChip(
+                        controller: prompt,
+                        kind: PromptGenerationKind.image,
+                        targetModel: model.$2.isEmpty ? null : model.$2,
+                        targetProtocol: null,
+                      ),
                     ),
                   ),
                 ),
@@ -485,6 +495,44 @@ class _ImageForm extends HookConsumerWidget {
                   path: path,
                   save: save,
                   blockedReason: blockedReason,
+                  leading: inputs.value.any((input) => !input.isPrompt)
+                      ? Builder(
+                          builder: (context) => RevericButton.text(
+                            icon: RevericIcons.text_fields_outlined,
+                            label: context.t(LocaleKeys.productionReverseImage),
+                            size: RevericButtonSize.compact,
+                            onPressed: () => productionRun(context, () async {
+                              final input = inputs.value
+                                  .where((item) => !item.isPrompt)
+                                  .firstOrNull;
+                              if (input == null) return;
+                              final asset = await service.inputAsset(input);
+                              if (asset.type != 'image' || asset.path == null) {
+                                return;
+                              }
+                              final bytes = await File(
+                                service.library.resolve(asset),
+                              ).readAsBytes();
+                              if (!context.mounted) return;
+                              await showProductionReverseImageDialog(
+                                context,
+                                ref: ProviderScope.containerOf(
+                                  context,
+                                  listen: false,
+                                ),
+                                bytes: bytes,
+                                mimeType:
+                                    asset.name.toLowerCase().endsWith('.jpg') ||
+                                        asset.name.toLowerCase().endsWith(
+                                          '.jpeg',
+                                        )
+                                    ? 'image/jpeg'
+                                    : 'image/png',
+                              );
+                            }),
+                          ),
+                        )
+                      : null,
                 ),
                 children: [
                   ProductionPromptPreviewButton(

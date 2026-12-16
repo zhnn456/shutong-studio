@@ -39,6 +39,53 @@
 
 ---
 
-## 2. 待登记
+## 2. ddcat-ai/open-ai-canvas
+
+- 项目：`https://github.com/ddcat-ai/open-ai-canvas`
+- 版权：Copyright (c) 2026 ddcat and Open AI Canvas contributors
+- 许可：**MIT License**（全文：`licenses/LICENSE-OpenAI-Canvas.txt`）
+- 说明：本批仅借鉴并重写纯逻辑、提示词结构与数据结构，未搬入 3D 世界引擎、模型权重、姿势数据、图片素材或 logo；涉及 3D 世界引擎的版权行（上海造梦星辰数字科技有限公司，MIT）在本批未使用，不在此列入。
+
+MIT 许可全文：
+
+```
+MIT License
+
+Copyright (c) 2026 ddcat and Open AI Canvas contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+以下文件是上述项目的**改写/移植**（TypeScript → Dart），已注明改动：
+
+| 本项目文件 | 上游来源 | 改动说明 |
+| --- | --- | --- |
+| `lib/shared/models/production/image_edit.dart` | `web/src/lib/canvas/canvas-color-grade.ts` | 调色预设与参数范围改写为 Dart 枚举/数据结构；文案改为本地化 key |
+| `lib/shared/models/production/media_versions.dart` | `web/src/lib/canvas/canvas-media-versions.ts` | 版本栈模型与 30 条上限改写；字段按本项目节点元数据 JSON 结构重排 |
+| `lib/shared/models/production/image_layers.dart`、`lib/shared/services/production/layer_orchestrator.dart` | `web/src/lib/canvas/canvas-image-layer-plan.ts`、`canvas-image-layers.ts` | 图层规划 JSON 结构与校验规则改写为 Dart；提取改为本项目本地像素管线（生成类图层降级为区域提取并记录） |
+| `lib/shared/models/production/prompt_assistant.dart`、`lib/shared/services/ai/prompt_assistant_service.dart` | `web/src/lib/plugins/builtin/prompt-optimizer.ts` | 五模式提示词与模型族 profile（Seedream / Seedance / OpenAI / Gemini / Kling / Wan / 通用）移植并改写为 Dart；输出结构、解析与流式调用接入本项目 AI 服务 |
+| `lib/desktop/features/production/image_edit/image_edit_dialog.dart`、`layer_group_panel.dart`、`lib/desktop/features/production/media_versions_panel.dart`、`prompt_assistant_panel.dart` | 上游画布编辑/版本/图层/提示词面板的交互结构 | 改写为 Flutter + Riverpod + Hooks 组件，接入本项目节点栏、撤销与 i18n；非逐行翻译 |
+
+未搬入的部分（有意为之）：上游 Node/Next 运行时、Supabase/云存储、3D 世界引擎及其素材、第三方图标与 logo。
+
+---
+
+## 3. 待登记
 
 其余第三方依赖（Dart/Flutter 包）由 `pubspec.yaml` 管理，其许可证见各自仓库。
