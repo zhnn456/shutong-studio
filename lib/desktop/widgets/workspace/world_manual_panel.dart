@@ -16,6 +16,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../shared/database/novel_content_database.dart'
+    show Document;
 import '../../../shared/models/novel_workspace.dart';
 import '../../../shared/providers/novel_providers.dart';
 import '../../../shared/services/world_manual.dart';
@@ -90,6 +92,10 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
   late final TextEditingController _tensionRelations;
   late final TextEditingController _tensionOutcome;
 
+  /// 「阅读与图谱」里直接编辑整段手册正文用的临时草稿，写回后才落到各字段。
+  late final TextEditingController _composedEdit;
+  bool _composedEditing = false;
+
   List<TextEditingController> get _allControllers => [
     _name,
     _tags,
@@ -124,6 +130,7 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
     _locationsRisk = TextEditingController();
     _tensionRelations = TextEditingController();
     _tensionOutcome = TextEditingController();
+    _composedEdit = TextEditingController();
     _load();
     _watchManual();
   }
@@ -170,6 +177,7 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
     for (final controller in _allControllers) {
       controller.dispose();
     }
+    _composedEdit.dispose();
     super.dispose();
   }
 
@@ -231,8 +239,7 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
     );
   }
 
-  Future<void> _save({bool snapshot = false}) async {
-    final db = ref.read(novelContentDatabaseProvider(widget.databasePath!));
+  Future<void> _save({bool snapshot = false}) async {    final db = ref.read(novelContentDatabaseProvider(widget.databasePath!));
     final draft = _draft();
     setState(() => _savingNote = '正在保存…');
     await saveWorldManual(db, draft, widget.novelTitle);
@@ -252,7 +259,115 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
     );
   }
 
+  /// 把「阅读与图谱」里直接编辑的整段正文按区块标题解析回字段并落库。
+  /// 解析用与历史存档同一套锚点（## 标签），所以用户改标题写法也能对上。
+  Future<void> _writeBackComposed() async {
+    final text = _composedEdit.text;
+    final parsed = WorldManual.salvageLegacyMarkdown(text);
+    if (parsed == null) {
+      _toast('没认出任何区块标题。请保留「## 一句话世界印象」这类标题再写回。');
+      return;
+    }
+    // composeText 不输出「世界印象标签」和手册名，这两项沿用当前值，免得写回时被清空。
+    final next = parsed.copyWith(
+      name: _manual.name,
+      impressionTags: _manual.impressionTags,
+    );
+    final db = ref.read(novelContentDatabaseProvider(widget.databasePath!));
+    await saveWorldManual(db, next, widget.novelTitle);
+    _applyToControllers(next);
+    if (!mounted) return;
+    setState(() {
+      _manual = next;
+      _composedEditing = false;
+      _composedEdit.clear();
+    });
+    _toast('已按区块写回手册');
+  }
+
+  /// 把「设定」里的那份文档搬进手册：能认出 `## 区块` 就按区块落库，
+  /// 认不出就让 AI 按字段重写（仍旧写 world_manual，不新建文档）。
+  Future<void> _importFromLoreDoc() async {
+    final path = widget.databasePath;
+    if (path == null) {
+      _toast('这本书还没有内容库，先写一章再来');
+      return;
+    }
+    final service = ref.read(novelContentServiceProvider(path));
+    final docs = (await service.documentsService.getDocumentsByType('lore'))
+        .where((doc) => !doc.isFolder && doc.content.trim().isNotEmpty)
+        .toList();
+    if (docs.isEmpty) {
+      _toast('「设定」里还没有可以搬的文档');
+      return;
+    }
+    if (!mounted) return;
+    final picked = await showDialog<Document>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('从设定文档导入'),
+        content: SizedBox(
+          width: 520,
+          height: 360,
+          child: ListView.separated(
+            itemCount: docs.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 4),
+            itemBuilder: (_, index) {
+              final doc = docs[index];
+              return ListTile(
+                dense: true,
+                title: Text(doc.title),
+                subtitle: Text('${doc.content.characters.length} 字'),
+                onTap: () => Navigator.of(dialogContext).pop(doc),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('取消'),
+          ),
+        ],
+      ),
+    );
+    if (picked == null || !mounted) return;
+
+    final parsed = WorldManual.salvageLegacyMarkdown(picked.content);
+    if (parsed != null) {
+      // 只拿有内容的字段，已经填好的格子不被空值冲掉。
+      final incoming = <String, dynamic>{};
+      parsed.toAiFields().forEach((key, value) {
+        if (value.toString().trim().isNotEmpty) incoming[key] = value;
+      });
+      final next = _manual.mergeAiFields(incoming);
+      final db = ref.read(novelContentDatabaseProvider(path));
+      await saveWorldManual(db, next, widget.novelTitle);
+      await snapshotWorldManual(db, next, '从设定文档导入');
+      _applyToControllers(next);
+      if (!mounted) return;
+      setState(() => _manual = next);
+      _toast('已按区块把《${picked.title}》搬进手册');
+      return;
+    }
+    _askWithContent(
+      '把参考里的这份世界观文档，按世界观手册的字段重写：impression_tags / one_line / '
+      'reader_glimpse / tone / core_conflict / rules_summary / rules_detail / '
+      'factions_active / factions_pressure / locations_available / locations_risk / '
+      'tension_relations / tension_outcome。'
+      '必须调用 Write 工具写 `world_manual`（页面上的输入框就是这些字段），'
+      '不要新建 lore 文档，也不要只在回复里贴正文。已填的字段保持不动，只补空的和明显不完整的。',
+      '设定文档：${picked.title}',
+      picked.content,
+    );
+  }
+
   void _ask(String prompt, String label) {
+    final text = _draft().composeText();
+    _askWithContent(prompt, label, text.isEmpty ? '（手册目前为空）' : text);
+  }
+
+  void _askWithContent(String prompt, String label, String content) {
     final ask = widget.onAskAi;
     if (ask == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -260,12 +375,11 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
       );
       return;
     }
-    final text = _draft().composeText();
     ask(prompt, [
       AiContextReference.file(
         itemId: 'world_manual',
         label: label,
-        content: text.isEmpty ? '（手册目前为空）' : text,
+        content: content,
       ),
     ]);
     ScaffoldMessenger.of(context).showSnackBar(
@@ -419,11 +533,26 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
   }
 
   /// 样本库是这一页里唯一"不用先建设就能用"的功能，但和六个标签长得一样
-  /// 就等于没入口。这里给它一处全页唯一的鲜艳色（玫红→橙）胶囊 + 星标 +
-  /// 「新」角标，未选中也保持高对比，用户一眼就能看见。
+  /// 就等于没入口。这里给它一枚翡翠色胶囊 + 星标 +「可套用」角标，
+  /// 未选中也保持可辨识。颜色跟随主题的翡翠色，不再用玫红。
   static const _sampleTabIndex = 6;
-  static const _sampleAccent = Color(0xFFFF2E7E);
-  static const _sampleAccentWarm = Color(0xFFFF7A2F);
+
+  /// 翡翠底色：浅色主题是深翡翠，深色主题是亮翡翠。
+  Color _sampleBase(RevericColors colors) => colors.accentAmber;
+
+  /// 胶囊上的文字/图标色：底色深用白，底色浅用墨。
+  Color _onSample(Color base) =>
+      ThemeData.estimateBrightnessForColor(base) == Brightness.dark
+      ? Colors.white
+      : const Color(0xFF0E1F19);
+
+  /// 未选中态的文字色：浅色主题要把翡翠压深，否则小字发飘。
+  Color _sampleInk(RevericColors colors) {
+    final base = _sampleBase(colors);
+    return ThemeData.estimateBrightnessForColor(base) == Brightness.light
+        ? Color.lerp(base, Colors.black, 0.28)!
+        : base;
+  }
 
   Widget _buildTabs(BuildContext context, RevericColors colors) {
     const labels = ['手册整理', '阅读与图谱', 'AI 分层', '补齐设定', '一致性', '资料与版本', '样本库'];
@@ -432,63 +561,67 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: colors.borderSubtle)),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 18),
-      child: Row(
-        children: [
-          for (var i = 0; i < labels.length; i++)
-            if (i == _sampleTabIndex)
-              Padding(
-                padding: const EdgeInsets.only(left: RevericSpacing.lg),
-                child: _buildSampleTabPill(context, colors),
-              )
-            else
-              InkWell(
-                onTap: () => setState(() => _tab = i),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: RevericSpacing.lg,
-                    vertical: RevericSpacing.md,
-                  ),
-                  decoration: BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(
-                        color: _tab == i ? colors.accent : Colors.transparent,
-                        width: 2,
+      // 窗口收窄时标签横向滚动，不挤压、不换行，页面其余部分不会被带歪。
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        child: Row(
+          children: [
+            for (var i = 0; i < labels.length; i++)
+              if (i == _sampleTabIndex)
+                Padding(
+                  padding: const EdgeInsets.only(left: RevericSpacing.lg),
+                  child: _buildSampleTabPill(context, colors),
+                )
+              else
+                InkWell(
+                  onTap: () => setState(() => _tab = i),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: RevericSpacing.lg,
+                      vertical: RevericSpacing.md,
+                    ),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(
+                          color: _tab == i ? colors.accent : Colors.transparent,
+                          width: 2,
+                        ),
                       ),
                     ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        labels[i],
-                        style: RevericTheme.typographyOf(context).uiSmall.copyWith(
-                          color: _tab == i ? colors.textPrimary : colors.textMuted,
-                          fontWeight: _tab == i ? FontWeight.w600 : FontWeight.w400,
-                        ),
-                      ),
-                      if ((i == 4 && issues.isNotEmpty) || (i == 3 && _collectGaps().isNotEmpty))
-                        Padding(
-                          padding: const EdgeInsets.only(left: 6),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                            decoration: BoxDecoration(
-                              color: colors.warningBg,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              '${i == 4 ? issues.length : _collectGaps().length}',
-                              style: RevericTheme.typographyOf(
-                                context,
-                              ).uiTiny.copyWith(color: colors.warningText),
-                            ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          labels[i],
+                          style: RevericTheme.typographyOf(context).uiSmall.copyWith(
+                            color: _tab == i ? colors.textPrimary : colors.textMuted,
+                            fontWeight: _tab == i ? FontWeight.w600 : FontWeight.w400,
                           ),
                         ),
-                    ],
+                        if ((i == 4 && issues.isNotEmpty) || (i == 3 && _collectGaps().isNotEmpty))
+                          Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                              decoration: BoxDecoration(
+                                color: colors.warningBg,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                '${i == 4 ? issues.length : _collectGaps().length}',
+                                style: RevericTheme.typographyOf(
+                                  context,
+                                ).uiTiny.copyWith(color: colors.warningText),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -496,26 +629,24 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
   Widget _buildSampleTabPill(BuildContext context, RevericColors colors) {
     final selected = _tab == _sampleTabIndex;
     final typography = RevericTheme.typographyOf(context);
+    final base = _sampleBase(colors);
+    final deep = Color.lerp(base, Colors.black, 0.18)!;
+    final ink = _sampleInk(colors);
+    final onAccent = _onSample(base);
     return InkWell(
       onTap: () => setState(() => _tab = _sampleTabIndex),
       borderRadius: BorderRadius.circular(999),
       child: Container(
         padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
         decoration: BoxDecoration(
-          gradient: selected
-              ? const LinearGradient(
-                  colors: [_sampleAccent, _sampleAccentWarm],
-                )
-              : null,
-          color: selected ? null : _sampleAccent.withValues(alpha: 0.10),
+          gradient: selected ? LinearGradient(colors: [base, deep]) : null,
+          color: selected ? null : base.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: _sampleAccent.withValues(alpha: selected ? 0 : 0.45),
-          ),
+          border: Border.all(color: base.withValues(alpha: selected ? 0 : 0.40)),
           boxShadow: selected
               ? [
                   BoxShadow(
-                    color: _sampleAccent.withValues(alpha: 0.35),
+                    color: base.withValues(alpha: 0.28),
                     blurRadius: 10,
                     offset: const Offset(0, 2),
                   ),
@@ -525,16 +656,12 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.auto_awesome,
-              size: 13,
-              color: selected ? Colors.white : _sampleAccent,
-            ),
+            Icon(Icons.auto_awesome, size: 13, color: selected ? onAccent : ink),
             const SizedBox(width: 4),
             Text(
               '样本库',
               style: typography.uiSmall.copyWith(
-                color: selected ? Colors.white : _sampleAccent,
+                color: selected ? onAccent : ink,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -542,13 +669,13 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 0.5),
               decoration: BoxDecoration(
-                color: selected ? Colors.white : _sampleAccent,
+                color: selected ? onAccent : base,
                 borderRadius: BorderRadius.circular(7),
               ),
               child: Text(
                 '可套用',
                 style: typography.uiTiny.copyWith(
-                  color: selected ? _sampleAccent : Colors.white,
+                  color: selected ? ink : _onSample(base),
                   fontWeight: FontWeight.w700,
                   height: 1.25,
                 ),
@@ -563,12 +690,80 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
   // --- 标签 1：手册整理 -------------------------------------------------------
 
   Widget _buildArrangeTab(BuildContext context, RevericColors colors) {
+    final blank = _draft().isBlank;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _groupTitle(context, colors, '整理世界手册',
             '先确认世界给读者的印象与核心矛盾，再按需整理规则、势力、地点和冲突张力。'),
+        if (blank) ...[
+          _card(
+            colors,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '这本手册还空着，三条路都能开始',
+                  style: RevericTheme.typographyOf(context).uiMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '往下每个框都能直接打字，填完点右上角「保存手册」。也可以先用现成的底子：',
+                  style: RevericTheme.typographyOf(context).uiSmall.copyWith(color: colors.textMuted),
+                ),
+                const SizedBox(height: RevericSpacing.md),
+                Wrap(
+                  spacing: RevericSpacing.sm,
+                  runSpacing: RevericSpacing.sm,
+                  children: [
+                    FilledButton(
+                      onPressed: () => setState(() => _tab = _sampleTabIndex),
+                      child: const Text('套用内置样本'),
+                    ),
+                    OutlinedButton(
+                      onPressed: widget.onAskAi == null
+                          ? null
+                          : () => _ask(
+                              _blockPrompt(
+                                '世界印象五段',
+                                '按这本书已有的章节、人物和势力，把五段印象与 5–7 个印象标签写实；缺依据的部分留空并说明缺什么。',
+                              ),
+                              'AI 起稿五段印象',
+                            ),
+                      child: const Text('让 AI 起稿'),
+                    ),
+                    OutlinedButton(
+                      onPressed: () => setState(() => _tab = 1),
+                      child: const Text('看看手册正文'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: RevericSpacing.x2l),
+        ],
         _impressionCard(context, colors),
+        const SizedBox(height: RevericSpacing.x2l),
+        _card(
+          colors,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('已经有世界观文档？', style: RevericTheme.typographyOf(context).uiMedium),
+              const SizedBox(height: 2),
+              Text(
+                '「设定」里那份整篇的设定文档，可以按区块搬进这里的两列输入框；认不出分节就让 AI 按字段重写，写进来的都是手册字段，不会另存文档。',
+                style: RevericTheme.typographyOf(context).uiSmall.copyWith(color: colors.textMuted),
+              ),
+              const SizedBox(height: RevericSpacing.md),
+              OutlinedButton(
+                onPressed: widget.databasePath == null ? null : _importFromLoreDoc,
+                child: const Text('从设定文档导入'),
+              ),
+            ],
+          ),
+        ),
         const SizedBox(height: RevericSpacing.x2l),
         _aiAssistRow(context, colors),
         const SizedBox(height: RevericSpacing.x3l),
@@ -665,12 +860,17 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('世界印象', style: RevericTheme.typographyOf(context).uiSmall.copyWith(color: colors.textMuted)),
-              const Spacer(),
-              Text(
-                '标签用顿号或逗号分隔，会作为整体气质注入写章上下文',
-                style: RevericTheme.typographyOf(context).uiTiny.copyWith(color: colors.textSubtle),
+              const SizedBox(width: RevericSpacing.md),
+              // 说明文字可换行：窗口收窄时折行，不把整行撑爆。
+              Expanded(
+                child: Text(
+                  '标签用顿号或逗号分隔，会作为整体气质注入写章上下文',
+                  textAlign: TextAlign.right,
+                  style: RevericTheme.typographyOf(context).uiTiny.copyWith(color: colors.textSubtle),
+                ),
               ),
             ],
           ),
@@ -727,40 +927,55 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
         ),
       ),
     ];
+    final prompts = buttons;
     return _card(
       colors,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final title = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('AI 辅助整理', style: RevericTheme.typographyOf(context).uiMedium),
-                    const SizedBox(height: 2),
-                    Text(
-                      '每个按钮对应一个区块；AI 只回写该区块，不改正文、不建条目。',
-                      style: RevericTheme.typographyOf(context).uiSmall.copyWith(color: colors.textMuted),
-                    ),
-                  ],
-                ),
-              ),
-              Wrap(
-                spacing: RevericSpacing.sm,
-                runSpacing: RevericSpacing.sm,
-                children: [
-                  for (final item in buttons)
-                    OutlinedButton(
-                      onPressed: widget.onAskAi == null ? null : () => _ask(item.$2, item.$1),
-                      child: Text(item.$1),
-                    ),
-                ],
+              Text('AI 辅助整理', style: RevericTheme.typographyOf(context).uiMedium),
+              const SizedBox(height: 2),
+              Text(
+                '每个按钮对应一个区块；AI 只回写该区块，不改正文、不建条目。',
+                style: RevericTheme.typographyOf(context).uiSmall.copyWith(color: colors.textMuted),
               ),
             ],
-          ),
-        ],
+          );
+          final buttonsWrap = Wrap(
+            spacing: RevericSpacing.sm,
+            runSpacing: RevericSpacing.sm,
+            children: [
+              for (final item in prompts)
+                OutlinedButton(
+                  onPressed: widget.onAskAi == null ? null : () => _ask(item.$2, item.$1),
+                  child: Text(item.$1),
+                ),
+            ],
+          );
+          // 窄窗口上下排，宽窗口左右排；按钮永远换行，不把说明文字挤成一列。
+          if (constraints.maxWidth < 720) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                title,
+                const SizedBox(height: RevericSpacing.md),
+                buttonsWrap,
+              ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: title),
+              const SizedBox(width: RevericSpacing.lg),
+              Flexible(
+                child: Align(alignment: Alignment.centerRight, child: buttonsWrap),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -815,45 +1030,106 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
   // --- 标签 2：阅读与图谱 -----------------------------------------------------
 
   Widget _buildReadTab(BuildContext context, RevericColors colors) {
-    final text = _draft().composeText();
+    final text = _composedEditing ? _composedEdit.text : _draft().composeText();
+    final typography = RevericTheme.typographyOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _groupTitle(context, colors, '阅读与图谱',
-            '这是写章时会真正注入的手册正文；空白区块不会出现在这里，也不会污染上下文。'),
+            '这里就是写章时真正注入的手册正文。想在这页直接改也行：点「直接编辑」，改完写回手册字段。'),
         _card(
           colors,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: RevericSpacing.sm,
+                runSpacing: RevericSpacing.xs,
                 children: [
-                  Text('手册正文', style: RevericTheme.typographyOf(context).uiSmall.copyWith(color: colors.textMuted)),
-                  const Spacer(),
+                  Text('手册正文', style: typography.uiSmall.copyWith(color: colors.textMuted)),
                   Text(
                     '约 ${text.length} 字',
-                    style: RevericTheme.typographyOf(context).uiTiny.copyWith(color: colors.textSubtle),
+                    style: typography.uiTiny.copyWith(color: colors.textSubtle),
                   ),
-                  const SizedBox(width: RevericSpacing.sm),
                   TextButton(
-                    onPressed: text.isEmpty ? null : () => _ask(text, '手册正文'),
-                    child: const Text('送入本轮对话'),
+                    onPressed: () {
+                      setState(() {
+                        if (!_composedEditing) {
+                          _composedEdit.text = _draft().composeText();
+                        }
+                        _composedEditing = !_composedEditing;
+                      });
+                    },
+                    child: Text(_composedEditing ? '预览' : '直接编辑'),
                   ),
+                  if (_composedEditing) ...[
+                    FilledButton(
+                      onPressed: _writeBackComposed,
+                      child: const Text('写回手册'),
+                    ),
+                    TextButton(
+                      onPressed: () => setState(() {
+                        _composedEditing = false;
+                        _composedEdit.clear();
+                      }),
+                      child: const Text('放弃改动'),
+                    ),
+                  ] else
+                    TextButton(
+                      onPressed: text.isEmpty ? null : () => _ask(text, '手册正文'),
+                      child: const Text('送入本轮对话'),
+                    ),
                 ],
               ),
               const SizedBox(height: RevericSpacing.sm),
-              Container(
-                padding: const EdgeInsets.all(RevericSpacing.lg),
-                decoration: BoxDecoration(
-                  color: colors.surfaceContainer,
-                  border: Border.all(color: colors.borderSubtle),
+              if (_composedEditing)
+                TextField(
+                  controller: _composedEdit,
+                  minLines: 14,
+                  maxLines: 30,
+                  style: typography.bodySmall,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: '## 一句话世界印象\n…\n\n## 核心规则 · 总纲\n…',
+                    hintStyle: typography.uiSmall.copyWith(color: colors.textSubtle),
+                    contentPadding: const EdgeInsets.all(RevericSpacing.lg),
+                    border: OutlineInputBorder(borderSide: BorderSide(color: colors.borderSubtle)),
+                    enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: colors.borderSubtle)),
+                    focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: colors.accent)),
+                  ),
+                )
+              else
+                Container(
+                  padding: const EdgeInsets.all(RevericSpacing.lg),
+                  decoration: BoxDecoration(
+                    color: colors.surfaceContainer,
+                    border: Border.all(color: colors.borderSubtle),
+                  ),
+                  constraints: const BoxConstraints(minHeight: 220),
+                  child: SelectableText(
+                    text.isEmpty ? '手册还是空的。回到「手册整理」填五段印象，或从样本库套一个底子。' : text,
+                    style: typography.bodySmall,
+                  ),
                 ),
-                constraints: const BoxConstraints(minHeight: 220),
-                child: SelectableText(
-                  text.isEmpty ? '手册还是空的。回到「手册整理」填五段印象，或从样本库套一个底子。' : text,
-                  style: RevericTheme.typographyOf(context).bodySmall,
+              if (text.isEmpty && !_composedEditing) ...[
+                const SizedBox(height: RevericSpacing.md),
+                Wrap(
+                  spacing: RevericSpacing.sm,
+                  runSpacing: RevericSpacing.sm,
+                  children: [
+                    OutlinedButton(
+                      onPressed: () => setState(() => _tab = 0),
+                      child: const Text('去「手册整理」开始填'),
+                    ),
+                    OutlinedButton(
+                      onPressed: () => setState(() => _tab = _sampleTabIndex),
+                      child: const Text('从样本库套一个底子'),
+                    ),
+                  ],
                 ),
-              ),
+              ],
             ],
           ),
         ),
@@ -908,30 +1184,35 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
         '${_manual.oneLine.isNotEmpty ? '一句话印象 已填' : '一句话印象 空'}　'
             '${_manual.coreConflict.isNotEmpty ? '核心矛盾 已填' : '核心矛盾 空'}　'
             '${_manual.rulesSummary.isNotEmpty ? '规则总纲 已填' : '规则总纲 空'}',
+        0,
       ),
       (
         '势力层',
         '按本章出场角色所属阵营带入，不是全书全塞。',
         widget.factions.isNotEmpty,
         '实体 ${widget.factions.length} 个；手册登记 ${splitNames(_manual.factionsActive).length} 项',
+        3,
       ),
       (
         '舞台层',
         '只带本章发生在的地点，以及该地点的进入风险。',
         widget.locations.isNotEmpty,
         '实体 ${widget.locations.length} 个；手册登记 ${splitNames(_manual.locationsAvailable).length} 项',
+        3,
       ),
       (
         '人物层',
         '带本章出场角色的档案与当前状态，不带全书角色表。',
         widget.characters.isNotEmpty,
         '角色 ${widget.characters.length} 人，其中 ${widget.characters.where((c) => c.hasContent).length} 人有小传',
+        3,
       ),
       (
         '线索层',
         '只带「本章该埋 / 该收」的伏笔，不列全部。',
         widget.unrecoveredForeshadowings.isNotEmpty,
         '未回收 ${widget.unrecoveredForeshadowings.length} 条',
+        3,
       ),
     ];
     return Column(
@@ -955,16 +1236,27 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: RevericSpacing.sm,
                         children: [
                           Text(layer.$1, style: RevericTheme.typographyOf(context).uiMedium),
-                          const SizedBox(width: RevericSpacing.sm),
                           Text(
                             layer.$3 ? '已就绪' : '待补',
                             style: RevericTheme.typographyOf(context).uiTiny.copyWith(
                               color: layer.$3 ? colors.success : colors.warningText,
                             ),
                           ),
+                          if (!layer.$3)
+                            TextButton(
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(0, 28),
+                                padding: const EdgeInsets.symmetric(horizontal: RevericSpacing.sm),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              onPressed: () => setState(() => _tab = layer.$5),
+                              child: const Text('去补'),
+                            ),
                         ],
                       ),
                       const SizedBox(height: 2),
@@ -1317,14 +1609,14 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
               const SizedBox(height: RevericSpacing.md),
               Align(
                 alignment: Alignment.centerLeft,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+                child: Wrap(
+                  spacing: RevericSpacing.sm,
+                  runSpacing: RevericSpacing.sm,
                   children: [
                     OutlinedButton(
                       onPressed: () => _saveAsSample(context),
                       child: const Text('存为我的样本'),
                     ),
-                    const SizedBox(width: RevericSpacing.sm),
                     OutlinedButton(
                       onPressed: () => setState(() => _tab = 6),
                       child: const Text('打开样本库'),
@@ -1526,40 +1818,60 @@ class _WorldManualPanelState extends ConsumerState<WorldManualPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final title = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(sample.name, style: RevericTheme.typographyOf(context).uiMedium),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${sample.genre.isEmpty ? '未标注题材' : sample.genre}　·　'
+                    '势力 ${sample.manual.factionsActive.split(RegExp(r'[、，,]')).where((e) => e.trim().isNotEmpty).length} 项　·　'
+                    '地点 ${sample.manual.locationsAvailable.split(RegExp(r'[、，,]')).where((e) => e.trim().isNotEmpty).length} 项',
+                    style: RevericTheme.typographyOf(context).uiTiny.copyWith(color: colors.textSubtle),
+                  ),
+                ],
+              );
+              final actions = Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: RevericSpacing.xs,
+                runSpacing: RevericSpacing.xs,
+                children: [
+                  TextButton(
+                    onPressed: () => _previewSample(context, sample),
+                    child: const Text('预览'),
+                  ),
+                  FilledButton(
+                    onPressed: () => _applySample(context, sample),
+                    child: const Text('套用到本书'),
+                  ),
+                  if (deletable)
+                    TextButton(
+                      onPressed: () => _deleteSample(context, sample),
+                      child: const Text('删除'),
+                    ),
+                ],
+              );
+              if (constraints.maxWidth < 620) {
+                return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(sample.name, style: RevericTheme.typographyOf(context).uiMedium),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${sample.genre.isEmpty ? '未标注题材' : sample.genre}　·　'
-                      '势力 ${sample.manual.factionsActive.split(RegExp(r'[、，,]')).where((e) => e.trim().isNotEmpty).length} 项　·　'
-                      '地点 ${sample.manual.locationsAvailable.split(RegExp(r'[、，,]')).where((e) => e.trim().isNotEmpty).length} 项',
-                      style: RevericTheme.typographyOf(context).uiTiny.copyWith(color: colors.textSubtle),
-                    ),
+                    title,
+                    const SizedBox(height: RevericSpacing.sm),
+                    actions,
                   ],
-                ),
-              ),
-              TextButton(
-                onPressed: () => _previewSample(context, sample),
-                child: const Text('预览'),
-              ),
-              const SizedBox(width: RevericSpacing.xs),
-              FilledButton(
-                onPressed: () => _applySample(context, sample),
-                child: const Text('套用到本书'),
-              ),
-              if (deletable) ...[
-                const SizedBox(width: RevericSpacing.xs),
-                TextButton(
-                  onPressed: () => _deleteSample(context, sample),
-                  child: const Text('删除'),
-                ),
-              ],
-            ],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: title),
+                  const SizedBox(width: RevericSpacing.md),
+                  actions,
+                ],
+              );
+            },
           ),
           if (sample.summary.trim().isNotEmpty) ...[
             const SizedBox(height: RevericSpacing.sm),

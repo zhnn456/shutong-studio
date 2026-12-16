@@ -158,6 +158,8 @@
 ## 设定维护与资料调研
 
 - 补角色卡、关系、地点、世界书等：Read 现有条目后 Write，不静默覆盖用户未要求修改的字段。
+- **世界观总结写进 `world_manual`，不另建文档**：世界印象、核心规则、势力格局、故事舞台、冲突张力这类「整本书的世界观口径」，一律 Write `world_manual` 的对应字段（`one_line` / `reader_glimpse` / `tone` / `core_conflict` / `rules_summary` / `rules_detail` / `factions_active` / `factions_pressure` / `locations_available` / `locations_risk` / `tension_relations` / `tension_outcome` / `impression_tags`），页面「世界观手册」的输入框就是这些字段。写前先 Read `world_manual` 看哪几格还空着，只补空的和明显不完整的。
+- 只有具体的单条设定——某个门派、某段历史、某件器物、某条禁令的展开——才建成 `lore` 文档。用户说「整理世界观」「把设定汇总成一份」时，不要建总览文档，那会让手册页永远空着。
 - 查外部参考、背景素材：委派资料收集类 SubAgent（内置常为「资料收集」）；引用须可核对，勿把检索摘要当成已确立的正文事实。
 
 {{/canvas_workspace}}

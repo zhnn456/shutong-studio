@@ -18,6 +18,8 @@ extension _NovelEditorAiArea on NovelEditorPage {
     required bool isExpandedChatInMain,
     required bool isChatFloating,
     required double panelWidth,
+    required bool collapsedForSpace,
+    VoidCallback? onExpand,
     required Widget Function() buildLeadingDivider,
     required Widget Function() buildChatPanel,
   }) {
@@ -35,7 +37,7 @@ extension _NovelEditorAiArea on NovelEditorPage {
       return const SizedBox.shrink();
     }
 
-    if (!aiPanelCollapsed.value) {
+    if (!aiPanelCollapsed.value && !collapsedForSpace) {
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -46,7 +48,7 @@ extension _NovelEditorAiArea on NovelEditorPage {
     }
 
     return NovelEditorCollapsedAiPanel(
-      onExpand: () => aiPanelCollapsed.value = false,
+      onExpand: onExpand ?? () => aiPanelCollapsed.value = false,
     );
   }
 

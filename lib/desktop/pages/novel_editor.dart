@@ -5033,6 +5033,28 @@ class NovelEditorPage extends HookConsumerWidget {
                                       ResizablePaneDivider.width,
                                 );
 
+                          // 窗口收窄时先让 AI 面板退让，保证正文区不被挤成一列字。
+                          final availableForAi =
+                              constraints.maxWidth -
+                              sidebarWidth -
+                              outerDividerWidth -
+                              minimumMainWidth -
+                              ResizablePaneDivider.width;
+                          final effectiveAiPanelWidth = isAiPanelResizable
+                              ? (aiPanelWidth <= availableForAi
+                                    ? aiPanelWidth
+                                    : clampWidth(
+                                        availableForAi,
+                                        minimum: 0.0,
+                                        maximum: aiPanelWidth,
+                                      ))
+                              : 0.0;
+                          // 空间紧张时可以把面板压到 240，再窄就整列收成竖条。
+                          const minimumAiPanelWidthForSpace = 240.0;
+                          final aiPanelCollapsedForSpace =
+                              isAiPanelResizable &&
+                              effectiveAiPanelWidth < minimumAiPanelWidthForSpace;
+
                           void updateDraggingLayout(
                             NovelEditorPaneLayout next,
                           ) {
@@ -5123,7 +5145,16 @@ class NovelEditorPage extends HookConsumerWidget {
                             aiPanelCollapsed: aiPanelCollapsed,
                             isExpandedChatInMain: isExpandedChatInMain,
                             isChatFloating: isChatFloating,
-                            panelWidth: aiPanelWidth,
+                            panelWidth: effectiveAiPanelWidth,
+                            collapsedForSpace: aiPanelCollapsedForSpace,
+                            onExpand: () {
+                              // 空间不够时先收起左侧导航，再把 AI 面板放出来。
+                              if (aiPanelCollapsedForSpace &&
+                                  !sidebarCollapsed.value) {
+                                sidebarCollapsed.value = true;
+                              }
+                              aiPanelCollapsed.value = false;
+                            },
                             buildLeadingDivider: () =>
                                 ResizablePaneDividerAnchor(link: aiDividerLink),
                             buildChatPanel: () =>
