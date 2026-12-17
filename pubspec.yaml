@@ -1,5 +1,5 @@
-name: reveric
-description: "书童AI工作台：Agent 原生 AI 小说与短剧创作桌面工作台"
+﻿name: reveric
+description: "涔︾AI宸ヤ綔鍙帮細Agent 鍘熺敓 AI 灏忚涓庣煭鍓у垱浣滄闈㈠伐浣滃彴"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 0.6.39+1
+version: 0.6.40+1
 
 environment:
   sdk: ^3.12.0
@@ -83,7 +83,7 @@ dependencies:
   dio: ^5.11.1
   freezed_annotation: ^3.1.0
   gpt_markdown: ^1.3.0
-  # A2UI 协议层（0.x 频繁变更，锁定版本，只在 lib/shared/widgets/a2ui/ 内使用）
+  # A2UI 鍗忚灞傦紙0.x 棰戠箒鍙樻洿锛岄攣瀹氱増鏈紝鍙湪 lib/shared/widgets/a2ui/ 鍐呬娇鐢級
   a2ui_core: 0.4.0
   json_schema_builder: ^0.1.7
   intl: ">=0.19.0 <1.0.0"
@@ -131,7 +131,7 @@ dev_dependencies:
   fake_async: ^1.3.3
   test: ^1.31.1
   build_runner: ^2.16.1
-  # 与 Flutter SDK 的 test 工具链共用 analyzer 13–14。
+  # 涓?Flutter SDK 鐨?test 宸ュ叿閾惧叡鐢?analyzer 13鈥?4銆?
   drift_dev: 2.35.1
   riverpod_generator:
     git:
@@ -204,19 +204,19 @@ flutter:
     - assets/plugins/reveric.keenable/dist/
     - assets/plugins/reveric.zhuque/
     - assets/plugins/reveric.zhuque/dist/
-    # Flutter 不会递归扫描子目录，每个目录/文件需单独声明
+    # Flutter 涓嶄細閫掑綊鎵弿瀛愮洰褰曪紝姣忎釜鐩綍/鏂囦欢闇€鍗曠嫭澹版槑
     - assets/director/models/quaternius-standard-male.glb
     - assets/director/models/quaternius-standard-female.glb
     - assets/director/models/props/
     - assets/translations/en/
     - assets/translations/zh-CN/
-    - assets/updates/ # 本地更新说明（版本变化后首页浮窗读取）
+    - assets/updates/ # 鏈湴鏇存柊璇存槑锛堢増鏈彉鍖栧悗棣栭〉娴獥璇诲彇锛?
     - assets/prompts/system/
     - assets/prompts/agent/
     - assets/prompts/task/
     - assets/prompts/fragments/
     - assets/logo/
-    - assets/licenses/ # 许可全文（AGPL-3.0 与第三方声明），关于页离线可读
+    - assets/licenses/ # 璁稿彲鍏ㄦ枃锛圓GPL-3.0 涓庣涓夋柟澹版槑锛夛紝鍏充簬椤电绾垮彲璇?
     - assets/illustrations/
     - assets/icons/providers/
     - assets/icons/ai_assistant/
@@ -232,7 +232,7 @@ flutter:
     - assets/audio/voices/
     - assets/images/agent_avatars/dark/
     - assets/images/agent_avatars/light/
-    # Bundled Control Skills 与按需读取的 references
+    # Bundled Control Skills 涓庢寜闇€璇诲彇鐨?references
     - assets/bundled_skills/setup/SKILL.md
     - assets/bundled_skills/setup/references/original.md
     - assets/bundled_skills/setup/references/fanfic.md
@@ -336,8 +336,8 @@ patrol:
   macos:
     bundle_id: ai.reveric.debug
 
-# 打包前需注释掉此配置，让 Flutter 内置 SQLite 库
-# Windows/Android 用户系统不自带 SQLite，使用 system source 会导致应用无法运行
+# 鎵撳寘鍓嶉渶娉ㄩ噴鎺夋閰嶇疆锛岃 Flutter 鍐呯疆 SQLite 搴?
+# Windows/Android 鐢ㄦ埛绯荤粺涓嶈嚜甯?SQLite锛屼娇鐢?system source 浼氬鑷村簲鐢ㄦ棤娉曡繍琛?
 # hooks:
 #   user_defines:
 #     sqlite3:
