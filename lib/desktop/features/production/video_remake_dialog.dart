@@ -76,6 +76,7 @@ class _VideoRemakeDialogState extends ConsumerState<_VideoRemakeDialog> {
   VideoRemakePreset _preset = VideoRemakePreset.remake;
   late List<VideoRemakeModelOption> _models;
   VideoRemakeModelOption? _model;
+  late final List<VideoRemakeReferenceRole?> _roleOverrides;
   bool _busy = false;
 
   @override
@@ -83,12 +84,23 @@ class _VideoRemakeDialogState extends ConsumerState<_VideoRemakeDialog> {
     super.initState();
     _models = videoRemakeModels(widget.models);
     _model = _models.firstOrNull;
+    _roleOverrides = [for (final reference in widget.references) reference.role];
   }
+
+  List<VideoRemakeReference> _references() => [
+    for (var i = 0; i < widget.references.length; i++)
+      VideoRemakeReference(
+        assetId: widget.references[i].assetId,
+        name: widget.references[i].name,
+        role: _roleOverrides[i],
+        tags: widget.references[i].tags,
+      ),
+  ];
 
   VideoRemakeDraft _draft() => buildVideoRemakeDraft(
     preset: _preset,
     sourceVideoAssetId: widget.node.mediaAssetId ?? widget.node.clipId ?? '',
-    references: widget.references,
+    references: _references(),
     cues: widget.cues,
     model: _model,
     sourceDurationMs: widget.sourceDurationMs,
@@ -207,13 +219,81 @@ class _VideoRemakeDialogState extends ConsumerState<_VideoRemakeDialog> {
               Padding(
                 padding: const EdgeInsets.only(top: RevericSpacing.xxs),
                 child: Text(
-                  context.t(
-                    LocaleKeys.productionRemakeWarning,
-                    namedArgs: {'warning': warning},
-                  ),
+                  _warningText(warning),
                   style: typo.uiTiny.copyWith(color: colors.textSubtle),
                 ),
               ),
+            if (widget.references.isNotEmpty) ...[
+              const SizedBox(height: RevericSpacing.sm),
+              Text(
+                context.t(LocaleKeys.productionRemakeReferencesTitle),
+                style: typo.uiTiny.copyWith(color: colors.textSubtle),
+              ),
+              const SizedBox(height: RevericSpacing.xxs),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 96),
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < widget.references.length; i++)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 2,
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  widget.references[i].name,
+                                  style: typo.uiSmall,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: RevericSpacing.xs),
+                              SizedBox(
+                                width: 132,
+                                child: DropdownButton<VideoRemakeReferenceRole?>(
+                                  value: _roleOverrides[i],
+                                  hint: Text(
+                                    context.t(
+                                      LocaleKeys.productionRemakeRoleAuto,
+                                    ),
+                                    style: typo.uiTiny,
+                                  ),
+                                  isExpanded: true,
+                                  isDense: true,
+                                  items: [
+                                    DropdownMenuItem<VideoRemakeReferenceRole?>(
+                                      value: null,
+                                      child: Text(
+                                        context.t(
+                                          LocaleKeys.productionRemakeRoleAuto,
+                                        ),
+                                        style: typo.uiTiny,
+                                      ),
+                                    ),
+                                    for (final role
+                                        in VideoRemakeReferenceRole.values)
+                                      DropdownMenuItem<VideoRemakeReferenceRole?>(
+                                        value: role,
+                                        child: Text(
+                                          _roleLabel(role),
+                                          style: typo.uiTiny,
+                                        ),
+                                      ),
+                                  ],
+                                  onChanged: (value) =>
+                                      setState(() => _roleOverrides[i] = value),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             if (draft.assignments.isNotEmpty) ...[
               const SizedBox(height: RevericSpacing.sm),
               Wrap(
@@ -263,6 +343,39 @@ class _VideoRemakeDialogState extends ConsumerState<_VideoRemakeDialog> {
           onPressed: draft.canSubmit && !_busy ? _save : null,
         ),
       ],
+    );
+  }
+
+  String _warningText(String warning) {
+    if (warning == 'missing_source_video') {
+      return context.t(LocaleKeys.productionRemakeWarningMissingSource);
+    }
+    if (warning == 'no_reference_video_model') {
+      return context.t(LocaleKeys.productionRemakeWarningNoModel);
+    }
+    if (warning == 'reference_video_unsupported') {
+      return context.t(LocaleKeys.productionRemakeWarningUnsupported);
+    }
+    if (warning == 'no_role_assigned_references') {
+      return context.t(LocaleKeys.productionRemakeWarningNoRole);
+    }
+    const unassignedPrefix = 'unassigned_reference:';
+    if (warning.startsWith(unassignedPrefix)) {
+      return context.t(
+        LocaleKeys.productionRemakeWarningUnassigned,
+        namedArgs: {'name': warning.substring(unassignedPrefix.length)},
+      );
+    }
+    const limitPrefix = 'reference_image_limit:';
+    if (warning.startsWith(limitPrefix)) {
+      return context.t(
+        LocaleKeys.productionRemakeWarningLimit,
+        namedArgs: {'name': warning.substring(limitPrefix.length)},
+      );
+    }
+    return context.t(
+      LocaleKeys.productionRemakeWarning,
+      namedArgs: {'warning': warning},
     );
   }
 

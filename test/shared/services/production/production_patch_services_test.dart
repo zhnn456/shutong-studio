@@ -54,6 +54,9 @@ void main() {
       final openai = aiProviderBuiltinById('openai')!;
       final caps = ProductionImageCapabilities(openai, 'gpt-image-1');
       final request = ProductionImageRequest(
+        providerId: 'openai',
+        modelId: 'gpt-image-1',
+        originalPrompt: 'inpaint',
         prompt: 'inpaint',
         ratio: '1:1',
         resolution: '1K',
@@ -76,7 +79,7 @@ void main() {
         width: 20,
         height: 20,
         strokes: const [
-          MaskStroke(points: [(10, 10)], brushSize: 4),
+          MaskStroke(points: [(x: 10, y: 10)], brushSize: 4),
         ],
       );
       final providerMask = service.toProviderMask(editMask);
@@ -120,10 +123,10 @@ void main() {
     const raw = '''
 {
   "canPlan": true,
-  "layout": "stack",
+  "layout": "composition",
   "layers": [
-    {"index": 0, "name": "背景", "description": "街道", "isBackground": true, "extraction": "source"},
-    {"index": 1, "name": "人物", "description": "侦探", "isBackground": false, "extraction": "generate", "generationPrompt": "draw the detective", "region": {"left": 100, "top": 100, "right": 400, "bottom": 800}}
+    {"name": "背景", "description": "街道", "kind": "background", "generation": {"prompt": "keep background", "background": "opaque"}, "bbox": [0, 0, 1000, 1000], "extraction": {"method": "source"}},
+    {"name": "人物", "description": "侦探", "kind": "object", "generation": {"prompt": "draw the detective", "background": "transparent"}, "bbox": [100, 100, 400, 800], "extraction": {"method": "generate"}}
   ]
 }
 ''';

@@ -55,4 +55,4 @@ final class PromptAssistantServiceProvider
 }
 
 String _$promptAssistantServiceHash() =>
-    r'a3bb96cd8fd52cc4b982722aa60f4d8be81b8a6b';
+    r'861ecfe2d6a8f565644b8f962441cc25dc9bf624';

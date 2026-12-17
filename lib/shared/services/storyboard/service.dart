@@ -17,6 +17,7 @@ import '../../models/production/settings.dart';
 import '../../models/storyboard/prompt.dart';
 import '../../models/video/request.dart';
 import '../../models/production/input.dart';
+import '../../models/production/continuity.dart';
 import '../../models/subject.dart';
 import '../../utils/short_entity_id.dart';
 import '../../utils/short_entity_id_allocator.dart';
@@ -276,7 +277,112 @@ class StoryboardService {
     'beat_from': row.beatFrom,
     'beat_to': row.beatTo,
     'crowd_note': row.crowdNote,
+    'continuity_out': row.continuityOut,
+    'continuity_stale': row.continuityStale,
+    'clip_in_ms': row.clipInMs,
+    'clip_out_ms': row.clipOutMs,
   };
+
+  /// 同场景按 sortOrder、无场景按集内顺序的兄弟片段列表。
+  Future<List<ProductionClipRow>> orderedSiblings(ProductionClipRow clip) async {
+    if (clip.sceneId != null) {
+      return sceneShots(clip.sceneId!);
+    }
+    final rows = await episodeClips(clip.episodeId);
+    final same = rows.where((row) => row.sceneId == null).toList();
+    same.sort((a, b) {
+      final order = (a.sortOrder ?? 0).compareTo(b.sortOrder ?? 0);
+      if (order != 0) return order;
+      final created = a.createdAt.compareTo(b.createdAt);
+      return created != 0 ? created : a.id.compareTo(b.id);
+    });
+    return same;
+  }
+
+  Future<ProductionClipRow?> previousClip(ProductionClipRow clip) async {
+    final siblings = await orderedSiblings(clip);
+    final index = siblings.indexWhere((row) => row.id == clip.id);
+    return index > 0 ? siblings[index - 1] : null;
+  }
+
+  Future<ProductionClipRow?> nextClip(ProductionClipRow clip) async {
+    final siblings = await orderedSiblings(clip);
+    final index = siblings.indexWhere((row) => row.id == clip.id);
+    return index >= 0 && index + 1 < siblings.length
+        ? siblings[index + 1]
+        : null;
+  }
+
+  /// 上段连续性出口格式化为提示词后缀；没有或为空时返回空串。
+  Future<String> continuitySuffixFor(ProductionClipRow clip) async {
+    final previous = await previousClip(clip);
+    final out = ContinuityOut.tryParse(previous?.continuityOut);
+    return out?.formatForPrompt() ?? '';
+  }
+
+  /// 保存段连续性出口；内容变化时把下一段标记为连续性过期。
+  Future<void> setContinuityOut(String clipId, ContinuityOut? value) =>
+      write('CONTINUITY_OUT', clipId, () async {
+        final row = await getShot(clipId);
+        if (row == null) {
+          throw StoryboardException('source_missing', 'Clip $clipId was not found.');
+        }
+        final next = ContinuityOut.tryParse(value?.toJson());
+        final previous = ContinuityOut.tryParse(row.continuityOut);
+        await (database.update(database.productionClips)
+              ..where((t) => t.id.equals(clipId)))
+            .write(
+              ProductionClipsCompanion(
+                continuityOut: Value(next?.toJson()),
+                updatedAt: Value(DateTime.now()),
+              ),
+            );
+        if (previous != next) {
+          final sibling = await nextClip(row);
+          if (sibling != null) {
+            await setContinuityStale(sibling.id, true);
+          }
+        }
+      });
+
+  Future<void> setContinuityStale(String clipId, bool stale) =>
+      write('CONTINUITY_STALE', clipId, () async {
+        await (database.update(database.productionClips)
+              ..where((t) => t.id.equals(clipId)))
+            .write(
+              ProductionClipsCompanion(
+                continuityStale: Value(stale),
+                updatedAt: Value(DateTime.now()),
+              ),
+            );
+      });
+
+  /// 模块结构变化（删除/重排/换场）后把受影响场景的下游段标记为过期。
+  Future<void> markSceneContinuityStale(
+    String? sceneId,
+    String episodeId, {
+    String? exceptClipId,
+  }) => write('CONTINUITY_STALE_SCENE', sceneId ?? episodeId, () async {
+    final rows = sceneId != null
+        ? await sceneShots(sceneId)
+        : (await episodeClips(episodeId))
+              .where((row) => row.sceneId == null)
+              .toList();
+    for (var i = 1; i < rows.length; i++) {
+      final row = rows[i];
+      if (row.id == exceptClipId) continue;
+      if (!row.continuityStale) {
+        await (database.update(database.productionClips)
+              ..where((t) => t.id.equals(row.id)))
+            .write(
+              ProductionClipsCompanion(
+                continuityStale: Value(true),
+                updatedAt: Value(DateTime.now()),
+              ),
+            );
+      }
+    }
+  });
 
   Future<ProductionClipRow> create(
     String sceneId, {
@@ -711,6 +817,18 @@ class StoryboardService {
     if (duration != null && duration <= 0) {
       throw const StoryboardException.field('invalid_config', 'duration');
     }
+    final clipIn = values.containsKey('clip_in_ms')
+        ? values['clip_in_ms'] as int?
+        : previous?.clipInMs;
+    final clipOut = values.containsKey('clip_out_ms')
+        ? values['clip_out_ms'] as int?
+        : previous?.clipOutMs;
+    if ((clipIn != null && clipIn < 0) ||
+        (clipOut != null && clipOut <= 0) ||
+        (clipIn != null && clipOut != null && clipOut <= clipIn) ||
+        (clipOut != null && duration != null && clipOut > duration)) {
+      throw const StoryboardException.field('invalid_config', 'clip_range');
+    }
     if ((provider == null) != (model == null) ||
         (provider != null &&
             (provider.trim().isEmpty || model!.trim().isEmpty))) {
@@ -784,6 +902,26 @@ class StoryboardService {
             ? values['crowd_note'] as String?
             : previous?.crowdNote,
       ),
+      continuityOut: Value(
+        values.containsKey('continuity_out')
+            ? ContinuityOut.tryParse(values['continuity_out'])?.toJson()
+            : previous?.continuityOut,
+      ),
+      continuityStale: Value(
+        values.containsKey('continuity_stale')
+            ? values['continuity_stale'] as bool? ?? false
+            : previous?.continuityStale ?? false,
+      ),
+      clipInMs: Value(
+        values.containsKey('clip_in_ms')
+            ? values['clip_in_ms'] as int?
+            : previous?.clipInMs,
+      ),
+      clipOutMs: Value(
+        values.containsKey('clip_out_ms')
+            ? values['clip_out_ms'] as int?
+            : previous?.clipOutMs,
+      ),
       updatedAt: Value(DateTime.now()),
     );
     if (creating) {
@@ -800,6 +938,32 @@ class StoryboardService {
           refId: id,
           title: title,
         );
+      }
+      final previousContinuity = ContinuityOut.tryParse(
+        previous.continuityOut,
+      );
+      final nextContinuity = ContinuityOut.tryParse(
+        companion.continuityOut.value,
+      );
+      if (previousContinuity != nextContinuity) {
+        final sibling = await nextClip((await getShot(id))!);
+        if (sibling != null) {
+          await setContinuityStale(sibling.id, true);
+        }
+      }
+      if (previous.sceneId != sceneId || previous.sortOrder != order) {
+        await markSceneContinuityStale(
+          previous.sceneId,
+          previous.episodeId,
+          exceptClipId: id,
+        );
+        if (sceneId != previous.sceneId) {
+          await markSceneContinuityStale(
+            sceneId,
+            episodeId,
+            exceptClipId: id,
+          );
+        }
       }
     }
   });
@@ -895,6 +1059,15 @@ class StoryboardService {
     if (row == null) {
       throw StoryboardException('source_missing', 'Clip $id was not found.');
     }
+    final next = await nextClip(row);
+    if (next != null) {
+      await setContinuityStale(next.id, true);
+    }
+    await markSceneContinuityStale(
+      row.sceneId,
+      row.episodeId,
+      exceptClipId: id,
+    );
     final nodes =
         await (database.select(database.canvasNodes)..where(
               (t) =>

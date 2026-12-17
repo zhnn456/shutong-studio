@@ -122,9 +122,7 @@ class PromptAssistantService {
 
   /// 5 模式提示词优化：流式输出原文，结束时按 JSON 解析，失败降级纯文本。
   PromptOptimizationRun optimize(PromptOptimizationInput input) {
-    final profile = input.mode == PromptOptimizeMode.modelAdapt
-        ? resolvePromptModelProfile(input)
-        : null;
+    final profile = resolvePromptModelProfile(input);
     final userText = buildPromptOptimizerUserMessage(input, profile: profile);
     final controller = StreamController<PromptAssistantUpdate>();
     PromptAssistantConnection? connection;

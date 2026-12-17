@@ -494,6 +494,8 @@
   "settings.update_view": "View update",
   "settings.update_entry": "New version v{version} · View",
   "settings.about_update_available": "Update Available",
+  "settings.about_release_notes": "What's new",
+  "settings.about_downloaded_hint": "The update is downloaded. Save your current work before restarting.",
   "settings.about_download_update": "Download Update",
   "settings.about_downloading_progress": "Downloading...",
   "settings.about_applying_update": "Applying update...",

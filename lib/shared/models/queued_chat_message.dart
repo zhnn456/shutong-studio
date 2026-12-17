@@ -7,6 +7,7 @@
 // 遵循的 Rules:
 //   .agents/rules/state-management.md
 import '../agent/message.dart';
+import 'agent_target_pin.dart';
 import 'ai_message_block.dart';
 import 'novel_workspace.dart';
 import 'ai_session_mode.dart';
@@ -122,7 +123,11 @@ class QueuedChatMessage {
     this.sessionId,
     this.handoff,
     this.sendOnNextTurn = false,
+    this.targetPin,
   });
+
+  /// 排队时固定的项目/集目标；排队期间切页面或换集不改投。
+  final ToolTargetPin? targetPin;
 
   final String text;
   final String agentText;
@@ -149,6 +154,7 @@ class QueuedChatMessage {
       references: references,
       sessionId: sessionId,
       handoff: handoff,
+      targetPin: targetPin,
       sendOnNextTurn: sendOnNextTurn ?? this.sendOnNextTurn,
     );
   }

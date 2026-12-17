@@ -763,8 +763,22 @@ class _ComposerForm extends HookConsumerWidget {
           ),
         );
       }
-      if (result.converted > 0) {
+      if (result.converted > 0 && context.mounted) {
         prompt.applyAssistantPrompt(result.text);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              context.t(
+                LocaleKeys.productionReferenceAllDone,
+                namedArgs: {'count': '${result.converted}'},
+              ),
+            ),
+            action: SnackBarAction(
+              label: context.t(LocaleKeys.commonUndo),
+              onPressed: prompt.undoAssistantPrompt,
+            ),
+          ),
+        );
       }
     }
 

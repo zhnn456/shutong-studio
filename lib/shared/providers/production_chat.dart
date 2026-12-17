@@ -6,9 +6,33 @@
 // 遵循的 Rules:
 //   .agents/rules/state-management.md
 
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'production_chat.g.dart';
+
+/// 制片页当前聚焦的片段 id，发送消息时记录到 ToolTargetPin.segmentId。
+class ProductionFocusedSegment extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void set(String? segmentId) {
+    if (!ref.mounted) {
+      return;
+    }
+    final next = segmentId == null || segmentId.trim().isEmpty
+        ? null
+        : segmentId.trim();
+    if (state != next) {
+      state = next;
+    }
+  }
+}
+
+final productionFocusedSegmentProvider =
+    NotifierProvider<ProductionFocusedSegment, String?>(
+      ProductionFocusedSegment.new,
+    );
 
 /// [canvas]：制片页当前停在画布视图；[open]：聊天浮窗展开（否则只剩悬浮球）。
 typedef ProductionChatState = ({bool canvas, bool open});

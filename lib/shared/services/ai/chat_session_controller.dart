@@ -28,6 +28,7 @@ import '../../database/novel_content_database.dart'
     show ScreenplayEpisodeRow, locationTypeWorld;
 import '../../localization/locale_keys.dart';
 import '../../logger/app_logger.dart';
+import '../../models/agent_target_pin.dart';
 import '../../models/ai_chat_models.dart';
 import '../../models/ai_provider.dart';
 import '../../models/agent_skill.dart';
@@ -40,6 +41,7 @@ import '../../heuristic/chat_next_action.dart';
 import '../../providers/ai_providers.dart';
 import '../../providers/maps_providers.dart';
 import '../../providers/novel_providers.dart';
+import '../../providers/production_chat.dart';
 import '../../providers/production_view.dart';
 import '../../providers/settings_providers.dart';
 import '../../providers/subagent_providers.dart';
@@ -486,6 +488,7 @@ class ChatSessionController {
     List<AiContextReference>? overrideReferences,
     PendingChatHandoff? overrideHandoff,
     PendingChatModelSelection? pendingModelSelection,
+    ToolTargetPin? overrideTargetPin,
   }) async {
     final sessionId = sessionIdOverride ?? scope.activeSessionId;
     final runtime = container.read(aiChatRuntimeProvider(sessionId).notifier);
@@ -500,6 +503,7 @@ class ChatSessionController {
         overrideReferences: overrideReferences,
         overrideHandoff: overrideHandoff,
         pendingModelSelection: pendingModelSelection,
+        overrideTargetPin: overrideTargetPin,
       );
     } finally {
       release();
@@ -583,6 +587,7 @@ class ChatSessionController {
     List<AiContextReference>? overrideReferences,
     PendingChatHandoff? overrideHandoff,
     PendingChatModelSelection? pendingModelSelection,
+    ToolTargetPin? overrideTargetPin,
   }) async {
     final serviceUnavailableText = tr(LocaleKeys.aiServiceUnavailable);
     final trimmedText = text.trim();
@@ -720,6 +725,7 @@ class ChatSessionController {
         references: refs,
         sessionId: targetSessionId,
         handoff: pendingHandoff,
+        targetPin: overrideTargetPin ?? _currentTargetPin,
       );
       runtime.queuedMessage = queued;
       if (host.isMounted()) {
@@ -850,7 +856,9 @@ class ChatSessionController {
     store.sendGuardUntil = DateTime.now().add(
       const Duration(milliseconds: 400),
     );
-    final runner = _buildTurnRunner();
+    final runner = _buildTurnRunner(
+      pinnedTarget: overrideTargetPin ?? _currentTargetPin,
+    );
     AiClient? aiService;
     var notifyOnComplete = false;
     var turnStarted = false;
@@ -1321,7 +1329,7 @@ class ChatSessionController {
     store.sendGuardUntil = DateTime.now().add(
       const Duration(milliseconds: 400),
     );
-    final runner = _buildTurnRunner();
+    final runner = _buildTurnRunner(pinnedTarget: _currentTargetPin);
     AiClient? aiService;
     var notifyOnComplete = false;
     late ChatTurnOutcome outcome;
@@ -1767,6 +1775,7 @@ class ChatSessionController {
       attachmentBlocks: queuedMessage.blocks,
       overrideReferences: queuedMessage.references,
       overrideHandoff: queuedMessage.handoff,
+      overrideTargetPin: queuedMessage.targetPin,
     );
   }
 
@@ -1812,6 +1821,7 @@ class ChatSessionController {
       attachmentBlocks: message.blocks,
       overrideReferences: message.references,
       overrideHandoff: message.handoff,
+      overrideTargetPin: message.targetPin,
     );
   }
 
@@ -2367,13 +2377,21 @@ class ChatSessionController {
     return null;
   }
 
-  ChatTurnRunner _buildTurnRunner() {
+  /// 发送时固定当前项目/集/段目标：后续切页面或队列消费不变。
+  ToolTargetPin get _currentTargetPin => ToolTargetPin(
+    workId: promptContext.workId,
+    episodeId: promptContext.currentEpisodeId,
+    segmentId: container.read(productionFocusedSegmentProvider),
+  );
+
+  ChatTurnRunner _buildTurnRunner({ToolTargetPin? pinnedTarget}) {
     return ChatTurnRunner(
       container: container,
       novel: scope.novel,
       databasePath: scope.databasePath,
       aiPromptService: aiPromptService,
       promptContext: promptContext,
+      pinnedTarget: pinnedTarget,
       onComposerWarning: (message) {
         if (host.isMounted()) {
           host.onComposerWarning?.call(message);

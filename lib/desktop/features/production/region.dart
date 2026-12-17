@@ -47,6 +47,8 @@ import '../../../shared/providers/storyboard.dart';
 import '../../../shared/providers/novel_providers.dart';
 import '../../../shared/models/video/request.dart';
 import '../../../shared/models/production/image_request.dart';
+import '../../../shared/models/production/canvas_workspace.dart';
+import '../../../shared/models/production/batch_table.dart';
 import '../../../shared/models/audio/channels.dart';
 import '../../../shared/services/production/audio_generate_orchestrator.dart';
 import '../../../shared/services/production/generate_orchestrator.dart';
@@ -73,6 +75,7 @@ import '../editing/shell.dart';
 import 'canvas_controls.dart';
 import 'canvas_template_panel.dart';
 import 'canvas_empty.dart';
+import 'stem_separation_card.dart';
 import 'text_composer.dart';
 import 'text_node.dart';
 import '../../../shared/models/content_kind.dart';
@@ -278,6 +281,7 @@ class ProductionCanvasRegion extends HookConsumerWidget {
     this.selectedClipId,
     this.locateRequest,
     required this.sceneActions,
+    this.focusMode = false,
   });
   final Novel novel;
   final String episodeId;
@@ -287,6 +291,9 @@ class ProductionCanvasRegion extends HookConsumerWidget {
   /// 资产视图「定位回节点」：节点 id 与递增序号，触发后切换到画布视图并平移到该节点。
   final ({String nodeId, int n})? locateRequest;
   final ProductionSceneActions sceneActions;
+
+  /// 专注模式：只突出当前选中节点，其余节点淡化隐藏。
+  final bool focusMode;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final textAsk = ProductionTextAsk.of(context);
@@ -296,6 +303,14 @@ class ProductionCanvasRegion extends HookConsumerWidget {
     final scope = ProductionHistoryScope.of(context);
     final service = scope.service;
     final history = scope.history;
+    final appearance =
+        useStream(
+          useMemoized(
+            () => service.watchCanvasAppearance(scope.canvas.id),
+            [service, scope.canvas.id],
+          ),
+        ).data ??
+        const CanvasAppearance();
     final canvas = AsyncSnapshot<CanvasEntry>.withData(
       ConnectionState.done,
       scope.canvas,
@@ -339,6 +354,12 @@ class ProductionCanvasRegion extends HookConsumerWidget {
     // 画布上要平移到的节点（第二栏点场次），不选中、不打开编辑浮层。
     final revealed = useState<String?>(null);
     final focusedClip = useState<String?>(selectedClipId);
+    useEffect(() {
+      final focused = ref.read(productionFocusedSegmentProvider.notifier);
+      final value = focusedClip.value;
+      Future<void>.microtask(() => focused.set(value));
+      return () => Future<void>.microtask(() => focused.set(null));
+    }, [focusedClip.value]);
     final composerEpoch = useState(0);
     final selected = useState<CanvasNode?>(null);
     // 失败提醒上的「查看原因」：选中节点并展开「结果」；n 递增让工具条重新挂载后展开。
@@ -956,6 +977,14 @@ class ProductionCanvasRegion extends HookConsumerWidget {
           );
         case ProductionAddKind.audio:
           await createAndPlace(() => service.addAudio(canvas.data!.id));
+        case ProductionAddKind.batchTable:
+          await createAndPlace(
+            () => service.addBatchTable(
+              canvas.data!.id,
+              title: context.t(LocaleKeys.productionBatchTable),
+              data: const BatchTableData(),
+            ),
+          );
         case ProductionAddKind.director:
           final count = (await service.db.canvasDao.getNodesByCanvas(
             canvas.data!.id,
@@ -1269,6 +1298,8 @@ class ProductionCanvasRegion extends HookConsumerWidget {
                         child: ProductionBoard(
                           service: service,
                           canvasId: canvas.data!.id,
+                          appearance: appearance,
+                          focusMode: focusMode,
                           onPaste: () => run(pasteMedia),
                           importProgress: importProgress,
                           topInset: canvasWork
@@ -1623,6 +1654,18 @@ class ProductionCanvasRegion extends HookConsumerWidget {
         ),
         if (!canvasWork && view.value != ProductionViewMode.segments)
           Positioned(top: 0, left: 0, right: 0, child: toolbar),
+        Positioned(
+          right: RevericSpacing.x2l,
+          bottom: RevericSpacing.x3l,
+          child: StemSeparationTaskCards(
+            onViewResult: (nodeId) async {
+              final node = await service.db.canvasDao.getNodeById(nodeId);
+              if (node != null) {
+                await select(node);
+              }
+            },
+          ),
+        ),
       ],
     );
   }

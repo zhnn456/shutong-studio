@@ -19,9 +19,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/production/ffmpeg_runner.dart';
 import '../services/production/media_service.dart';
 import '../services/production/playback_service.dart';
+import '../models/production/audio_stems.dart';
 
+final ffmpegRunnerProvider = Provider<FfmpegRunner>((ref) => FfmpegRunner());
+
+/// 启动后探测一次本机 FFmpeg 可用性；失败/未初始化时返回 false。
+final ffmpegAvailableProvider = FutureProvider<bool>((ref) async {
+  final runner = ref.watch(ffmpegRunnerProvider);
+  return runner.probeAvailable();
+});
 final mediaServiceProvider = Provider<MediaService>(
-  (ref) => MediaService(FfmpegRunner()),
+  (ref) => MediaService(ref.watch(ffmpegRunnerProvider)),
 );
 final productionStyleServiceProvider = Provider<ProductionStyleService>(
   (ref) => ProductionStyleService(ref.watch(appDatabaseProvider)),
@@ -42,3 +50,10 @@ final mediaLibraryServiceProvider = Provider<MediaLibraryService>(
 final mediaAssetsProvider = StreamProvider.autoDispose<List<AssetRow>>(
   (ref) => ref.watch(appDatabaseProvider).assetDao.watchAssets(),
 );
+
+/// 人声/伴奏分离非阻塞任务中心（跨画布节点工具条与任务卡共享）。
+final stemSeparationTaskHubProvider = Provider<StemSeparationTaskHub>((ref) {
+  final hub = StemSeparationTaskHub();
+  ref.onDispose(hub.dispose);
+  return hub;
+});

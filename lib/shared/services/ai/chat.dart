@@ -318,6 +318,7 @@ class AiClient {
       manager.productionStyleServiceBuilder =
           _toolManager!.productionStyleServiceBuilder;
       manager.skillLoader = _toolManager!.skillLoader;
+      manager.skillSearcher = _toolManager!.skillSearcher;
       manager.skillNamesProvider = _toolManager!.skillNamesProvider;
       manager.todoWriteCallback = _toolManager!.todoWriteCallback;
       manager.mapDraftCommandCallback = _toolManager!.mapDraftCommandCallback;

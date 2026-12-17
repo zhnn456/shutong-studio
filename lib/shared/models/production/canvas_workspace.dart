@@ -226,8 +226,6 @@ const List<CanvasShortcutHint> productionCanvasShortcutHints = [
   CanvasShortcutHint(keys: 'Ctrl+Shift+Z / Ctrl+Y', labelKey: 'screenplay.production.shortcutRedo'),
   CanvasShortcutHint(keys: 'Ctrl+C / Ctrl+V', labelKey: 'screenplay.production.shortcutCopyPaste'),
   CanvasShortcutHint(keys: 'Delete / Backspace', labelKey: 'screenplay.production.shortcutDelete'),
-  CanvasShortcutHint(keys: 'Ctrl+F', labelKey: 'screenplay.production.shortcutSearch'),
-  CanvasShortcutHint(keys: 'Esc', labelKey: 'screenplay.production.shortcutExitFocus'),
 ];
 
 /// 节点信息弹窗展示的数据（只读，不落库）。
@@ -243,6 +241,9 @@ class CanvasNodeInfo {
     this.assetIds = const [],
     this.versionCount = 0,
     this.layerIndex,
+    this.modelId,
+    this.durationMs,
+    this.prompt,
     this.createdAt,
     this.updatedAt,
   });
@@ -257,6 +258,9 @@ class CanvasNodeInfo {
   final List<String> assetIds;
   final int versionCount;
   final int? layerIndex;
+  final String? modelId;
+  final int? durationMs;
+  final String? prompt;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 }
@@ -271,6 +275,7 @@ CanvasNodeInfo canvasNodeInfo({
   double? height,
   String? mediaAssetId,
   Map<String, dynamic>? metadata,
+  String content = '',
   DateTime? createdAt,
   DateTime? updatedAt,
 }) {
@@ -284,6 +289,9 @@ CanvasNodeInfo canvasNodeInfo({
   if (layer is Map && layer['index'] is int) {
     layerIndex = layer['index'] as int;
   }
+  final latest = currentMediaVersion(metadata, assetId: mediaAssetId) ??
+      (versions.isEmpty ? null : versions.last);
+  final prompt = latest?.prompt?.trim();
   return CanvasNodeInfo(
     nodeId: nodeId,
     title: title,
@@ -295,6 +303,11 @@ CanvasNodeInfo canvasNodeInfo({
     assetIds: assets.toList()..sort(),
     versionCount: versions.length,
     layerIndex: layerIndex,
+    modelId: latest?.modelId,
+    durationMs: latest?.durationMs,
+    prompt: prompt != null && prompt.isNotEmpty
+        ? prompt
+        : (content.trim().isEmpty ? null : content.trim()),
     createdAt: createdAt,
     updatedAt: updatedAt,
   );

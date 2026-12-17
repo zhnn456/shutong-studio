@@ -21,6 +21,7 @@ import '../../../shared/components/reveric_button.dart';
 import '../../../shared/components/reveric_select.dart';
 import '../../../shared/database/novel_content_database.dart';
 import '../../../shared/models/ai_provider.dart';
+import '../../../shared/models/production/continuity.dart';
 import '../../../shared/models/production/settings.dart';
 import '../../../shared/models/production/view_presets.dart';
 import '../../../shared/form/form.dart';
@@ -51,7 +52,12 @@ enum ShotField<T> implements FieldSchema {
   onScreen<String>(),
   beatFrom<String>(),
   beatTo<String>(),
-  crowdNote<String>();
+  crowdNote<String>(),
+  continuityVisual<String>(),
+  continuityAction<String>(),
+  continuityDialogue<String>(),
+  clipIn<String>(),
+  clipOut<String>();
 
   const ShotField();
   @override
@@ -85,6 +91,7 @@ class ShotEditForm extends HookConsumerWidget {
     final providers = useAiProviders(appDb);
     final saving = useState(false);
     final error = useState<String?>(null);
+    final initialContinuity = ContinuityOut.tryParse(shot?.continuityOut);
     final form = useForm<ShotField>(
       initialValues: {
         ShotField.title: shot?.title ?? '',
@@ -103,6 +110,11 @@ class ShotEditForm extends HookConsumerWidget {
         ShotField.beatFrom: shot?.beatFrom?.toString() ?? '',
         ShotField.beatTo: shot?.beatTo?.toString() ?? '',
         ShotField.crowdNote: shot?.crowdNote ?? '',
+        ShotField.continuityVisual: initialContinuity?.visual ?? '',
+        ShotField.continuityAction: initialContinuity?.action ?? '',
+        ShotField.continuityDialogue: initialContinuity?.dialogue ?? '',
+        ShotField.clipIn: _secondsText(shot?.clipInMs),
+        ShotField.clipOut: _secondsText(shot?.clipOutMs),
       },
       keys: [shot?.id, production?.id, sceneId],
     );
@@ -151,6 +163,13 @@ class ShotEditForm extends HookConsumerWidget {
             'beat_to': int.tryParse(text(ShotField.beatTo).trim()),
             'crowd_note': _emptyToNull(text(ShotField.crowdNote)),
             'resolution': text(ShotField.resolution),
+            'clip_in_ms': _secondsToMs(text(ShotField.clipIn)),
+            'clip_out_ms': _secondsToMs(text(ShotField.clipOut)),
+            'continuity_out': _continuityPayload(
+              text(ShotField.continuityVisual),
+              text(ShotField.continuityAction),
+              text(ShotField.continuityDialogue),
+            ),
           });
           if (shot == null) {
             await StoryboardEditOrchestrator().create(
@@ -382,6 +401,48 @@ class ShotEditForm extends HookConsumerWidget {
                       input(ShotField.beatTo, LocaleKeys.storyboardBeatTo),
                     if (!image)
                       input(ShotField.crowdNote, LocaleKeys.storyboardCrowdNote),
+                    if (!image) ...[
+                      Text(
+                        context.t(LocaleKeys.storyboardContinuitySection),
+                        style: typo.uiSemibold,
+                      ),
+                      const SizedBox(height: RevericSpacing.sm),
+                      input(
+                        ShotField.continuityVisual,
+                        LocaleKeys.storyboardContinuityVisual,
+                      ),
+                      input(
+                        ShotField.continuityAction,
+                        LocaleKeys.storyboardContinuityAction,
+                      ),
+                      input(
+                        ShotField.continuityDialogue,
+                        LocaleKeys.storyboardContinuityDialogue,
+                      ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: input(
+                              ShotField.clipIn,
+                              LocaleKeys.storyboardClipIn,
+                            ),
+                          ),
+                          const SizedBox(width: RevericSpacing.lg),
+                          Expanded(
+                            child: input(
+                              ShotField.clipOut,
+                              LocaleKeys.storyboardClipOut,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        context.t(LocaleKeys.storyboardClipRangeHint),
+                        style: typo.uiSmall.copyWith(color: colors.textMuted),
+                      ),
+                      const SizedBox(height: RevericSpacing.lg),
+                    ],
                     input(
                       ShotField.resolution,
                       LocaleKeys.storyboardResolution,
@@ -440,6 +501,33 @@ class ShotEditForm extends HookConsumerWidget {
 String? _emptyToNull(String value) {
   final trimmed = value.trim();
   return trimmed.isEmpty ? null : trimmed;
+}
+
+/// 毫秒转秒文本，去掉多余的 .0。
+String _secondsText(int? ms) {
+  if (ms == null) return '';
+  return '${ms / 1000}'.replaceFirst(RegExp(r'\.0$'), '');
+}
+
+/// 秒文本转毫秒；空为 null，非法值直接按片段范围错误拒绝。
+int? _secondsToMs(String value) {
+  final trimmed = value.trim();
+  if (trimmed.isEmpty) return null;
+  final seconds = double.tryParse(trimmed);
+  if (seconds == null || !seconds.isFinite || seconds < 0) {
+    throw const StoryboardException.field('invalid_config', 'clip_range');
+  }
+  return (seconds * 1000).round();
+}
+
+/// 连续性出口为空时清空，否则存 JSON。
+Map<String, dynamic>? _continuityPayload(
+  String visual,
+  String action,
+  String dialogue,
+) {
+  final out = ContinuityOut(visual: visual.trim(), action: action.trim(), dialogue: dialogue.trim());
+  return out.isEmpty ? null : out.toJson();
 }
 
 /// 同框人数存成 {"count": N}，够体检判同框超限；坏值当没填。

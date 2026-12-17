@@ -309,7 +309,11 @@ class ProductionGenerateOrchestrator {
         'Only video clips can generate video.',
       );
     }
-    final raw = shotVideoRequest(shot);
+    final rawBase = shotVideoRequest(shot);
+    final continuitySuffix = await service.shots.continuitySuffixFor(shot);
+    final raw = continuitySuffix.isEmpty
+        ? rawBase
+        : rawBase.withPrompt('${rawBase.prompt}\n\n$continuitySuffix');
     final providerId = shot.providerId;
     if (providerId == null) {
       _log.warning(

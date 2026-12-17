@@ -261,6 +261,20 @@ class FfmpegRunner {
     required MediaCancellation cancellation,
   }) => serialize(cancellation, () => _executeCommand(arguments, cancellation));
 
+  /// 真实探测本机 FFmpeg 是否可执行（`-version` 成功返回 0）。
+  Future<bool> probeAvailable() async {
+    try {
+      final result = await executeCommand(
+        const ['-version'],
+        cancellation: MediaCancellation(),
+      );
+      return !result.cancelled && result.exitCode == 0;
+    } catch (error) {
+      _log.info('ffmpeg availability probe failed: $error');
+      return false;
+    }
+  }
+
   Future<FfmpegExecutionResult> _executeCommand(
     List<String> arguments,
     MediaCancellation cancellation,

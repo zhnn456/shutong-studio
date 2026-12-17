@@ -535,6 +535,18 @@ class ProductionToolHost {
         canvas,
       ).run(spec, options, context, operations, callId);
     }
+    // 发送时固定的原段：缺省 clip_id 回退到固定段，显式指定其他段则拒绝。
+    final pinnedSegment = context.pinnedTarget?.segmentId?.trim();
+    if (pinnedSegment != null && pinnedSegment.isNotEmpty) {
+      final rawClip = options['clip_id'];
+      if (rawClip == null || (rawClip is String && rawClip.trim().isEmpty)) {
+        options = {...options, 'clip_id': pinnedSegment};
+      } else if (rawClip != pinnedSegment) {
+        throw const FormatException(
+          'clip_id does not match the pinned target segment',
+        );
+      }
+    }
     options = freezeToolArguments(options);
     final isVideo = spec.subcommand == 'generate-video';
     if (options.keys.any(

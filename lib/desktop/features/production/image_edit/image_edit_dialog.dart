@@ -51,7 +51,7 @@ Future<void> showProductionImageEditDialog(
   required CanvasNode node,
   ValueChanged<CanvasNode>? onCreated,
   bool initialMask = false,
-  VoidCallback? onMaskSubmitted,
+  Future<void> Function()? onMaskSubmitted,
 }) => showRevericDialog<void>(
   context: context,
   builder: (_) => _ImageEditDialog(
@@ -76,7 +76,7 @@ class _ImageEditDialog extends HookConsumerWidget {
   final CanvasNode node;
   final ValueChanged<CanvasNode>? onCreated;
   final bool initialMask;
-  final VoidCallback? onMaskSubmitted;
+  final Future<void> Function()? onMaskSubmitted;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -189,7 +189,10 @@ class _ImageEditDialog extends HookConsumerWidget {
                   service,
                   source: node,
                   bytes: bytes,
-                  name: '${node.title}_裁剪',
+                  name: context.t(
+                    LocaleKeys.productionImageNameCrop,
+                    namedArgs: {'title': node.title},
+                  ),
                 ),
               );
               break;
@@ -206,7 +209,10 @@ class _ImageEditDialog extends HookConsumerWidget {
                   service,
                   source: node,
                   bytes: bytes,
-                  name: '${node.title}_标注',
+                  name: context.t(
+                    LocaleKeys.productionImageNameAnnotate,
+                    namedArgs: {'title': node.title},
+                  ),
                 ),
               );
               break;
@@ -231,7 +237,10 @@ class _ImageEditDialog extends HookConsumerWidget {
                   gradedBytes: bytes,
                   name: existingGrade != null
                       ? node.title
-                      : '${node.title} · 调色',
+                      : context.t(
+                          LocaleKeys.productionImageNameGrade,
+                          namedArgs: {'title': node.title},
+                        ),
                 ),
               );
               break;
@@ -265,7 +274,7 @@ class _ImageEditDialog extends HookConsumerWidget {
                   },
                 ),
               );
-              onMaskSubmitted?.call();
+              await onMaskSubmitted?.call();
               break;
           }
           if (context.mounted) {

@@ -1512,6 +1512,7 @@ class Agent {
               operationOwnerSessionId:
                   toolExecutionContext?.operationOwnerSessionId,
               approvalHostCallId: toolExecutionContext?.approvalHostCallId,
+              pinnedTarget: toolExecutionContext?.pinnedTarget,
               lifecycleObserver: ToolLifecycleObserver(
                 onStarted: originalObserver?.onStarted,
                 onFinished: originalObserver?.onFinished,

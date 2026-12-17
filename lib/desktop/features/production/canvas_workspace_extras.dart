@@ -379,6 +379,7 @@ Future<void> showProductionNodeInfoDialog(
       height: node.height,
       mediaAssetId: node.mediaAssetId,
       metadata: node.metadata,
+      content: node.content,
       createdAt: node.createdAt,
       updatedAt: node.updatedAt,
     );
@@ -432,6 +433,21 @@ Future<void> showProductionNodeInfoDialog(
               row(
                 context.t(LocaleKeys.productionNodeInfoLayer),
                 '${info.layerIndex}',
+              ),
+            if (info.modelId != null && info.modelId!.isNotEmpty)
+              row(
+                context.t(LocaleKeys.productionNodeInfoModel),
+                info.modelId!,
+              ),
+            if (info.durationMs != null)
+              row(
+                context.t(LocaleKeys.productionNodeInfoDuration),
+                '${(info.durationMs! / 1000).toStringAsFixed(1)}s',
+              ),
+            if (info.prompt != null && info.prompt!.isNotEmpty)
+              row(
+                context.t(LocaleKeys.productionNodeInfoPrompt),
+                info.prompt!,
               ),
             if (info.assetIds.isNotEmpty)
               row(

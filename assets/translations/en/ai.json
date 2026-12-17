@@ -467,5 +467,8 @@
   "ai.permission_media_transcribe": "Transcribe media (upload asset)",
   "ai.image_server_error": "Server error. Please try again later.",
   "ai.image_response_invalid": "Response format is invalid. Please try again later.",
-  "ai.image_plugin_response_invalid": "The plugin response format is invalid. Please try again later."
+  "ai.image_plugin_response_invalid": "The plugin response format is invalid. Please try again later.",
+  "ai.approval.riskRead": "Read-only action",
+  "ai.approval.riskWrite": "Write / generate action",
+  "ai.approval.riskDestructive": "Destructive deletion"
 }

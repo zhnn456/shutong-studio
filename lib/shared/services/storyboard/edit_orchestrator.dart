@@ -265,12 +265,23 @@ class StoryboardEditOrchestrator {
         !current.every((s) => ordered.any((o) => o.id == s.id))) {
       throw const StoryboardException('invalid_config');
     }
+    final reordered =
+        current.map((row) => row.id).join('|') !=
+        ordered.map((row) => row.id).join('|');
     for (var i = 0; i < ordered.length; i++) {
       await save(
         service: service,
         overlay: overlay,
         shotId: ordered[i].id,
         values: {'sort_order': i},
+      );
+    }
+    if (reordered) {
+      final first = ordered.first;
+      await service.markSceneContinuityStale(
+        first.sceneId,
+        first.episodeId,
+        exceptClipId: first.id,
       );
     }
   });

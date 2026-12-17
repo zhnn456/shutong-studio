@@ -20,6 +20,7 @@
 //   lib/shared/localization/locale_keys.dart
 //   assets/translations/en/ai.json
 //   assets/translations/zh-CN/ai.json
+import '../../models/agent_target_pin.dart';
 import 'chat_attachments.dart';
 import '../../providers/mcp_providers.dart';
 import 'mcp/agent_dispatcher.dart';
@@ -482,11 +483,30 @@ String _userFriendlyError(
   return fallback;
 }
 
+String _skillSearchSnippet(String content, List<String> terms) {
+  final normalized = content.replaceAll(RegExp(r'\s+'), ' ').trim();
+  if (normalized.isEmpty) return '';
+  final lower = normalized.toLowerCase();
+  var index = -1;
+  for (final term in terms) {
+    final found = lower.indexOf(term);
+    if (found >= 0 && (index < 0 || found < index)) index = found;
+  }
+  if (index < 0) {
+    return normalized.length <= 120 ? normalized : '${normalized.substring(0, 120)}…';
+  }
+  final start = (index - 40).clamp(0, normalized.length);
+  final end = (index + 80).clamp(0, normalized.length);
+  return '${start > 0 ? '…' : ''}${normalized.substring(start, end)}'
+      '${end < normalized.length ? '…' : ''}';
+}
+
 class _ChatSkillContext {
   const _ChatSkillContext({
     required this.summaries,
     required this.content,
     required this.loader,
+    this.searcher,
   });
 
   static const empty = _ChatSkillContext(
@@ -498,6 +518,9 @@ class _ChatSkillContext {
   final List<AgentSkillSummary> summaries;
   final Map<String, String> content;
   final Future<AgentSkillLoadResult?> Function(String name)? loader;
+
+  /// 只读全库检索：包含未启用/禁用技能，仅返回名称、描述与匹配片段。
+  final SkillSearchCallback? searcher;
 }
 
 /// 复用 chat 编排跑一轮 turn。面板与后台会话 共用同一份执行逻辑。
@@ -527,9 +550,22 @@ class ChatTurnRunner {
     this.supportsNextActionSuggestions = false,
     this.notifyCallback,
     this.sourceSessionId,
+    this.pinnedTarget,
   }) : promptContext = promptContext
            .copyWith(databasePath: databasePath)
            .withWork(novel);
+
+  /// 发送时固定的项目/集目标；非空时覆盖页面当前选择，切页面或排队不改投。
+  final ToolTargetPin? pinnedTarget;
+
+  AiSessionContext get _effectivePromptContext {
+    final pin = pinnedTarget;
+    if (pin == null) return promptContext;
+    return promptContext.copyWith(
+      workId: pin.workId ?? promptContext.workId,
+      currentEpisodeId: pin.episodeId ?? promptContext.currentEpisodeId,
+    );
+  }
 
   final ProviderContainer container;
   final Novel novel;
@@ -896,6 +932,57 @@ class ChatTurnRunner {
       return null;
     }
 
+    Future<List<Map<String, dynamic>>> searchSkills(String query) async {
+      final terms = query
+          .toLowerCase()
+          .split(RegExp(r'\s+'))
+          .where((term) => term.length >= 2)
+          .toList();
+      if (terms.isEmpty) return const [];
+      final current = await container.read(installedAgentSkillsProvider.future);
+      final results = <Map<String, dynamic>>[];
+      for (final skill in current) {
+        final haystack =
+            '${skill.name}\n${skill.description}\n${skill.whenToUse}\n${skill.prompt}'
+                .toLowerCase();
+        final matched = terms.where(haystack.contains).toList();
+        if (matched.isEmpty) continue;
+        results.add({
+          'name': skill.name,
+          'description': skill.description,
+          'when_to_use': skill.whenToUse,
+          'enabled': skill.isExecutable,
+          'source': 'installed',
+          'matched_terms': matched,
+          'snippet': _skillSearchSnippet(skill.prompt, matched),
+        });
+      }
+      for (final bundled in bundledFallback) {
+        final haystack =
+            '${bundled.callName}\n${bundled.description}\n${bundled.whenToUse}\n${bundled.prompt}'
+                .toLowerCase();
+        final matched = terms.where(haystack.contains).toList();
+        if (matched.isEmpty) continue;
+        results.add({
+          'name': bundled.callName,
+          'description': bundled.description,
+          'when_to_use': bundled.whenToUse,
+          'enabled': true,
+          'source': 'bundled',
+          'matched_terms': matched,
+          'snippet': _skillSearchSnippet(bundled.prompt, matched),
+        });
+      }
+      results.sort((a, b) {
+        final byCount = (b['matched_terms'] as List).length.compareTo(
+          (a['matched_terms'] as List).length,
+        );
+        if (byCount != 0) return byCount;
+        return '${a['name']}'.compareTo('${b['name']}');
+      });
+      return results.take(20).toList(growable: false);
+    }
+
     return _ChatSkillContext(
       summaries: <AgentSkillSummary>[
         ...executable.map(
@@ -915,6 +1002,7 @@ class ChatTurnRunner {
       ],
       content: Map<String, String>.unmodifiable(content),
       loader: loader,
+      searcher: searchSkills,
     );
   }
 
@@ -1103,7 +1191,7 @@ class ChatTurnRunner {
               access: crossWorkAccess,
               workId: novel.id,
             ).run,
-      sessionContext: promptContext,
+      sessionContext: _effectivePromptContext,
       sessionId: currentSessionId,
       sourceSessionId: sourceSessionId ?? currentSessionId,
 
@@ -1375,7 +1463,7 @@ class ChatTurnRunner {
               access: crossWorkAccess,
               workId: novel.id,
             ).run,
-      sessionContext: promptContext,
+      sessionContext: _effectivePromptContext,
       sessionId: currentSessionId,
       sourceSessionId: sourceSessionId ?? currentSessionId,
 
@@ -1578,6 +1666,7 @@ class ChatTurnRunner {
       promptContext.contentKind,
     );
     tm.skillLoader = skillContext.loader;
+    tm.skillSearcher = skillContext.searcher;
     tm.skillNamesProvider = () =>
         skillContext.summaries.map((skill) => skill.name).toList();
 
@@ -1839,6 +1928,7 @@ class ChatTurnRunner {
       sessionId: turnSession.sessionId ?? sessionId,
       sourceSessionId: sourceSessionId ?? turnSession.sessionId ?? sessionId,
       sourceTurnId: sourceTurnId ?? userMessageId,
+      pinnedTarget: pinnedTarget,
     );
     var processingCompletion = completionInput;
     final completionMessageIds = <String>{};
@@ -2124,6 +2214,8 @@ class ChatTurnRunner {
     var doneFinalText = '';
     String? terminalFailureMessage;
     var reportedCompactionCount = agent.contextManager.compactionCount;
+    String? turnCanvasLeaseId;
+    AiToolManager? turnLeaseManager;
 
     void settleActiveToolCallsForTurn() {
       if (wasCancelled) {
@@ -2162,6 +2254,13 @@ class ChatTurnRunner {
       _log.info(
         'turn timing stage=input_hydrated elapsedMs=${turnWatch.elapsedMilliseconds} '
         'blocks=${inputBlocks.length} requestId=$requestId',
+      );
+      // 整轮 Agent turn 持画布编辑租约，长工具链期间不让其他会话插写。
+      turnLeaseManager = runtime.agentAiService?.toolManager;
+      turnCanvasLeaseId = await turnLeaseManager?.acquireTurnCanvasLease(
+        episodeId:
+            toolExecutionContext.pinnedTarget?.episodeId ??
+            _effectivePromptContext.currentEpisodeId,
       );
       await for (final event in agent.process(
         text,
@@ -2819,6 +2918,9 @@ class ChatTurnRunner {
       }
       sessionNotifier.removeLastAssistantMessageIfInvisible();
     } finally {
+      if (turnCanvasLeaseId != null) {
+        await turnLeaseManager?.releaseTurnCanvasLease(turnCanvasLeaseId);
+      }
       // AgentCompactionEnd / 重试后的下一事件可能因取消或事件流异常未被消费；
       // 无论 turn 如何结束，都不能让瞬态提示泄漏到下一轮。
       if (container.read(aiChatRuntimeProvider(sessionId)).requestSequence ==

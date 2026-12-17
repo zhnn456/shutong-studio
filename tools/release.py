@@ -33,8 +33,10 @@ import hashlib
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
+from datetime import date
 
 import paramiko
 
@@ -49,6 +51,9 @@ REPO_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECT_DIR = os.path.dirname(REPO_DIR)
 RELEASE_ROOT = os.path.join(PROJECT_DIR, "release", "windows")
 WEBSITE_INDEX = os.path.join(PROJECT_DIR, "website-shutong", "index.html")
+CHANGELOG_JSON = os.path.join(
+    REPO_DIR, "assets", "updates", "changelog.json"
+)
 
 
 def version_dir(version: str) -> str:
@@ -99,28 +104,58 @@ def run(cmd: list[str], cwd: str | None = None) -> None:
         raise SystemExit("命令失败：%s" % " ".join(cmd))
 
 
-def parse_notes(path: str) -> tuple[str, list[str], str]:
-    """返回 (标题, 条目列表, 清单用短说明)。"""
+def parse_notes(path: str) -> tuple[str, list[str], str, str]:
+    """返回 (标题, 条目列表, 清单用短说明, 用户可见 Markdown)。"""
     with open(path, encoding="utf-8") as f:
         lines = f.read().splitlines()
 
     title = ""
     bullets: list[str] = []
-    in_head = False
-    for line in lines:
-        if line.startswith("## "):
-            head = line[3:].strip()
-            if in_head:
-                break
+    in_user_section = False
+    current_group = ""
+    version_heading = re.compile(
+        r"^(?:书童\s*AI\s*写作台\s*)?v?\d+\.\d+\.\d+(?:\+\d+)?$",
+        re.IGNORECASE,
+    )
+    bold_heading = re.compile(r"^\*\*(.+?)\*\*$")
+
+    for raw_line in lines:
+        line = raw_line.strip()
+        if not line:
+            continue
+
+        if line.startswith("#"):
+            head = line.lstrip("#").strip()
             if "内部" in head:
                 break
+            # 文档顶部的版本号标题不是用户可见的更新主题。
+            if not title and version_heading.match(head):
+                continue
             title = head
-            in_head = True
+            in_user_section = True
+            current_group = ""
             continue
-        if in_head:
-            stripped = line.strip()
-            if stripped.startswith("- "):
-                bullets.append(stripped[2:].strip())
+
+        bold_match = bold_heading.match(line)
+        if bold_match:
+            group_title = bold_match.group(1).strip()
+            if not title:
+                title = group_title
+                in_user_section = True
+            current_group = group_title
+            continue
+
+        if not in_user_section:
+            continue
+
+        if line.startswith("- "):
+            item = line[2:].strip()
+            item = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", item)
+            item = re.sub(r"\*\*(.+?)\*\*", r"\1", item)
+            item = item.replace("`", "")
+            if current_group and current_group != title:
+                item = "【%s】%s" % (current_group, item)
+            bullets.append(item)
     if not title:
         raise SystemExit("更新说明里找不到 '## 标题' 行：%s" % path)
     if not bullets:
@@ -128,7 +163,60 @@ def parse_notes(path: str) -> tuple[str, list[str], str]:
     summary = " ".join(bullets[:2])
     if len(summary) > 200:
         summary = summary[:200] + "…"
-    return title, bullets, summary
+    notes_markdown = "\n".join(
+        ["## %s" % title, ""] + ["- %s" % item for item in bullets]
+    )
+    return title, bullets, summary, notes_markdown
+
+
+def version_key(version: str) -> tuple[int, ...]:
+    parts = re.split(r"[.+]", version)
+    return tuple(int(part) if part.isdigit() else 0 for part in parts[:3])
+
+
+def upsert_changelog(
+    version: str,
+    release_date: str,
+    title: str,
+    bullets: list[str],
+    dry_run: bool = False,
+) -> None:
+    """把本次用户可见说明合并进客户端内置 changelog，保留历史版本和英文文案。"""
+    if os.path.exists(CHANGELOG_JSON):
+        with open(CHANGELOG_JSON, encoding="utf-8") as f:
+            changelog = json.load(f)
+    else:
+        changelog = {"releases": []}
+
+    releases = changelog.get("releases")
+    if not isinstance(releases, list):
+        releases = []
+
+    releases = [
+        item
+        for item in releases
+        if isinstance(item, dict) and item.get("version") != version
+    ]
+    releases.append(
+        {
+            "version": version,
+            "date": release_date,
+            "title": {"zh": title},
+            "items": [{"zh": item} for item in bullets],
+        }
+    )
+    releases.sort(key=lambda item: version_key(str(item.get("version", "0"))), reverse=True)
+    changelog["releases"] = releases
+
+    if dry_run:
+        log("dry-run：会同步 %d 个版本到 %s" % (len(releases), CHANGELOG_JSON))
+        return
+
+    os.makedirs(os.path.dirname(CHANGELOG_JSON), exist_ok=True)
+    with open(CHANGELOG_JSON, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(changelog, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    log("客户端更新日志已同步：%s" % CHANGELOG_JSON)
 
 
 def build(version: str) -> str:
@@ -162,11 +250,24 @@ def checksums(path: str) -> tuple[int, str, str]:
     return size, sha.hexdigest(), md5.hexdigest()
 
 
-def make_manifest(version: str, size: int, sha256: str, summary: str) -> dict:
+def make_manifest(
+    version: str,
+    size: int,
+    sha256: str,
+    summary: str,
+    title: str,
+    bullets: list[str],
+    notes_markdown: str,
+    release_date: str,
+) -> dict:
     return {
         "version": version,
-        "published_at": __import__("datetime").date.today().isoformat(),
-        "notes": summary,
+        "published_at": release_date,
+        "title": title,
+        "notes": notes_markdown,
+        "summary": summary,
+        "highlights": bullets,
+        "release_notes": notes_markdown,
         "assets": {
             "windows": {
                 "url": "%s/download/shutong-ai-writing-%s-windows-setup.exe"
@@ -284,6 +385,36 @@ def patch_index(
     return old
 
 
+def ssh_proxy_socket() -> socket.socket | None:
+    """可选地通过本地 HTTP CONNECT 代理建立 SSH 隧道。"""
+    proxy = os.environ.get("SHUTONG_SSH_PROXY", "").strip()
+    if not proxy:
+        return None
+    if "://" in proxy:
+        proxy = proxy.split("://", 1)[1]
+    proxy_host, _, proxy_port_text = proxy.partition(":")
+    proxy_port = int(proxy_port_text or "7897")
+
+    sock = socket.create_connection((proxy_host, proxy_port), timeout=15)
+    request = (
+        "CONNECT %s:22 HTTP/1.1\r\n"
+        "Host: %s:22\r\n\r\n" % (HOST, HOST)
+    )
+    sock.sendall(request.encode("ascii"))
+    response = b""
+    while b"\r\n\r\n" not in response:
+        chunk = sock.recv(4096)
+        if not chunk:
+            raise RuntimeError("SSH 代理关闭了连接：%r" % response)
+        response += chunk
+    first_line = response.split(b"\r\n", 1)[0].decode("latin-1", "replace")
+    if " 200 " not in first_line:
+        sock.close()
+        raise RuntimeError("SSH 代理 CONNECT 失败：%s" % first_line)
+    log("SSH 已通过代理 %s:%s 建立隧道" % (proxy_host, proxy_port))
+    return sock
+
+
 def publish(exe: str, version: str, manifest: dict, dry: bool) -> None:
     remote_exe = "%s/shutong-ai-writing-%s-windows-setup.exe" % (DOWNLOAD_DIR, version)
     if dry:
@@ -295,8 +426,9 @@ def publish(exe: str, version: str, manifest: dict, dry: bool) -> None:
         )
     client = paramiko.SSHClient()
     client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    proxy_sock = ssh_proxy_socket()
     client.connect(HOST, username=USER, password=PWD, timeout=25,
-                   allow_agent=False, look_for_keys=False)
+                   sock=proxy_sock, allow_agent=False, look_for_keys=False)
     sftp = client.open_sftp()
     sftp.get_channel().settimeout(300)
 
@@ -334,6 +466,8 @@ def git_release(version: str, notes_path: str, dry: bool) -> None:
         [
             "add",
             "lib",
+            "test",
+            "assets",
             "pubspec.yaml",
             "docs",
             "tools",
@@ -373,8 +507,17 @@ def main() -> None:
     notes_path = args.notes
     if not os.path.isabs(notes_path):
         notes_path = os.path.join(REPO_DIR, notes_path)
-    title, bullets, summary = parse_notes(notes_path)
+    title, bullets, summary, notes_markdown = parse_notes(notes_path)
+    release_date = date.today().isoformat()
     log("版本 v%s，标题：%s，条目 %d 条" % (version, title, len(bullets)))
+
+    upsert_changelog(
+        version,
+        release_date,
+        title,
+        bullets,
+        dry_run=args.dry_run,
+    )
 
     exe = installer_path(version)
     portable = portable_path(version)
@@ -388,7 +531,16 @@ def main() -> None:
     log("安装包 %.1f MB sha256=%s md5=%s" % (size / 1024 / 1024, sha256, md5))
 
     write_checksums(version, [exe, portable], write_file=not args.dry_run)
-    manifest = make_manifest(version, size, sha256, summary)
+    manifest = make_manifest(
+        version,
+        size,
+        sha256,
+        summary,
+        title,
+        bullets,
+        notes_markdown,
+        release_date,
+    )
     local_manifest = os.path.join(version_dir(version), "update.json")
     if args.dry_run:
         log("dry-run：会生成本地更新清单 %s" % local_manifest)

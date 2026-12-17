@@ -6,6 +6,31 @@
 
 enum ToolPermissionDecision { allow, ask, deny }
 
+/// 风险操作分级：只读 < 写入/生成 < 不可逆删除；审批卡据此选择危险样式与提示。
+enum ToolRiskLevel { read, write, destructive }
+
+/// 按能力与工具参数判断风险级别，模型无法通过参数降低风险。
+ToolRiskLevel toolRiskLevelOf(
+  String action, {
+  String? toolName,
+  Map<String, dynamic>? arguments,
+}) {
+  if (action == 'files.read') return ToolRiskLevel.read;
+  if (action == 'files.remove') return ToolRiskLevel.destructive;
+  if (action.startsWith('generation.')) return ToolRiskLevel.write;
+  if (action.endsWith('.remove') ||
+      action.endsWith('.delete') ||
+      action == 'canvas.remove') {
+    return ToolRiskLevel.destructive;
+  }
+  final target = '${arguments?['path'] ?? ''}';
+  if (toolName == 'Remove' ||
+      (toolName == 'Run' && target.startsWith('canvas/') && target.contains('remove'))) {
+    return ToolRiskLevel.destructive;
+  }
+  return ToolRiskLevel.write;
+}
+
 enum ToolPermissionScopeType { global, work, episode, session }
 
 /// Approval master switch. Off: every capability runs as allowed without rule lookup or approval cards.
@@ -141,6 +166,8 @@ class ToolActionRequest {
   final String? targetLabel;
   final ToolPermissionContext context;
   final Map<String, dynamic> summary;
+
+  ToolRiskLevel get risk => toolRiskLevelOf(action, arguments: summary);
 }
 
 /// Explicit permission declaration of a Run command: `none` or one registered capability.

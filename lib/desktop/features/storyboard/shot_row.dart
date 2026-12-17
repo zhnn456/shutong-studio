@@ -134,21 +134,38 @@ class ShotRow extends HookWidget {
               Text(number, style: typo.mono.copyWith(color: colors.textSubtle)),
               const SizedBox(width: RevericSpacing.sm),
               Expanded(
-                child: Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        shot.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: typo.uiSemibold,
+                child: LayoutBuilder(
+                  builder: (context, constraints) => Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          shot.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: typo.uiSemibold,
+                        ),
                       ),
-                    ),
-                    for (final mark in marks) ...[
-                      const SizedBox(width: RevericSpacing.sm),
-                      mark,
+                      if (marks.isNotEmpty)
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: constraints.maxWidth * 0.6,
+                          ),
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            reverse: true,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                for (final mark in marks) ...[
+                                  const SizedBox(width: RevericSpacing.sm),
+                                  mark,
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
                     ],
-                  ],
+                  ),
                 ),
               ),
               Text(

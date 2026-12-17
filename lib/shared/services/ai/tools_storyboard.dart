@@ -315,3 +315,248 @@ extension _StoryboardTools on _AiToolManagerScreenplayMixin {
     }
   }
 }
+
+const String storyboardCanvasToolName = 'StoryboardCanvas';
+
+const String _storyboardCanvasToolDescription = '''
+短剧分镜与生产画布双向协同（StoryboardCanvas）：
+- action=sync：把当前集分镜投影到画布（幂等，不重复建节点），返回新建节点 id 与改动段。
+- action=stale：只读查看已过期待同步的片段 id。
+- action=stats：只读查看本集画布生成与采用统计。
+- action=adopt：把画布节点（node_id）的采用结果采用到短剧，写版本栈并可回退；regenerate_following=true 时把后续段首帧改为新尾帧。
+- action=revert：回退该节点最近一次采用到短剧。
+- action=handoff：把文本节点（node_id）的脚本按行幂等创建为分镜片段并同步到画布。''';
+
+const Map<String, dynamic> _storyboardCanvasToolInputSchema = {
+  'type': 'object',
+  'properties': {
+    'action': {
+      'type': 'string',
+      'enum': ['sync', 'stale', 'stats', 'adopt', 'revert', 'handoff'],
+      'description': '要执行的协同动作。',
+    },
+    'episode_id': {
+      'type': 'string',
+      'description': '剧集 id；sync/stale/stats 缺省取当前剧集。',
+    },
+    'node_id': {
+      'type': 'string',
+      'description': '画布节点 id；adopt/revert/handoff 必填。',
+    },
+    'asset_id': {
+      'type': 'string',
+      'description': 'adopt 时可显式指定要采用的资产 id。',
+    },
+    'regenerate_following': {
+      'type': 'boolean',
+      'description': 'adopt 时是否把后续段首帧改为新尾帧。',
+    },
+  },
+  'required': ['action'],
+  'additionalProperties': false,
+};
+
+mixin _AiToolManagerStoryboardSyncMixin on _AiToolManagerBase {
+  Future<Map<String, dynamic>> _storyboardCanvasTool(
+    Map<String, dynamic> input,
+  ) async {
+    final action = (input['action'] as String? ?? '').trim();
+    final builder = productionStyleServiceBuilder;
+    if (builder == null) {
+      return {
+        'ok': false,
+        'error': 'Production canvas is unavailable.',
+        'error_code': ToolErrorCode.failed_precondition.name,
+      };
+    }
+    final explicitEpisode = (input['episode_id'] as String? ?? '').trim();
+    Map<String, dynamic> invalid(String message) => {
+      'ok': false,
+      'error': message,
+      'error_code': ToolErrorCode.invalid_argument.name,
+    };
+    final pinnedEpisode = _pinnedEpisodeId;
+    if (pinnedEpisode != null &&
+        explicitEpisode.isNotEmpty &&
+        explicitEpisode != pinnedEpisode) {
+      return invalid(
+        'Target episode "$explicitEpisode" does not match pinned episode "$pinnedEpisode".',
+      );
+    }
+    final episodeId = _effectiveEpisodeId(explicitEpisode);
+    final nodeId = (input['node_id'] as String? ?? '').trim();
+    try {
+      final service = await builder();
+      final shots = service.shots;
+      const sync = StoryboardCanvasSyncService();
+      switch (action) {
+        case 'sync':
+          if (episodeId == null || episodeId.isEmpty) {
+            return invalid('episode_id is required.');
+          }
+          final result = await sync.syncEpisode(
+            service: service,
+            shots: shots,
+            episodeId: episodeId,
+          );
+          return ToolReceipt(
+            action: 'storyboard.sync',
+            status: ToolReceiptStatus.ok,
+            target: 'episode:$episodeId',
+            changed: result.createdNodeIds,
+            message:
+                'Synced ${result.segmentNodeIds.length} clips, '
+                'created ${result.createdNodeIds.length} nodes, '
+                '${result.staleClipIds.length} clips changed.',
+          ).attachTo({
+            'ok': true,
+            'type': 'storyboard_sync',
+            'episode_id': episodeId,
+            'canvas_id': result.canvasId,
+            'segment_node_ids': result.segmentNodeIds,
+            'created_node_ids': result.createdNodeIds,
+            'stale_clip_ids': result.staleClipIds,
+          });
+        case 'stale':
+          if (episodeId == null || episodeId.isEmpty) {
+            return invalid('episode_id is required.');
+          }
+          final stale = await sync.staleClipIds(
+            service: service,
+            shots: shots,
+            episodeId: episodeId,
+          );
+          return ToolReceipt(
+            action: 'storyboard.stale',
+            status: ToolReceiptStatus.ok,
+            target: 'episode:$episodeId',
+            message: '${stale.length} clips need sync.',
+          ).attachTo({
+            'ok': true,
+            'type': 'storyboard_stale',
+            'read_only': true,
+            'episode_id': episodeId,
+            'stale_clip_ids': stale,
+          });
+        case 'stats':
+          if (episodeId == null || episodeId.isEmpty) {
+            return invalid('episode_id is required.');
+          }
+          final stats = await sync.episodeStats(
+            service: service,
+            shots: shots,
+            episodeId: episodeId,
+          );
+          return ToolReceipt(
+            action: 'storyboard.stats',
+            status: ToolReceiptStatus.ok,
+            target: 'episode:$episodeId',
+            message:
+                '${stats.totalClips} clips, ${stats.clipsWithResult} with result, '
+                '${stats.staleClips} stale.',
+          ).attachTo({
+            'ok': true,
+            'type': 'storyboard_stats',
+            'read_only': true,
+            'episode_id': episodeId,
+            'stats': {
+              'total_clips': stats.totalClips,
+              'clips_with_result': stats.clipsWithResult,
+              'canvas_generated_clips': stats.canvasGeneratedClips,
+              'version_count': stats.versionCount,
+              'stale_clips': stats.staleClips,
+              'adoption_count': stats.adoptionCount,
+            },
+          });
+        case 'adopt':
+          if (nodeId.isEmpty) return invalid('node_id is required.');
+          final node = await service.requireNode(nodeId);
+          final assetId = (input['asset_id'] as String? ?? '').trim();
+          final adopted = await sync.adoptResultToStoryboard(
+            service: service,
+            shots: shots,
+            node: node,
+            assetId: assetId.isEmpty ? null : assetId,
+            regenerateFollowing: input['regenerate_following'] == true,
+          );
+          return ToolReceipt(
+            action: 'storyboard.adopt',
+            status: ToolReceiptStatus.ok,
+            target: 'clip:${adopted.clipId}',
+            changed: [adopted.assetId],
+            message: adopted.regeneratedNextClipId == null
+                ? 'Adopted ${adopted.assetId} to storyboard.'
+                : 'Adopted ${adopted.assetId}; next clip '
+                      '${adopted.regeneratedNextClipId} awaits regeneration.',
+          ).attachTo({
+            'ok': true,
+            'type': 'storyboard_adoption',
+            'clip_id': adopted.clipId,
+            'node_id': adopted.nodeId,
+            'asset_id': adopted.assetId,
+            'previous_asset_id': adopted.previousAssetId,
+            'history_count': adopted.historyCount,
+            'regenerated_next_clip_id': adopted.regeneratedNextClipId,
+          });
+        case 'revert':
+          if (nodeId.isEmpty) return invalid('node_id is required.');
+          final reverted = await sync.revertAdoption(
+            service: service,
+            shots: shots,
+            nodeId: nodeId,
+          );
+          if (reverted == null) {
+            return invalid('No adoption to revert for this node.');
+          }
+          return ToolReceipt(
+            action: 'storyboard.revert',
+            status: ToolReceiptStatus.ok,
+            target: 'clip:${reverted.clipId}',
+            changed: [reverted.assetId],
+            message: 'Reverted adoption to ${reverted.assetId}.',
+          ).attachTo({
+            'ok': true,
+            'type': 'storyboard_adoption',
+            'reverted': true,
+            'clip_id': reverted.clipId,
+            'node_id': reverted.nodeId,
+            'asset_id': reverted.assetId,
+            'previous_asset_id': reverted.previousAssetId,
+            'history_count': reverted.historyCount,
+          });
+        case 'handoff':
+          if (nodeId.isEmpty) return invalid('node_id is required.');
+          final handoff = await sync.sendScriptNodeToStoryboard(
+            service: service,
+            shots: shots,
+            nodeId: nodeId,
+            episodeId: episodeId,
+          );
+          return ToolReceipt(
+            action: 'storyboard.handoff',
+            status: ToolReceiptStatus.ok,
+            target: 'episode:${handoff.episodeId}',
+            changed: handoff.createdClipIds,
+            message:
+                'Created ${handoff.createdClipIds.length} shots, '
+                '${handoff.clipIds.length} total.',
+          ).attachTo({
+            'ok': true,
+            'type': 'storyboard_handoff',
+            'episode_id': handoff.episodeId,
+            'clip_ids': handoff.clipIds,
+            'created_clip_ids': handoff.createdClipIds,
+            'created_node_ids': handoff.syncResult.createdNodeIds,
+          });
+        default:
+          return invalid('Unknown action: $action');
+      }
+    } on StoryboardException catch (error) {
+      return {
+        'ok': false,
+        'error': error.reason,
+        'error_code': error.code,
+      };
+    }
+  }
+}

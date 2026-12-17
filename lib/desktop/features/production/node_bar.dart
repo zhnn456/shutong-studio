@@ -15,6 +15,7 @@
 //   .agents/rules/design-system.md
 
 import 'package:drift/drift.dart' show BooleanExpressionOperators;
+import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 import 'text_view.dart';
@@ -37,17 +38,20 @@ import '../../../shared/models/video/request.dart'
 import '../../../shared/providers/novel_providers.dart';
 import '../../../shared/providers/production_images.dart';
 import '../../../shared/providers/production_media.dart';
+import '../../../shared/providers/production_prompt_assistant.dart';
 import '../../../shared/providers/settings_providers.dart';
 import '../../../shared/providers/video_tasks.dart';
 import '../../../shared/models/ai_provider.dart' show AiModelKind;
 import '../../../shared/models/production/video_remake.dart';
 import '../../../shared/models/provider_model.dart' show resolveVideoModel;
+import '../../../shared/services/ai/prompt_assistant_service.dart';
 import '../../../shared/services/production/canvas_service.dart';
 import '../../../shared/services/production/generate_orchestrator.dart';
 import '../../../shared/services/production/image_edit_orchestrator.dart';
 import '../../../shared/services/production/image_edit_service.dart';
 import '../../../shared/services/production/image_generate_orchestrator.dart';
 import '../../../shared/services/production/video_tool_orchestrator.dart';
+import '../../../shared/services/production/stem_separation_orchestrator.dart';
 import '../../../shared/theme/theme.dart';
 import '../../../shared/utils/image_clipboard.dart';
 import '../asset/library_menu_item.dart';
@@ -71,6 +75,12 @@ import '../editing/canvas_shell.dart' show CanvasEditingScope;
 import 'image_history.dart';
 import 'audio_history.dart';
 import 'canvas_workspace_extras.dart';
+import 'art_critique_dialog.dart';
+import 'batch_table_node.dart';
+import '../../../shared/models/production/batch_table.dart';
+import '../../../shared/services/production/batch_table_service.dart';
+import '../../../shared/services/production/storyboard_canvas_sync.dart';
+import '../../../shared/widgets/confirm_dialog.dart';
 import 'image_edit/image_edit_dialog.dart';
 import 'image_edit/layer_group_panel.dart';
 import 'media_versions_panel.dart';
@@ -155,6 +165,23 @@ class ProductionNodeBar extends HookConsumerWidget {
     final video = node.isGenerationNode;
     final segment = clip?.sceneId != null;
     final director = node.type == canvasNodeTypeStaging;
+    final batchTable = node.type == canvasNodeTypeBatchTable;
+    final batchData = batchTable
+        ? BatchTableData.fromJson(node.metadata?[batchTableMetadataKey])
+        : null;
+    final adoptionHistory =
+        (node.metadata?[storyboardAdoptionsKey] as List?)?.length ?? 0;
+    final textEpisodeId =
+        useFuture(
+              useMemoized(
+                () => node.type == canvasNodeTypeText
+                    ? service.episodeForCanvas(node.canvasId)
+                    : Future<String>.value(''),
+                [service, node.canvasId, node.type],
+              ),
+              preserveState: true,
+            ).data ??
+        '';
     // 导演台节点看出边（它的导出结果），素材节点看入边（导出它的导演台）。
     final db = service.db;
     final linked =
@@ -251,6 +278,18 @@ class ProductionNodeBar extends HookConsumerWidget {
         (node.isGenerationNode ? clip?.adoptedAssetId : null);
     final libraryAsset = useProductionAsset(service, libraryAssetId);
     final sourceVideo = libraryAsset?.type == 'video' ? libraryAsset : null;
+    final ffmpegReady = ref.watch(ffmpegAvailableProvider).value ?? false;
+    final promptOpener = ref.watch(promptAssistantClientOpenerProvider);
+    final visionCheck = useFuture(
+      useMemoized(
+        () => PromptAssistantService(openClient: promptOpener)
+            .checkAvailability(vision: true),
+        [promptOpener],
+      ),
+    );
+    final visionReady =
+        visionCheck.connectionState == ConnectionState.done &&
+        visionCheck.data == null;
     final mediaVideoId = node.type == canvasNodeTypeMedia
         ? sourceVideo?.id
         : null;
@@ -333,6 +372,11 @@ class ProductionNodeBar extends HookConsumerWidget {
             label: context.t(LocaleKeys.commonDuplicate),
             onTap: onCopy,
           ),
+        RevericMenuItem(
+          icon: RevericIcons.info_outline,
+          label: context.t(LocaleKeys.productionNodeInfo),
+          onTap: () => showProductionNodeInfoDialog(context, node: node),
+        ),
         RevericMenuItem(
           icon: RevericIcons.delete_outline,
           label: context.t(LocaleKeys.commonDelete),
@@ -430,6 +474,226 @@ class ProductionNodeBar extends HookConsumerWidget {
       onCreated: onSelectNode,
     );
 
+    Future<void> editBatchTable() async {
+      final data = batchData;
+      if (data == null) return;
+      await showProductionBatchTableDialog(
+        context,
+        service: service,
+        node: node,
+        onSave: (next) => recordProductionChange<CanvasNode>(
+          context,
+          [node.id],
+          () => BatchTableService(service).update(node.id, next),
+        ),
+      );
+    }
+
+    Future<void> undoBatchEnqueue() => productionRun(context, () async {
+      final removed = await BatchTableService(
+        service,
+      ).undoLastEnqueue(node.id);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.t(
+              LocaleKeys.productionBatchTableUndoDone,
+              namedArgs: {'count': '$removed'},
+            ),
+          ),
+        ),
+      );
+    });
+
+    Future<void> enqueuePendingBatchRows({List<String>? rowIds}) =>
+        productionRun(context, () async {
+          final data = batchData;
+          if (data == null) return;
+          final count = rowIds == null
+              ? data.pendingRows.length
+              : data.rows
+                    .where(
+                      (row) => rowIds.contains(row.id) && !row.isComplete,
+                    )
+                    .length;
+          if (count == 0) {
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  context.t(LocaleKeys.productionBatchTableNoPending),
+                ),
+              ),
+            );
+            return;
+          }
+          final confirmed = await showConfirmDialog(
+            context,
+            title: context.t(LocaleKeys.productionBatchTableConfirmTitle),
+            message: context.t(
+              LocaleKeys.productionBatchTableConfirmBody,
+              namedArgs: {'count': '$count'},
+            ),
+            confirmLabel: context.t(LocaleKeys.productionGenerate),
+          );
+          if (!confirmed || !context.mounted) return;
+          final result = await enqueueBatchTableRows(
+            ref: ref,
+            service: service,
+            node: node,
+            rowIds: rowIds,
+          );
+          if (!context.mounted) return;
+          final queued = result.queuedNodeIds.length;
+          final failed = result.failedRowIds.length;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                failed > 0
+                    ? context.t(
+                        LocaleKeys.productionBatchTableEnqueuedWithFailed,
+                        namedArgs: {'count': '$queued', 'failed': '$failed'},
+                      )
+                    : context.t(
+                        LocaleKeys.productionBatchTableEnqueued,
+                        namedArgs: {'count': '$queued'},
+                      ),
+              ),
+              action: queued > 0
+                  ? SnackBarAction(
+                      label: context.t(LocaleKeys.productionBatchTableUndo),
+                      onPressed: undoBatchEnqueue,
+                    )
+                  : null,
+            ),
+          );
+        });
+
+    Future<void> revertStoryboardAdoption() => productionRun(context, () async {
+      final result = await const StoryboardCanvasSyncService().revertAdoption(
+        service: service,
+        shots: service.shots,
+        nodeId: node.id,
+      );
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.t(
+              result == null
+                  ? LocaleKeys.productionRevertAdoptionNone
+                  : LocaleKeys.productionRevertAdoptionDone,
+            ),
+          ),
+        ),
+      );
+    });
+
+    Future<void> adoptToStoryboard({required bool regenerateFollowing}) =>
+        productionRun(context, () async {
+          final result = await const StoryboardCanvasSyncService()
+              .adoptResultToStoryboard(
+                service: service,
+                shots: service.shots,
+                node: node,
+                regenerateFollowing: regenerateFollowing,
+              );
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                context.t(
+                  result.regeneratedNextClipId != null
+                      ? LocaleKeys.productionAdoptRegenerateDone
+                      : LocaleKeys.productionAdoptDone,
+                ),
+              ),
+              action: SnackBarAction(
+                label: context.t(LocaleKeys.productionRevertAdoption),
+                onPressed: revertStoryboardAdoption,
+              ),
+            ),
+          );
+        });
+
+    Future<void> handoffScriptToStoryboard() =>
+        productionRun(context, () async {
+          final result = await const StoryboardCanvasSyncService()
+              .sendScriptNodeToStoryboard(
+                service: service,
+                shots: service.shots,
+                nodeId: node.id,
+                episodeId: textEpisodeId.isEmpty ? null : textEpisodeId,
+              );
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                context.t(
+                  LocaleKeys.productionScriptHandoffDone,
+                  namedArgs: {
+                    'created': '${result.createdClipIds.length}',
+                    'count': '${result.clipIds.length}',
+                  },
+                ),
+              ),
+            ),
+          );
+        });
+
+    Future<void> artCritique() async {
+      final asset = libraryAsset;
+      if (asset == null) return;
+      final clipId = clip?.id;
+      String? assetPath;
+      try {
+        assetPath = asset.path == null ? null : service.library.resolve(asset);
+      } catch (_) {
+        assetPath = null;
+      }
+      if (!context.mounted) return;
+      await showProductionArtCritiqueDialog(
+        context,
+        service: service,
+        node: node,
+        prompt: clip?.prompt ?? '',
+        assetPath: assetPath,
+        assetType: asset.type,
+        onApplyPrompt: clipId == null
+            ? null
+            : (next) => productionRun(context, () async {
+                final shot = await service.shots.getShot(clipId);
+                if (shot == null) return;
+                await service.saveDraft(
+                  nodeId: node.id,
+                  values: {...service.shots.snapshot(shot), 'prompt': next},
+                  inputs: await service.draftInputs(node.id),
+                  overlay: ref.read(workingOverlayServiceProvider(path)),
+                );
+              }),
+      );
+    }
+
+    void separateAudioStems() {
+      final asset = libraryAsset;
+      if (asset == null || asset.path == null) return;
+      final hub = ref.read(stemSeparationTaskHubProvider);
+      final task = hub.create(sourceNodeId: node.id, title: asset.name);
+      unawaited(
+        task.start(
+          (task, cancellation) => const StemSeparationOrchestrator().run(
+            service: service,
+            sourceNode: node,
+            sourceAssetId: asset.id,
+            sourcePath: service.library.resolve(asset),
+            sourceName: asset.name,
+            cancellation: cancellation,
+          ),
+        ),
+      );
+    }
+
     Future<void> submitMaskRedraw() => productionRun(context, () async {
       final preview = await ProductionImageGenerateOrchestrator().preview(
         service,
@@ -450,7 +714,7 @@ class ProductionNodeBar extends HookConsumerWidget {
       node: node,
       onCreated: onSelectNode,
       initialMask: true,
-      onMaskSubmitted: () => Future<void>.microtask(submitMaskRedraw),
+      onMaskSubmitted: submitMaskRedraw,
     );
 
     Future<void> cutoutImage() => productionRun(context, () async {
@@ -1000,6 +1264,12 @@ class ProductionNodeBar extends HookConsumerWidget {
                           () => showProductionTextView(context, service, node),
                         ),
                       )
+                    else if (batchTable)
+                      button(
+                        RevericIcons.edit_outlined,
+                        context.t(LocaleKeys.productionBatchTableEdit),
+                        () => productionRun(context, editBatchTable),
+                      )
                     else if (node.type == canvasNodeTypeEditing) ...[
                       // 剪辑节点没有现成文件：打开进剪辑工程，预览先渲染再弹窗播放。
                       button(
@@ -1090,7 +1360,13 @@ class ProductionNodeBar extends HookConsumerWidget {
                             RevericMenuItem(
                               icon: RevericIcons.layers_outlined,
                               label: context.t(LocaleKeys.productionLayerSplit),
-                              onTap: planLayers,
+                              tooltip: visionReady
+                                  ? null
+                                  : context.t(
+                                      LocaleKeys.productionPromptNoVisionModel,
+                                    ),
+                              enabled: visionReady,
+                              onTap: visionReady ? planLayers : null,
                             ),
                             RevericMenuItem(
                               icon: RevericIcons.text_fields_outlined,
@@ -1114,6 +1390,62 @@ class ProductionNodeBar extends HookConsumerWidget {
                         ),
                     ],
                     if (libraryAsset != null &&
+                        {'image', 'video'}.contains(libraryAsset.type))
+                      _BarButton(
+                        icon: RevericIcons.psychology_outlined,
+                        label: context.t(LocaleKeys.productionArtCritique),
+                        onTap: artCritique,
+                      ),
+                    if (segment &&
+                        video &&
+                        (clip?.adoptedAssetId ?? '').isNotEmpty) ...[
+                      _BarButton(
+                        icon: RevericIcons.movie_outlined,
+                        label: context.t(LocaleKeys.productionAdoptToStoryboard),
+                        onTap: () => adoptToStoryboard(regenerateFollowing: false),
+                      ),
+                      _BarButton(
+                        icon: RevericIcons.auto_awesome,
+                        label: context.t(
+                          LocaleKeys.productionAdoptAndRegenerateNext,
+                        ),
+                        onTap: () => adoptToStoryboard(regenerateFollowing: true),
+                      ),
+                    ],
+                    if (segment && adoptionHistory > 0)
+                      _BarButton(
+                        icon: RevericIcons.undo,
+                        label: context.t(LocaleKeys.productionRevertAdoption),
+                        onTap: revertStoryboardAdoption,
+                      ),
+                    if (node.type == canvasNodeTypeText &&
+                        textEpisodeId.isNotEmpty)
+                      _BarButton(
+                        icon: RevericIcons.movie_outlined,
+                        label: context.t(LocaleKeys.productionScriptHandoff),
+                        onTap: handoffScriptToStoryboard,
+                      ),
+                    if (batchTable) ...[
+                      _BarButton(
+                        icon: RevericIcons.auto_awesome,
+                        label: context.t(
+                          LocaleKeys.productionBatchTableGeneratePending,
+                          namedArgs: {
+                            'count': '${batchData!.pendingRows.length}',
+                          },
+                        ),
+                        onTap: batchData.pendingRows.isEmpty
+                            ? null
+                            : enqueuePendingBatchRows,
+                      ),
+                      if (batchData.undo != null)
+                        _BarButton(
+                          icon: RevericIcons.undo,
+                          label: context.t(LocaleKeys.productionBatchTableUndo),
+                          onTap: undoBatchEnqueue,
+                        ),
+                    ],
+                    if (libraryAsset != null &&
                         {'audio', 'video'}.contains(libraryAsset.type))
                       ProductionTranscriptionAction(
                         key: ValueKey(node.id),
@@ -1122,13 +1454,32 @@ class ProductionNodeBar extends HookConsumerWidget {
                         assetId: libraryAsset.id,
                         hasAudio: sourceVideo == null || hasAudio,
                       ),
+                    if (libraryAsset != null &&
+                        libraryAsset.type == 'audio')
+                      _BarButton(
+                        icon: RevericIcons.waveform,
+                        label: context.t(LocaleKeys.productionStemSeparate),
+                        tooltip: ffmpegReady
+                            ? context.t(LocaleKeys.productionStemCenterLabel)
+                            : context.t(
+                                LocaleKeys.productionFfmpegUnavailable,
+                              ),
+                        onTap: libraryAsset.path == null || !ffmpegReady
+                            ? null
+                            : separateAudioStems,
+                      ),
                     if (sourceVideo != null) ...[
                       RevericPopover(
                         trigger: (context, open, toggle) => _BarButton(
                           icon: RevericIcons.scissors_outlined,
                           label: context.t(LocaleKeys.productionTrim),
+                          tooltip: ffmpegReady
+                              ? null
+                              : context.t(
+                                  LocaleKeys.productionFfmpegUnavailable,
+                                ),
                           open: open,
-                          onTap: toggle,
+                          onTap: ffmpegReady ? toggle : null,
                         ),
                         panel: (_, close) => ProductionVideoTrimPanel(
                           service: service,
@@ -1168,12 +1519,24 @@ class ProductionNodeBar extends HookConsumerWidget {
                           RevericMenuItem(
                             icon: RevericIcons.crop_square,
                             label: context.t(LocaleKeys.productionVideoCrop),
-                            onTap: cropVideo,
+                            tooltip: ffmpegReady
+                                ? null
+                                : context.t(
+                                    LocaleKeys.productionFfmpegUnavailable,
+                                  ),
+                            enabled: ffmpegReady,
+                            onTap: ffmpegReady ? cropVideo : null,
                           ),
                           RevericMenuItem(
                             icon: RevericIcons.vertical_split_outlined,
                             label: context.t(LocaleKeys.productionAutoShots),
-                            onTap: autoShots,
+                            tooltip: ffmpegReady
+                                ? null
+                                : context.t(
+                                    LocaleKeys.productionFfmpegUnavailable,
+                                  ),
+                            enabled: ffmpegReady,
+                            onTap: ffmpegReady ? autoShots : null,
                           ),
                           RevericMenuItem(
                             icon: RevericIcons.list_alt_outlined,
@@ -1485,12 +1848,14 @@ class _BarButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.tooltip,
     this.open = false,
     this.dropdown = false,
   });
   final String icon;
   final String label;
   final VoidCallback? onTap;
+  final String? tooltip;
   final bool open;
 
   /// 点开是菜单，标签后面带下拉箭头。
@@ -1504,7 +1869,7 @@ class _BarButton extends StatelessWidget {
         : open
         ? colors.textPrimary
         : colors.textSecondary;
-    return ProductionPill(
+    final button = ProductionPill(
       open: open,
       onTap: onTap,
       padding: const EdgeInsets.symmetric(horizontal: 9),
@@ -1527,5 +1892,9 @@ class _BarButton extends StatelessWidget {
         ],
       ),
     );
+    final tip = tooltip;
+    return tip == null || tip.isEmpty
+        ? button
+        : Tooltip(message: tip, child: button);
   }
 }

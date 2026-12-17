@@ -41,6 +41,7 @@ void main() {
     title: id,
     prompt: '',
     errorDismissed: false,
+    continuityStale: false,
     referenceMode: '',
     ratio: '16:9',
     resolution: '',

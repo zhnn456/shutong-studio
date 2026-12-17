@@ -42,6 +42,7 @@ enum ProductionAddKind {
   director,
   editing,
   text,
+  batchTable,
 }
 
 /// 左下角工具簇里跟在缩放后面的一组：从资产库放素材、套用模板、导入文件。
@@ -192,6 +193,12 @@ class _ProductionAddDockState extends State<ProductionAddDock> {
         RevericIcons.file_text,
         LocaleKeys.productionText,
         LocaleKeys.productionAddTextHint,
+      ),
+      (
+        ProductionAddKind.batchTable,
+        RevericIcons.space_dashboard_outlined,
+        LocaleKeys.productionBatchTable,
+        LocaleKeys.productionAddBatchTableHint,
       ),
     ];
     if (widget.canvasWork) {

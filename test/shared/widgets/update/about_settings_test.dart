@@ -236,7 +236,11 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(_wrap(_Source(), compact));
       await tester.pumpAndSettle();
-      expect(find.text('Open Source License'), findsOneWidget);
+      await tester.ensureVisible(find.text('Details'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Details'));
+      await tester.pumpAndSettle();
+      expect(find.text('Open Source & Licensing'), findsOneWidget);
       expect(find.text(revericAttribution), findsOneWidget);
       expect(find.text('Upstream repository'), findsOneWidget);
       expect(find.text("This project's repository"), findsOneWidget);

@@ -1021,4 +1021,94 @@ void main() {
       TargetPlatform.android,
     }),
   );
+
+  testWidgets('focus mode dims non-selected nodes', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final db = NovelContentDatabase.forTest(NativeDatabase.memory());
+    final main = app.AppDatabase.forTest(NativeDatabase.memory());
+    final shots = StoryboardService(db);
+    final episode = (await ScreenplayService(
+      db,
+    ).createInitialStructure()).episodeId;
+    final first = await shots.ensureClipNode(
+      (await shots.createImage(
+        episode,
+        values: {'title': 'First', 'prompt': 'First image'},
+      )).id,
+    );
+    final second = await shots.ensureClipNode(
+      (await shots.createImage(
+        episode,
+        values: {'title': 'Second', 'prompt': 'Second image'},
+      )).id,
+    );
+    final service = ProductionCanvasService(
+      shots,
+      MediaLibraryService(
+        main,
+        MediaService(FfmpegRunner()),
+        Directory.systemTemp,
+      ),
+      'work',
+    );
+    await service.moveNodes(first.canvasId, {
+      first.id: (x: 100, y: 150),
+      second.id: (x: 500, y: 150),
+    });
+    try {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [appBackgroundActiveProvider.overrideWithValue(false)],
+          child: EasyLocalization(
+            supportedLocales: const [Locale('en')],
+            path: 'assets/translations',
+            assetLoader: const MergingAssetLoader(),
+            startLocale: const Locale('en'),
+            fallbackLocale: const Locale('en'),
+            child: Builder(
+              builder: (context) => MaterialApp(
+                localizationsDelegates: context.localizationDelegates,
+                supportedLocales: context.supportedLocales,
+                locale: context.locale,
+                theme: RevericThemeData.reveric.toThemeData(),
+                home: RevericTheme(
+                  data: RevericThemeData.reveric,
+                  child: Scaffold(
+                    body: ProductionBoard(
+                      service: service,
+                      canvasId: first.canvasId,
+                      selected: first.id,
+                      focusMode: true,
+                      segments: const [],
+                      segmentLabels: const {},
+                      sceneLabels: const {},
+                      camera: ProductionBoardCamera(),
+                      onSelect: (_) {},
+                      onPaste: () {},
+                      onClear: () {},
+                      onConnect: (_, _, _) {},
+                      onOpenDirector: (_) {},
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(ValueKey('focus-dim-${second.id}')), findsOneWidget);
+      expect(find.byKey(ValueKey('focus-dim-${first.id}')), findsNothing);
+      final dim = tester.widget<IgnorePointer>(
+        find.byKey(ValueKey('focus-dim-${second.id}')),
+      );
+      expect(dim.child, isA<Opacity>());
+      expect((dim.child! as Opacity).opacity, lessThan(0.2));
+    } finally {
+      await db.close();
+      await main.close();
+    }
+  });
 }

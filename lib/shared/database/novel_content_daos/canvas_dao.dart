@@ -115,16 +115,35 @@ class CanvasDao extends DatabaseAccessor<NovelContentDatabase>
     }
   }
 
-  /// 软删画布并级联:节点软删、边硬删。
+  /// 软删画布并级联:节点软删（端点连线快照写入节点 metadata）、边硬删。
   Future<int> softDeleteCanvas(String id) async {
     final now = DateTime.now();
     await attachedDatabase.transaction(() async {
-      await (update(canvasNodes)
-            ..where((t) => t.canvasId.equals(id))
-            ..where((t) => t.deletedAt.equals(notDeletedSentinel)))
-          .write(
-            CanvasNodesCompanion(deletedAt: Value(now), updatedAt: Value(now)),
-          );
+      final nodes =
+          await (select(canvasNodes)
+                ..where(
+                  (t) =>
+                      t.canvasId.equals(id) &
+                      t.deletedAt.equals(notDeletedSentinel),
+                ))
+              .get();
+      final edges = await (select(
+        canvasEdges,
+      )..where((t) => t.canvasId.equals(id))).get();
+      for (final node in nodes) {
+        final incident = [
+          for (final edge in edges)
+            if (edge.sourceNodeId == node.id || edge.targetNodeId == node.id)
+              edge,
+        ];
+        await (update(canvasNodes)..where((t) => t.id.equals(node.id))).write(
+          CanvasNodesCompanion(
+            deletedAt: Value(now),
+            updatedAt: Value(now),
+            metadata: _withTrashEdges(node.metadata, incident),
+          ),
+        );
+      }
       await (delete(canvasEdges)..where((t) => t.canvasId.equals(id))).go();
       await (update(canvases)..where((t) => t.id.equals(id))).write(
         CanvasesCompanion(deletedAt: Value(now), updatedAt: Value(now)),
@@ -268,19 +287,156 @@ class CanvasDao extends DatabaseAccessor<NovelContentDatabase>
     });
   }
 
-  /// 软删节点并级联硬删以其为端点的边。
+  /// 软删节点并级联硬删以其为端点的边；删除前把端点边快照进节点 metadata，
+  /// 回收站恢复节点时据此重建连线。
   Future<int> softDeleteNode(String id) async {
     final now = DateTime.now();
     await attachedDatabase.transaction(() async {
+      final node =
+          await (select(canvasNodes)..where((t) => t.id.equals(id)))
+              .getSingleOrNull();
+      final incident =
+          await (select(canvasEdges)..where(
+                (t) => t.sourceNodeId.equals(id) | t.targetNodeId.equals(id),
+              ))
+              .get();
+      if (node != null) {
+        await (update(canvasNodes)..where((t) => t.id.equals(id))).write(
+          CanvasNodesCompanion(
+            deletedAt: Value(now),
+            updatedAt: Value(now),
+            metadata: _withTrashEdges(node.metadata, incident),
+          ),
+        );
+      }
       await (delete(canvasEdges)..where(
             (t) => t.sourceNodeId.equals(id) | t.targetNodeId.equals(id),
           ))
           .go();
-      await (update(canvasNodes)..where((t) => t.id.equals(id))).write(
-        CanvasNodesCompanion(deletedAt: Value(now), updatedAt: Value(now)),
-      );
     });
     return 1;
+  }
+
+  /// 回收站恢复节点/画布后，扫描画布内全部活跃节点的边快照，重建两端都有效的连线；
+  /// 另一端尚未恢复的边保留快照，待其恢复时再次尝试重建。返回本次重建的边数。
+  Future<int> restoreTrashedEdges(
+    Iterable<CanvasNode> restoredNodes,
+  ) async {
+    if (restoredNodes.isEmpty) {
+      return 0;
+    }
+    final canvasIds = {for (final node in restoredNodes) node.canvasId};
+    var restoredCount = 0;
+    for (final canvasId in canvasIds) {
+      final activeNodes = await getNodesByCanvas(canvasId);
+      final activeIds = {for (final node in activeNodes) node.id};
+      final existing = await getEdgesByCanvas(canvasId);
+      final existingIds = {for (final edge in existing) edge.id};
+      final existingKeys = {
+        for (final edge in existing)
+          '${edge.sourceNodeId}|${edge.targetNodeId}|${edge.type}',
+      };
+      for (final node in activeNodes) {
+        final metadata = node.metadata;
+        if (metadata == null || !metadata.containsKey(_trashEdgesKey)) {
+          continue;
+        }
+        final raw = metadata[_trashEdgesKey];
+        final pending = <Map<String, dynamic>>[];
+        if (raw is List) {
+          for (final entry in raw) {
+            if (entry is! Map) {
+              continue;
+            }
+            final entryMap = Map<String, dynamic>.from(entry);
+            final edge = _decodeTrashEdge(entryMap);
+            if (edge == null) {
+              continue;
+            }
+            if (!activeIds.contains(edge.sourceNodeId) ||
+                !activeIds.contains(edge.targetNodeId)) {
+              // 另一端仍在回收站：保留快照，等它恢复后由那次恢复扫描重建。
+              pending.add(entryMap);
+              continue;
+            }
+            final key =
+                '${edge.sourceNodeId}|${edge.targetNodeId}|${edge.type}';
+            if (existingIds.contains(edge.id) || existingKeys.contains(key)) {
+              continue;
+            }
+            await into(canvasEdges).insert(edge);
+            existingIds.add(edge.id);
+            existingKeys.add(key);
+            restoredCount++;
+          }
+        }
+        final next = Map<String, dynamic>.from(metadata);
+        if (pending.isEmpty) {
+          next.remove(_trashEdgesKey);
+        } else {
+          next[_trashEdgesKey] = pending;
+        }
+        await (update(canvasNodes)..where((t) => t.id.equals(node.id))).write(
+          CanvasNodesCompanion(
+            metadata: Value(next.isEmpty ? null : next),
+          ),
+        );
+      }
+    }
+    return restoredCount;
+  }
+
+  static const _trashEdgesKey = 'trashEdges';
+
+  Value<Map<String, dynamic>?> _withTrashEdges(
+    Map<String, dynamic>? existing,
+    List<CanvasEdge> incident,
+  ) {
+    if (incident.isEmpty) {
+      return const Value.absent();
+    }
+    final next = {...?existing};
+    next[_trashEdgesKey] = [
+      for (final edge in incident)
+        {
+          'id': edge.id,
+          'canvasId': edge.canvasId,
+          'sourceNodeId': edge.sourceNodeId,
+          'targetNodeId': edge.targetNodeId,
+          'type': edge.type,
+          'label': edge.label,
+          'createdAt': edge.createdAt.millisecondsSinceEpoch,
+          'updatedAt': edge.updatedAt.millisecondsSinceEpoch,
+        },
+    ];
+    return Value(next);
+  }
+
+  CanvasEdge? _decodeTrashEdge(Map<String, dynamic> json) {
+    final id = json['id'];
+    final canvasId = json['canvasId'];
+    final sourceNodeId = json['sourceNodeId'];
+    final targetNodeId = json['targetNodeId'];
+    if (id is! String ||
+        canvasId is! String ||
+        sourceNodeId is! String ||
+        targetNodeId is! String) {
+      return null;
+    }
+    return CanvasEdge(
+      id: id,
+      canvasId: canvasId,
+      sourceNodeId: sourceNodeId,
+      targetNodeId: targetNodeId,
+      type: json['type'] is String ? json['type'] as String : canvasEdgeTypeAssociation,
+      label: json['label'] is String ? json['label'] as String : null,
+      createdAt: DateTime.fromMillisecondsSinceEpoch(
+        (json['createdAt'] as num?)?.toInt() ?? 0,
+      ),
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(
+        (json['updatedAt'] as num?)?.toInt() ?? 0,
+      ),
+    );
   }
 
   /// 批量刷新引用型节点缓存标题(资源改名后调用)。

@@ -133,12 +133,15 @@ void main() {
     },
   );
 
-  // 书童自有分发：索引源仍走 zhnn456/shutong-studio 的 GitHub Releases；
-  // 上游的 R2 源已摘入实现（lib/shared/services/update/sources/r2_update_source.dart），
-  // 但未切换默认源。
-  test('the default update source reads from our GitHub releases', () {
+  // 书童自有分发：官网静态清单为主源，GitHub Releases 仅在官网检查失败时兜底。
+  test('the default update source uses site manifest with GitHub fallback', () {
     final container = ProviderContainer.test();
-    expect(container.read(updateSourceProvider), isA<GitHubReleasesSource>());
+    final source = container.read(updateSourceProvider);
+
+    expect(source, isA<FallbackUpdateSource>());
+    final fallback = source as FallbackUpdateSource;
+    expect(fallback.primary, isA<SiteManifestSource>());
+    expect(fallback.secondary, isA<GitHubReleasesSource>());
   });
 
   test('startup and overlapping refreshes share one request', () async {

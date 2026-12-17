@@ -467,5 +467,8 @@
   "ai.permission_media_transcribe": "转录音视频（上传素材）",
   "ai.image_server_error": "服务端错误，请稍后重试。",
   "ai.image_response_invalid": "响应格式错误，请稍后重试。",
-  "ai.image_plugin_response_invalid": "插件返回格式错误，请稍后重试。"
+  "ai.image_plugin_response_invalid": "插件返回格式错误，请稍后重试。",
+  "ai.approval.riskRead": "只读操作",
+  "ai.approval.riskWrite": "写入 / 生成操作",
+  "ai.approval.riskDestructive": "不可逆删除操作"
 }

@@ -37,6 +37,9 @@ const builtinDefaultSubAgentDisabledToolNames = {
   'SuggestNextAction',
   'SendAgentMessage',
   'StopAgent',
+  'CanvasBatch',
+  'StoryboardCanvas',
+  'SearchMemory',
 };
 const builtinExplorerDisabledToolNames = {
   ...builtinDefaultSubAgentDisabledToolNames,
@@ -64,6 +67,9 @@ const builtinSpecialModeDisabledToolNames = {
   'SendAgentMessage',
   'StopAgent',
   'Codemode',
+  'CanvasBatch',
+  'StoryboardCanvas',
+  'SearchMemory',
 };
 Set<String>? builtinPrimaryAgentDisabledToolNames(String slug) =>
     builtinPrimaryAgentSlugs.contains(slug)

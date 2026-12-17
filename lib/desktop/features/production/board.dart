@@ -41,6 +41,7 @@ import '../../../shared/models/video/request.dart';
 import '../../../shared/models/audio/request.dart';
 import '../../../shared/models/audio/channels.dart';
 import '../../../shared/models/production/panorama.dart';
+import '../../../shared/models/production/canvas_workspace.dart';
 import '../../../shared/providers/production_panorama.dart';
 import '../../../shared/services/production/canvas_service.dart';
 import '../../../shared/services/production/generate_orchestrator.dart';
@@ -141,6 +142,8 @@ class ProductionBoard extends HookConsumerWidget {
     this.empty,
     this.taskActions,
     this.readOnly = false,
+    this.appearance = const CanvasAppearance(),
+    this.focusMode = false,
   });
   final ProductionCanvasService service;
   final String canvasId;
@@ -215,6 +218,12 @@ class ProductionBoard extends HookConsumerWidget {
   /// 只读查看模式（画布画廊）：允许平移、缩放、选中与媒体预览，禁止拖拽、连线、编辑与删除。
   final bool readOnly;
 
+  /// 按画布保存的外观偏好：背景样式与是否显示连线。
+  final CanvasAppearance appearance;
+
+  /// 专注模式：只保留选中节点，其余节点淡化隐藏。
+  final bool focusMode;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final history = ProductionHistoryScope.maybeOf(context)?.history;
@@ -233,8 +242,9 @@ class ProductionBoard extends HookConsumerWidget {
           fontFamily: fontFamily,
         ),
         colors,
+        appearance,
       ),
-      [colors, typo, appBackgroundActive, fontFamily],
+      [colors, typo, appBackgroundActive, fontFamily, appearance.background],
     );
     final content = useStream(
       useMemoized(() => service.watchContent(canvasId), [service, canvasId]),
@@ -629,6 +639,13 @@ class ProductionBoard extends HookConsumerWidget {
           group.addNode(id);
         }
       }
+      if (!appearance.showEdges) {
+        // 隐藏连线只影响渲染：清空视图层连线，数据库中的边保持不变。
+        for (final connection in controller.connections.toList()) {
+          controller.removeConnection(connection.id);
+        }
+        return null;
+      }
       for (final connection in controller.connections.toList()) {
         if (!edgeIds.contains(connection.id)) {
           controller.removeConnection(connection.id);
@@ -665,7 +682,7 @@ class ProductionBoard extends HookConsumerWidget {
         }
       }
       return null;
-    }, [content.data, scenePositions, sizeKey]);
+    }, [content.data, scenePositions, sizeKey, appearance.showEdges]);
 
     // 用途文案在 build 里取：effect 首次执行时不能读 InheritedWidget。
     // 标签以最新输入和目标视频模式为准，不缓存进不可变的 Connection.data。
@@ -1197,6 +1214,7 @@ class ProductionBoard extends HookConsumerWidget {
                         cardTaskActions,
                         hasPreviewText,
                         readOnly,
+                        focusMode,
                       );
                       final cached = nodeWidgets[row.id];
                       if (cached != null && cached.inputs == inputs) {
@@ -1204,6 +1222,10 @@ class ProductionBoard extends HookConsumerWidget {
                       }
                       final widget = Observer(
                         builder: (_) {
+                          final focusDim =
+                              focusMode &&
+                              controller.selectedNodeIds.isNotEmpty &&
+                              !controller.selectedNodeIds.contains(row.id);
                           final card = ProductionNodeCard(
                             service: service,
                             node: row,
@@ -1224,7 +1246,8 @@ class ProductionBoard extends HookConsumerWidget {
                             textTitle: readOnly ? null : textTitle,
                             readOnly: readOnly,
                           );
-                          return !readOnly &&
+                          final body =
+                              !readOnly &&
                                   parent is ProductionFlowGroup &&
                                   layout is StoryboardGroupLayout
                               ? ProductionStoryboardCell(
@@ -1235,6 +1258,14 @@ class ProductionBoard extends HookConsumerWidget {
                                   child: card,
                                 )
                               : card;
+                          if (!focusDim) {
+                            return body;
+                          }
+                          // 专注模式：非选中节点淡化到几乎不可见，只留当前焦点。
+                          return IgnorePointer(
+                            key: ValueKey('focus-dim-${row.id}'),
+                            child: Opacity(opacity: 0.06, child: body),
+                          );
                         },
                       );
                       nodeWidgets[row.id] = (inputs: inputs, widget: widget);
@@ -1420,13 +1451,30 @@ class _PasteImageAction extends flow.NodeFlowAction<String> {
 
 /// 制作画布在共用画布主题上换成细密点阵和柔和连线：这里的节点是成片画面，
 /// 底纹和连线都要退到画面后面。
-flow.NodeFlowTheme _flowTheme(flow.NodeFlowTheme base, RevericColors colors) {
+flow.NodeFlowTheme _flowTheme(
+  flow.NodeFlowTheme base,
+  RevericColors colors,
+  CanvasAppearance appearance,
+) {
   return base.copyWith(
-    gridTheme: base.gridTheme.copyWith(
-      color: canvasFineDotColor(colors),
-      size: 16,
-      thickness: .75,
-    ),
+    gridTheme: switch (appearance.background) {
+      CanvasBackgroundStyle.plain => base.gridTheme.copyWith(
+        color: Colors.transparent,
+        style: flow.GridStyles.none,
+      ),
+      CanvasBackgroundStyle.dots => base.gridTheme.copyWith(
+        color: canvasFineDotColor(colors),
+        size: 16,
+        thickness: .75,
+        style: flow.GridStyles.dots,
+      ),
+      CanvasBackgroundStyle.grid => base.gridTheme.copyWith(
+        color: canvasGridDotColor(colors),
+        size: 24,
+        thickness: 1,
+        style: flow.GridStyles.lines,
+      ),
+    },
     connectionTheme: base.connectionTheme.copyWith(
       style: const ProductionConnectionStyle(),
       color: canvasSoftEdgeColor(colors),

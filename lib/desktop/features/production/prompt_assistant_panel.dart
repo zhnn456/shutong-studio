@@ -33,6 +33,7 @@ import '../../../shared/models/production/reverse_prompt.dart';
 import '../../../shared/models/storyboard/prompt.dart';
 import '../../../shared/agent/agent_tool_dispatcher.dart'
     show AgentCancellationController;
+import '../../../shared/providers/production_images.dart';
 import '../../../shared/providers/production_prompt_assistant.dart';
 import '../../../shared/providers/settings_providers.dart';
 import '../../../shared/providers/transcription.dart'
@@ -41,10 +42,12 @@ import '../../../shared/providers/video_tasks.dart'
     show referenceStorageServiceProvider;
 import '../../../shared/services/ai/prompt_assistant_service.dart';
 import '../../../shared/services/production/canvas_service.dart';
+import '../../../shared/services/production/image_generate_orchestrator.dart';
 import '../../../shared/services/production/layer_generation_service.dart';
 import '../../../shared/services/production/layer_orchestrator.dart';
 import '../../../shared/theme/theme.dart';
 import 'history_region.dart';
+import 'image_edit/image_edit_dialog.dart';
 import 'prompt_controller.dart';
 import 'support.dart';
 
@@ -814,6 +817,27 @@ class _ReverseVideoDialogState extends ConsumerState<_ReverseVideoDialog> {
   }
 }
 
+/// 图层规划失败降级为蒙版重绘后的真实提交：先预检再入队图像任务，
+/// 失败通过 [productionRun] 在宿主上下文展示错误提示。
+Future<void> submitFallbackMaskRedraw({
+  required BuildContext context,
+  required ProviderContainer container,
+  required ProductionCanvasService service,
+  required CanvasNode node,
+}) => productionRun(context, () async {
+  final preview = await ProductionImageGenerateOrchestrator().preview(
+    service,
+    node.id,
+  );
+  final jobs = container.read(imageTaskServiceProvider);
+  await jobs.submit(
+    novelId: preview.novelId,
+    sourceType: preview.sourceType,
+    sourceId: preview.sourceId,
+    request: preview.request,
+  );
+});
+
 /// 图层拆分：识图模型给出 2–8 层规划，校验后本地提取为同尺寸图层组。
 Future<void> showProductionLayerPlanDialog(
   BuildContext context, {
@@ -828,6 +852,7 @@ Future<void> showProductionLayerPlanDialog(
   context: context,
   builder: (_) => _LayerPlanDialog(
     container: ref,
+    hostContext: context,
     service: service,
     node: node,
     bytes: bytes,
@@ -840,6 +865,7 @@ Future<void> showProductionLayerPlanDialog(
 class _LayerPlanDialog extends ConsumerStatefulWidget {
   const _LayerPlanDialog({
     required this.container,
+    required this.hostContext,
     required this.service,
     required this.node,
     required this.bytes,
@@ -848,6 +874,7 @@ class _LayerPlanDialog extends ConsumerStatefulWidget {
     this.onCreated,
   });
   final ProviderContainer container;
+  final BuildContext hostContext;
   final ProductionCanvasService service;
   final CanvasNode node;
   final Uint8List bytes;
@@ -959,6 +986,25 @@ class _LayerPlanDialogState extends ConsumerState<_LayerPlanDialog> {
     }
   }
 
+  Future<void> _fallbackToMask() async {
+    final host = widget.hostContext;
+    Navigator.of(context).pop();
+    if (!host.mounted) return;
+    await showProductionImageEditDialog(
+      host,
+      service: widget.service,
+      node: widget.node,
+      onCreated: widget.onCreated,
+      initialMask: true,
+      onMaskSubmitted: () => submitFallbackMaskRedraw(
+        context: host,
+        container: widget.container,
+        service: widget.service,
+        node: widget.node,
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _extra.dispose();
@@ -1059,6 +1105,11 @@ class _LayerPlanDialogState extends ConsumerState<_LayerPlanDialog> {
         ),
       ),
       actions: [
+        if (_stage == 'error')
+          RevericButton.secondary(
+            label: context.t(LocaleKeys.productionLayerFallbackMask),
+            onPressed: _busy ? null : _fallbackToMask,
+          ),
         RevericButton.secondary(
           label: context.t(LocaleKeys.commonClose),
           onPressed: _busy ? null : () => Navigator.of(context).pop(),

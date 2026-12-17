@@ -22,6 +22,7 @@ import '../../components/reveric_button.dart';
 import '../../app_config.dart'
     show
         appVersion,
+        revericAttribution,
         revericUpstreamBaselineVersion,
         revericUpstreamFrozenSince;
 import '../../components/dialog_feedback.dart';
@@ -30,6 +31,7 @@ import '../../localization/locale_keys.dart';
 import '../../logger/log_manager.dart';
 import '../../providers/update_providers.dart';
 import '../../services/update.dart';
+import '../update/update_release_notes_view.dart';
 import '../../theme/theme.dart';
 
 /// 关于设置 section：版本、更新、本地日志与诊断上传、QQ 群交流和开源署名。
@@ -171,6 +173,11 @@ class AboutSettingsSection extends HookConsumerWidget {
         SizedBox(height: compact ? RevericSpacing.xs : RevericSpacing.sm),
         Text(
           context.t(LocaleKeys.settingsAboutLineageIntro),
+          style: _descriptionStyle(typo, colors),
+        ),
+        const SizedBox(height: RevericSpacing.xs),
+        Text(
+          revericAttribution,
           style: _descriptionStyle(typo, colors),
         ),
         SizedBox(height: compact ? RevericSpacing.md : RevericSpacing.lg),
@@ -531,28 +538,39 @@ class AboutSettingsSection extends HookConsumerWidget {
     }
 
     if (downloadState.state == UpdateDownloadState.downloaded) {
-      return Row(
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          FilledButton.icon(
-            onPressed: () => ref
-                .read(updateDownloadProvider.notifier)
-                .applyUpdateAndRestart(),
-            icon: const RevericIcon(
-              RevericIcons.system_update_outlined,
-              size: 16,
-            ),
-            label: Text(
-              context.t(
-                Platform.isAndroid
-                    ? LocaleKeys.settingsAboutInstallUpdate
-                    : LocaleKeys.settingsAboutRestartToUpdate,
-              ),
-            ),
+          Text(
+            context.t(LocaleKeys.settingsAboutDownloadedHint),
+            style: typo.uiSmall.copyWith(color: colors.textSecondary),
           ),
-          const SizedBox(width: RevericSpacing.sm),
-          TextButton(
-            onPressed: () => ref.read(updateDownloadProvider.notifier).clear(),
-            child: Text(context.t(LocaleKeys.commonCancel)),
+          const SizedBox(height: RevericSpacing.sm),
+          Row(
+            children: [
+              FilledButton.icon(
+                onPressed: () => ref
+                    .read(updateDownloadProvider.notifier)
+                    .applyUpdateAndRestart(),
+                icon: const RevericIcon(
+                  RevericIcons.system_update_outlined,
+                  size: 16,
+                ),
+                label: Text(
+                  context.t(
+                    Platform.isAndroid
+                        ? LocaleKeys.settingsAboutInstallUpdate
+                        : LocaleKeys.settingsAboutRestartToUpdate,
+                  ),
+                ),
+              ),
+              const SizedBox(width: RevericSpacing.sm),
+              TextButton(
+                onPressed: () =>
+                    ref.read(updateDownloadProvider.notifier).clear(),
+                child: Text(context.t(LocaleKeys.commonCancel)),
+              ),
+            ],
           ),
         ],
       );
@@ -744,6 +762,26 @@ class AboutSettingsSection extends HookConsumerWidget {
               _formatFileSize(info.fileSize!),
               style: typo.uiSmall.copyWith(color: colors.textMuted),
             ),
+          ],
+          if (info.title != null && info.title!.trim().isNotEmpty) ...[
+            const SizedBox(height: RevericSpacing.sm),
+            Text(
+              info.title!.trim(),
+              style: typo.uiSmallSemibold.copyWith(
+                color: colors.textPrimary,
+                height: 1.45,
+              ),
+            ),
+          ],
+          if (info.highlights.isNotEmpty ||
+              (info.releaseNotes?.trim().isNotEmpty ?? false)) ...[
+            const SizedBox(height: RevericSpacing.md),
+            Text(
+              context.t(LocaleKeys.settingsAboutReleaseNotes),
+              style: typo.uiSmallSemibold.copyWith(color: colors.textPrimary),
+            ),
+            const SizedBox(height: RevericSpacing.xs),
+            UpdateReleaseNotesView(info: info),
           ],
           const SizedBox(height: RevericSpacing.lg),
           Wrap(

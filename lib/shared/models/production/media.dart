@@ -18,6 +18,7 @@ class MediaInfo {
     this.frameCount,
     this.timeBase,
     this.audioOffsetUs = 0,
+    this.audioChannels,
   });
   final Duration duration;
   final bool hasAudio;
@@ -32,6 +33,9 @@ class MediaInfo {
   final int? frameCount;
   final String? timeBase;
   final int audioOffsetUs;
+
+  /// 音轨声道数；用于人声/伴奏分离时判断是否为立体声。
+  final int? audioChannels;
 
   factory MediaInfo.fromProbe(Map<String, dynamic> json) {
     final streams = (json['streams'] as List).cast<Map<String, dynamic>>();
@@ -85,6 +89,7 @@ class MediaInfo {
       formatName: format?['format_name'] as String?,
       frameCount: int.tryParse('${video?['nb_frames']}'),
       timeBase: video?['time_base'] as String?,
+      audioChannels: audio?['channels'] as int?,
     );
   }
 }

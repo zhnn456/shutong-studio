@@ -22285,6 +22285,55 @@ class $ProductionClipsTable extends ProductionClips
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  @override
+  late final GeneratedColumnWithTypeConverter<Map<String, dynamic>?, String>
+  continuityOut =
+      GeneratedColumn<String>(
+        'continuity_out',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<Map<String, dynamic>?>(
+        $ProductionClipsTable.$convertercontinuityOutn,
+      );
+  static const VerificationMeta _continuityStaleMeta = const VerificationMeta(
+    'continuityStale',
+  );
+  @override
+  late final GeneratedColumn<bool> continuityStale = GeneratedColumn<bool>(
+    'continuity_stale',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("continuity_stale" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _clipInMsMeta = const VerificationMeta(
+    'clipInMs',
+  );
+  @override
+  late final GeneratedColumn<int> clipInMs = GeneratedColumn<int>(
+    'clip_in_ms',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _clipOutMsMeta = const VerificationMeta(
+    'clipOutMs',
+  );
+  @override
+  late final GeneratedColumn<int> clipOutMs = GeneratedColumn<int>(
+    'clip_out_ms',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _adoptedAssetIdMeta = const VerificationMeta(
     'adoptedAssetId',
   );
@@ -22362,6 +22411,10 @@ class $ProductionClipsTable extends ProductionClips
     beatFrom,
     beatTo,
     crowdNote,
+    continuityOut,
+    continuityStale,
+    clipInMs,
+    clipOutMs,
     adoptedAssetId,
     createdAt,
     updatedAt,
@@ -22559,6 +22612,27 @@ class $ProductionClipsTable extends ProductionClips
         crowdNote.isAcceptableOrUnknown(data['crowd_note']!, _crowdNoteMeta),
       );
     }
+    if (data.containsKey('continuity_stale')) {
+      context.handle(
+        _continuityStaleMeta,
+        continuityStale.isAcceptableOrUnknown(
+          data['continuity_stale']!,
+          _continuityStaleMeta,
+        ),
+      );
+    }
+    if (data.containsKey('clip_in_ms')) {
+      context.handle(
+        _clipInMsMeta,
+        clipInMs.isAcceptableOrUnknown(data['clip_in_ms']!, _clipInMsMeta),
+      );
+    }
+    if (data.containsKey('clip_out_ms')) {
+      context.handle(
+        _clipOutMsMeta,
+        clipOutMs.isAcceptableOrUnknown(data['clip_out_ms']!, _clipOutMsMeta),
+      );
+    }
     if (data.containsKey('adopted_asset_id')) {
       context.handle(
         _adoptedAssetIdMeta,
@@ -22705,6 +22779,24 @@ class $ProductionClipsTable extends ProductionClips
         DriftSqlType.string,
         data['${effectivePrefix}crowd_note'],
       ),
+      continuityOut: $ProductionClipsTable.$convertercontinuityOutn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}continuity_out'],
+        ),
+      ),
+      continuityStale: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}continuity_stale'],
+      )!,
+      clipInMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}clip_in_ms'],
+      ),
+      clipOutMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}clip_out_ms'],
+      ),
       adoptedAssetId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}adopted_asset_id'],
@@ -22731,6 +22823,12 @@ class $ProductionClipsTable extends ProductionClips
 
   static TypeConverter<List<ProductionInput>, String> $converterinputs =
       const ProductionInputsConverter();
+  static TypeConverter<Map<String, dynamic>, String> $convertercontinuityOut =
+      const JsonMapConverter();
+  static TypeConverter<Map<String, dynamic>?, String?>
+  $convertercontinuityOutn = NullAwareTypeConverter.wrap(
+    $convertercontinuityOut,
+  );
 }
 
 class ProductionClipRow extends DataClass
@@ -22769,6 +22867,14 @@ class ProductionClipRow extends DataClass
   final int? beatTo;
   final String? crowdNote;
 
+  /// 结尾连续状态（画面/动作/台词），保存后注入下一段提示词。
+  final Map<String, dynamic>? continuityOut;
+  final bool continuityStale;
+
+  /// 正片出点/剪点（毫秒，相对片段起点）；null 表示使用完整片段。
+  final int? clipInMs;
+  final int? clipOutMs;
+
   /// 采用的生成结果或上传素材；文件路径从资产读取。
   final String? adoptedAssetId;
   final DateTime createdAt;
@@ -22802,6 +22908,10 @@ class ProductionClipRow extends DataClass
     this.beatFrom,
     this.beatTo,
     this.crowdNote,
+    this.continuityOut,
+    required this.continuityStale,
+    this.clipInMs,
+    this.clipOutMs,
     this.adoptedAssetId,
     required this.createdAt,
     required this.updatedAt,
@@ -22877,6 +22987,18 @@ class ProductionClipRow extends DataClass
     if (!nullToAbsent || crowdNote != null) {
       map['crowd_note'] = Variable<String>(crowdNote);
     }
+    if (!nullToAbsent || continuityOut != null) {
+      map['continuity_out'] = Variable<String>(
+        $ProductionClipsTable.$convertercontinuityOutn.toSql(continuityOut),
+      );
+    }
+    map['continuity_stale'] = Variable<bool>(continuityStale);
+    if (!nullToAbsent || clipInMs != null) {
+      map['clip_in_ms'] = Variable<int>(clipInMs);
+    }
+    if (!nullToAbsent || clipOutMs != null) {
+      map['clip_out_ms'] = Variable<int>(clipOutMs);
+    }
     if (!nullToAbsent || adoptedAssetId != null) {
       map['adopted_asset_id'] = Variable<String>(adoptedAssetId);
     }
@@ -22950,6 +23072,16 @@ class ProductionClipRow extends DataClass
       crowdNote: crowdNote == null && nullToAbsent
           ? const Value.absent()
           : Value(crowdNote),
+      continuityOut: continuityOut == null && nullToAbsent
+          ? const Value.absent()
+          : Value(continuityOut),
+      continuityStale: Value(continuityStale),
+      clipInMs: clipInMs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(clipInMs),
+      clipOutMs: clipOutMs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(clipOutMs),
       adoptedAssetId: adoptedAssetId == null && nullToAbsent
           ? const Value.absent()
           : Value(adoptedAssetId),
@@ -22996,6 +23128,12 @@ class ProductionClipRow extends DataClass
       beatFrom: serializer.fromJson<int?>(json['beatFrom']),
       beatTo: serializer.fromJson<int?>(json['beatTo']),
       crowdNote: serializer.fromJson<String?>(json['crowdNote']),
+      continuityOut: serializer.fromJson<Map<String, dynamic>?>(
+        json['continuityOut'],
+      ),
+      continuityStale: serializer.fromJson<bool>(json['continuityStale']),
+      clipInMs: serializer.fromJson<int?>(json['clipInMs']),
+      clipOutMs: serializer.fromJson<int?>(json['clipOutMs']),
       adoptedAssetId: serializer.fromJson<String?>(json['adoptedAssetId']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -23035,6 +23173,10 @@ class ProductionClipRow extends DataClass
       'beatFrom': serializer.toJson<int?>(beatFrom),
       'beatTo': serializer.toJson<int?>(beatTo),
       'crowdNote': serializer.toJson<String?>(crowdNote),
+      'continuityOut': serializer.toJson<Map<String, dynamic>?>(continuityOut),
+      'continuityStale': serializer.toJson<bool>(continuityStale),
+      'clipInMs': serializer.toJson<int?>(clipInMs),
+      'clipOutMs': serializer.toJson<int?>(clipOutMs),
       'adoptedAssetId': serializer.toJson<String?>(adoptedAssetId),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -23070,6 +23212,10 @@ class ProductionClipRow extends DataClass
     Value<int?> beatFrom = const Value.absent(),
     Value<int?> beatTo = const Value.absent(),
     Value<String?> crowdNote = const Value.absent(),
+    Value<Map<String, dynamic>?> continuityOut = const Value.absent(),
+    bool? continuityStale,
+    Value<int?> clipInMs = const Value.absent(),
+    Value<int?> clipOutMs = const Value.absent(),
     Value<String?> adoptedAssetId = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -23110,6 +23256,12 @@ class ProductionClipRow extends DataClass
     beatFrom: beatFrom.present ? beatFrom.value : this.beatFrom,
     beatTo: beatTo.present ? beatTo.value : this.beatTo,
     crowdNote: crowdNote.present ? crowdNote.value : this.crowdNote,
+    continuityOut: continuityOut.present
+        ? continuityOut.value
+        : this.continuityOut,
+    continuityStale: continuityStale ?? this.continuityStale,
+    clipInMs: clipInMs.present ? clipInMs.value : this.clipInMs,
+    clipOutMs: clipOutMs.present ? clipOutMs.value : this.clipOutMs,
     adoptedAssetId: adoptedAssetId.present
         ? adoptedAssetId.value
         : this.adoptedAssetId,
@@ -23170,6 +23322,14 @@ class ProductionClipRow extends DataClass
       beatFrom: data.beatFrom.present ? data.beatFrom.value : this.beatFrom,
       beatTo: data.beatTo.present ? data.beatTo.value : this.beatTo,
       crowdNote: data.crowdNote.present ? data.crowdNote.value : this.crowdNote,
+      continuityOut: data.continuityOut.present
+          ? data.continuityOut.value
+          : this.continuityOut,
+      continuityStale: data.continuityStale.present
+          ? data.continuityStale.value
+          : this.continuityStale,
+      clipInMs: data.clipInMs.present ? data.clipInMs.value : this.clipInMs,
+      clipOutMs: data.clipOutMs.present ? data.clipOutMs.value : this.clipOutMs,
       adoptedAssetId: data.adoptedAssetId.present
           ? data.adoptedAssetId.value
           : this.adoptedAssetId,
@@ -23209,6 +23369,10 @@ class ProductionClipRow extends DataClass
           ..write('beatFrom: $beatFrom, ')
           ..write('beatTo: $beatTo, ')
           ..write('crowdNote: $crowdNote, ')
+          ..write('continuityOut: $continuityOut, ')
+          ..write('continuityStale: $continuityStale, ')
+          ..write('clipInMs: $clipInMs, ')
+          ..write('clipOutMs: $clipOutMs, ')
           ..write('adoptedAssetId: $adoptedAssetId, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -23246,6 +23410,10 @@ class ProductionClipRow extends DataClass
     beatFrom,
     beatTo,
     crowdNote,
+    continuityOut,
+    continuityStale,
+    clipInMs,
+    clipOutMs,
     adoptedAssetId,
     createdAt,
     updatedAt,
@@ -23283,6 +23451,10 @@ class ProductionClipRow extends DataClass
           other.beatFrom == this.beatFrom &&
           other.beatTo == this.beatTo &&
           other.crowdNote == this.crowdNote &&
+          other.continuityOut == this.continuityOut &&
+          other.continuityStale == this.continuityStale &&
+          other.clipInMs == this.clipInMs &&
+          other.clipOutMs == this.clipOutMs &&
           other.adoptedAssetId == this.adoptedAssetId &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
@@ -23317,6 +23489,10 @@ class ProductionClipsCompanion extends UpdateCompanion<ProductionClipRow> {
   final Value<int?> beatFrom;
   final Value<int?> beatTo;
   final Value<String?> crowdNote;
+  final Value<Map<String, dynamic>?> continuityOut;
+  final Value<bool> continuityStale;
+  final Value<int?> clipInMs;
+  final Value<int?> clipOutMs;
   final Value<String?> adoptedAssetId;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -23350,6 +23526,10 @@ class ProductionClipsCompanion extends UpdateCompanion<ProductionClipRow> {
     this.beatFrom = const Value.absent(),
     this.beatTo = const Value.absent(),
     this.crowdNote = const Value.absent(),
+    this.continuityOut = const Value.absent(),
+    this.continuityStale = const Value.absent(),
+    this.clipInMs = const Value.absent(),
+    this.clipOutMs = const Value.absent(),
     this.adoptedAssetId = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -23384,6 +23564,10 @@ class ProductionClipsCompanion extends UpdateCompanion<ProductionClipRow> {
     this.beatFrom = const Value.absent(),
     this.beatTo = const Value.absent(),
     this.crowdNote = const Value.absent(),
+    this.continuityOut = const Value.absent(),
+    this.continuityStale = const Value.absent(),
+    this.clipInMs = const Value.absent(),
+    this.clipOutMs = const Value.absent(),
     this.adoptedAssetId = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -23420,6 +23604,10 @@ class ProductionClipsCompanion extends UpdateCompanion<ProductionClipRow> {
     Expression<int>? beatFrom,
     Expression<int>? beatTo,
     Expression<String>? crowdNote,
+    Expression<String>? continuityOut,
+    Expression<bool>? continuityStale,
+    Expression<int>? clipInMs,
+    Expression<int>? clipOutMs,
     Expression<String>? adoptedAssetId,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -23456,6 +23644,10 @@ class ProductionClipsCompanion extends UpdateCompanion<ProductionClipRow> {
       if (beatFrom != null) 'beat_from': beatFrom,
       if (beatTo != null) 'beat_to': beatTo,
       if (crowdNote != null) 'crowd_note': crowdNote,
+      if (continuityOut != null) 'continuity_out': continuityOut,
+      if (continuityStale != null) 'continuity_stale': continuityStale,
+      if (clipInMs != null) 'clip_in_ms': clipInMs,
+      if (clipOutMs != null) 'clip_out_ms': clipOutMs,
       if (adoptedAssetId != null) 'adopted_asset_id': adoptedAssetId,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -23492,6 +23684,10 @@ class ProductionClipsCompanion extends UpdateCompanion<ProductionClipRow> {
     Value<int?>? beatFrom,
     Value<int?>? beatTo,
     Value<String?>? crowdNote,
+    Value<Map<String, dynamic>?>? continuityOut,
+    Value<bool>? continuityStale,
+    Value<int?>? clipInMs,
+    Value<int?>? clipOutMs,
     Value<String?>? adoptedAssetId,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
@@ -23527,6 +23723,10 @@ class ProductionClipsCompanion extends UpdateCompanion<ProductionClipRow> {
       beatFrom: beatFrom ?? this.beatFrom,
       beatTo: beatTo ?? this.beatTo,
       crowdNote: crowdNote ?? this.crowdNote,
+      continuityOut: continuityOut ?? this.continuityOut,
+      continuityStale: continuityStale ?? this.continuityStale,
+      clipInMs: clipInMs ?? this.clipInMs,
+      clipOutMs: clipOutMs ?? this.clipOutMs,
       adoptedAssetId: adoptedAssetId ?? this.adoptedAssetId,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -23623,6 +23823,22 @@ class ProductionClipsCompanion extends UpdateCompanion<ProductionClipRow> {
     if (crowdNote.present) {
       map['crowd_note'] = Variable<String>(crowdNote.value);
     }
+    if (continuityOut.present) {
+      map['continuity_out'] = Variable<String>(
+        $ProductionClipsTable.$convertercontinuityOutn.toSql(
+          continuityOut.value,
+        ),
+      );
+    }
+    if (continuityStale.present) {
+      map['continuity_stale'] = Variable<bool>(continuityStale.value);
+    }
+    if (clipInMs.present) {
+      map['clip_in_ms'] = Variable<int>(clipInMs.value);
+    }
+    if (clipOutMs.present) {
+      map['clip_out_ms'] = Variable<int>(clipOutMs.value);
+    }
     if (adoptedAssetId.present) {
       map['adopted_asset_id'] = Variable<String>(adoptedAssetId.value);
     }
@@ -23671,10 +23887,574 @@ class ProductionClipsCompanion extends UpdateCompanion<ProductionClipRow> {
           ..write('beatFrom: $beatFrom, ')
           ..write('beatTo: $beatTo, ')
           ..write('crowdNote: $crowdNote, ')
+          ..write('continuityOut: $continuityOut, ')
+          ..write('continuityStale: $continuityStale, ')
+          ..write('clipInMs: $clipInMs, ')
+          ..write('clipOutMs: $clipOutMs, ')
           ..write('adoptedAssetId: $adoptedAssetId, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CanvasOperationJournalsTable extends CanvasOperationJournals
+    with TableInfo<$CanvasOperationJournalsTable, CanvasOperationJournal> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CanvasOperationJournalsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _canvasIdMeta = const VerificationMeta(
+    'canvasId',
+  );
+  @override
+  late final GeneratedColumn<String> canvasId = GeneratedColumn<String>(
+    'canvas_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _mutationIdMeta = const VerificationMeta(
+    'mutationId',
+  );
+  @override
+  late final GeneratedColumn<String> mutationId = GeneratedColumn<String>(
+    'mutation_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _actorIdMeta = const VerificationMeta(
+    'actorId',
+  );
+  @override
+  late final GeneratedColumn<String> actorId = GeneratedColumn<String>(
+    'actor_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _baseVersionMeta = const VerificationMeta(
+    'baseVersion',
+  );
+  @override
+  late final GeneratedColumn<int> baseVersion = GeneratedColumn<int>(
+    'base_version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _payloadMeta = const VerificationMeta(
+    'payload',
+  );
+  @override
+  late final GeneratedColumn<String> payload = GeneratedColumn<String>(
+    'payload',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('{}'),
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('pending'),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: () => DateTime.now(),
+  );
+  static const VerificationMeta _appliedAtMeta = const VerificationMeta(
+    'appliedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> appliedAt = GeneratedColumn<DateTime>(
+    'applied_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    canvasId,
+    mutationId,
+    actorId,
+    baseVersion,
+    payload,
+    status,
+    createdAt,
+    appliedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'canvas_operation_journals';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CanvasOperationJournal> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('canvas_id')) {
+      context.handle(
+        _canvasIdMeta,
+        canvasId.isAcceptableOrUnknown(data['canvas_id']!, _canvasIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_canvasIdMeta);
+    }
+    if (data.containsKey('mutation_id')) {
+      context.handle(
+        _mutationIdMeta,
+        mutationId.isAcceptableOrUnknown(data['mutation_id']!, _mutationIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_mutationIdMeta);
+    }
+    if (data.containsKey('actor_id')) {
+      context.handle(
+        _actorIdMeta,
+        actorId.isAcceptableOrUnknown(data['actor_id']!, _actorIdMeta),
+      );
+    }
+    if (data.containsKey('base_version')) {
+      context.handle(
+        _baseVersionMeta,
+        baseVersion.isAcceptableOrUnknown(
+          data['base_version']!,
+          _baseVersionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('payload')) {
+      context.handle(
+        _payloadMeta,
+        payload.isAcceptableOrUnknown(data['payload']!, _payloadMeta),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('applied_at')) {
+      context.handle(
+        _appliedAtMeta,
+        appliedAt.isAcceptableOrUnknown(data['applied_at']!, _appliedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CanvasOperationJournal map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CanvasOperationJournal(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      canvasId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}canvas_id'],
+      )!,
+      mutationId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mutation_id'],
+      )!,
+      actorId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}actor_id'],
+      )!,
+      baseVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}base_version'],
+      )!,
+      payload: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}payload'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      appliedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}applied_at'],
+      ),
+    );
+  }
+
+  @override
+  $CanvasOperationJournalsTable createAlias(String alias) {
+    return $CanvasOperationJournalsTable(attachedDatabase, alias);
+  }
+}
+
+class CanvasOperationJournal extends DataClass
+    implements Insertable<CanvasOperationJournal> {
+  final String id;
+  final String canvasId;
+  final String mutationId;
+  final String actorId;
+  final int baseVersion;
+  final String payload;
+  final String status;
+  final DateTime createdAt;
+  final DateTime? appliedAt;
+  const CanvasOperationJournal({
+    required this.id,
+    required this.canvasId,
+    required this.mutationId,
+    required this.actorId,
+    required this.baseVersion,
+    required this.payload,
+    required this.status,
+    required this.createdAt,
+    this.appliedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['canvas_id'] = Variable<String>(canvasId);
+    map['mutation_id'] = Variable<String>(mutationId);
+    map['actor_id'] = Variable<String>(actorId);
+    map['base_version'] = Variable<int>(baseVersion);
+    map['payload'] = Variable<String>(payload);
+    map['status'] = Variable<String>(status);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || appliedAt != null) {
+      map['applied_at'] = Variable<DateTime>(appliedAt);
+    }
+    return map;
+  }
+
+  CanvasOperationJournalsCompanion toCompanion(bool nullToAbsent) {
+    return CanvasOperationJournalsCompanion(
+      id: Value(id),
+      canvasId: Value(canvasId),
+      mutationId: Value(mutationId),
+      actorId: Value(actorId),
+      baseVersion: Value(baseVersion),
+      payload: Value(payload),
+      status: Value(status),
+      createdAt: Value(createdAt),
+      appliedAt: appliedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(appliedAt),
+    );
+  }
+
+  factory CanvasOperationJournal.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CanvasOperationJournal(
+      id: serializer.fromJson<String>(json['id']),
+      canvasId: serializer.fromJson<String>(json['canvasId']),
+      mutationId: serializer.fromJson<String>(json['mutationId']),
+      actorId: serializer.fromJson<String>(json['actorId']),
+      baseVersion: serializer.fromJson<int>(json['baseVersion']),
+      payload: serializer.fromJson<String>(json['payload']),
+      status: serializer.fromJson<String>(json['status']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      appliedAt: serializer.fromJson<DateTime?>(json['appliedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'canvasId': serializer.toJson<String>(canvasId),
+      'mutationId': serializer.toJson<String>(mutationId),
+      'actorId': serializer.toJson<String>(actorId),
+      'baseVersion': serializer.toJson<int>(baseVersion),
+      'payload': serializer.toJson<String>(payload),
+      'status': serializer.toJson<String>(status),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'appliedAt': serializer.toJson<DateTime?>(appliedAt),
+    };
+  }
+
+  CanvasOperationJournal copyWith({
+    String? id,
+    String? canvasId,
+    String? mutationId,
+    String? actorId,
+    int? baseVersion,
+    String? payload,
+    String? status,
+    DateTime? createdAt,
+    Value<DateTime?> appliedAt = const Value.absent(),
+  }) => CanvasOperationJournal(
+    id: id ?? this.id,
+    canvasId: canvasId ?? this.canvasId,
+    mutationId: mutationId ?? this.mutationId,
+    actorId: actorId ?? this.actorId,
+    baseVersion: baseVersion ?? this.baseVersion,
+    payload: payload ?? this.payload,
+    status: status ?? this.status,
+    createdAt: createdAt ?? this.createdAt,
+    appliedAt: appliedAt.present ? appliedAt.value : this.appliedAt,
+  );
+  CanvasOperationJournal copyWithCompanion(
+    CanvasOperationJournalsCompanion data,
+  ) {
+    return CanvasOperationJournal(
+      id: data.id.present ? data.id.value : this.id,
+      canvasId: data.canvasId.present ? data.canvasId.value : this.canvasId,
+      mutationId: data.mutationId.present
+          ? data.mutationId.value
+          : this.mutationId,
+      actorId: data.actorId.present ? data.actorId.value : this.actorId,
+      baseVersion: data.baseVersion.present
+          ? data.baseVersion.value
+          : this.baseVersion,
+      payload: data.payload.present ? data.payload.value : this.payload,
+      status: data.status.present ? data.status.value : this.status,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      appliedAt: data.appliedAt.present ? data.appliedAt.value : this.appliedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CanvasOperationJournal(')
+          ..write('id: $id, ')
+          ..write('canvasId: $canvasId, ')
+          ..write('mutationId: $mutationId, ')
+          ..write('actorId: $actorId, ')
+          ..write('baseVersion: $baseVersion, ')
+          ..write('payload: $payload, ')
+          ..write('status: $status, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('appliedAt: $appliedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    canvasId,
+    mutationId,
+    actorId,
+    baseVersion,
+    payload,
+    status,
+    createdAt,
+    appliedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CanvasOperationJournal &&
+          other.id == this.id &&
+          other.canvasId == this.canvasId &&
+          other.mutationId == this.mutationId &&
+          other.actorId == this.actorId &&
+          other.baseVersion == this.baseVersion &&
+          other.payload == this.payload &&
+          other.status == this.status &&
+          other.createdAt == this.createdAt &&
+          other.appliedAt == this.appliedAt);
+}
+
+class CanvasOperationJournalsCompanion
+    extends UpdateCompanion<CanvasOperationJournal> {
+  final Value<String> id;
+  final Value<String> canvasId;
+  final Value<String> mutationId;
+  final Value<String> actorId;
+  final Value<int> baseVersion;
+  final Value<String> payload;
+  final Value<String> status;
+  final Value<DateTime> createdAt;
+  final Value<DateTime?> appliedAt;
+  final Value<int> rowid;
+  const CanvasOperationJournalsCompanion({
+    this.id = const Value.absent(),
+    this.canvasId = const Value.absent(),
+    this.mutationId = const Value.absent(),
+    this.actorId = const Value.absent(),
+    this.baseVersion = const Value.absent(),
+    this.payload = const Value.absent(),
+    this.status = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.appliedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CanvasOperationJournalsCompanion.insert({
+    required String id,
+    required String canvasId,
+    required String mutationId,
+    this.actorId = const Value.absent(),
+    this.baseVersion = const Value.absent(),
+    this.payload = const Value.absent(),
+    this.status = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.appliedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       canvasId = Value(canvasId),
+       mutationId = Value(mutationId);
+  static Insertable<CanvasOperationJournal> custom({
+    Expression<String>? id,
+    Expression<String>? canvasId,
+    Expression<String>? mutationId,
+    Expression<String>? actorId,
+    Expression<int>? baseVersion,
+    Expression<String>? payload,
+    Expression<String>? status,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? appliedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (canvasId != null) 'canvas_id': canvasId,
+      if (mutationId != null) 'mutation_id': mutationId,
+      if (actorId != null) 'actor_id': actorId,
+      if (baseVersion != null) 'base_version': baseVersion,
+      if (payload != null) 'payload': payload,
+      if (status != null) 'status': status,
+      if (createdAt != null) 'created_at': createdAt,
+      if (appliedAt != null) 'applied_at': appliedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CanvasOperationJournalsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? canvasId,
+    Value<String>? mutationId,
+    Value<String>? actorId,
+    Value<int>? baseVersion,
+    Value<String>? payload,
+    Value<String>? status,
+    Value<DateTime>? createdAt,
+    Value<DateTime?>? appliedAt,
+    Value<int>? rowid,
+  }) {
+    return CanvasOperationJournalsCompanion(
+      id: id ?? this.id,
+      canvasId: canvasId ?? this.canvasId,
+      mutationId: mutationId ?? this.mutationId,
+      actorId: actorId ?? this.actorId,
+      baseVersion: baseVersion ?? this.baseVersion,
+      payload: payload ?? this.payload,
+      status: status ?? this.status,
+      createdAt: createdAt ?? this.createdAt,
+      appliedAt: appliedAt ?? this.appliedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (canvasId.present) {
+      map['canvas_id'] = Variable<String>(canvasId.value);
+    }
+    if (mutationId.present) {
+      map['mutation_id'] = Variable<String>(mutationId.value);
+    }
+    if (actorId.present) {
+      map['actor_id'] = Variable<String>(actorId.value);
+    }
+    if (baseVersion.present) {
+      map['base_version'] = Variable<int>(baseVersion.value);
+    }
+    if (payload.present) {
+      map['payload'] = Variable<String>(payload.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (appliedAt.present) {
+      map['applied_at'] = Variable<DateTime>(appliedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CanvasOperationJournalsCompanion(')
+          ..write('id: $id, ')
+          ..write('canvasId: $canvasId, ')
+          ..write('mutationId: $mutationId, ')
+          ..write('actorId: $actorId, ')
+          ..write('baseVersion: $baseVersion, ')
+          ..write('payload: $payload, ')
+          ..write('status: $status, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('appliedAt: $appliedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -23734,6 +24514,8 @@ abstract class _$NovelContentDatabase extends GeneratedDatabase {
   late final $ProductionClipsTable productionClips = $ProductionClipsTable(
     this,
   );
+  late final $CanvasOperationJournalsTable canvasOperationJournals =
+      $CanvasOperationJournalsTable(this);
   late final CharacterProfileDao characterProfileDao = CharacterProfileDao(
     this as NovelContentDatabase,
   );
@@ -23808,6 +24590,7 @@ abstract class _$NovelContentDatabase extends GeneratedDatabase {
     screenplaySceneCharacters,
     screenplaySceneElements,
     productionClips,
+    canvasOperationJournals,
   ];
 }
 
@@ -35046,6 +35829,10 @@ typedef $$ProductionClipsTableCreateCompanionBuilder =
       Value<int?> beatFrom,
       Value<int?> beatTo,
       Value<String?> crowdNote,
+      Value<Map<String, dynamic>?> continuityOut,
+      Value<bool> continuityStale,
+      Value<int?> clipInMs,
+      Value<int?> clipOutMs,
       Value<String?> adoptedAssetId,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
@@ -35081,6 +35868,10 @@ typedef $$ProductionClipsTableUpdateCompanionBuilder =
       Value<int?> beatFrom,
       Value<int?> beatTo,
       Value<String?> crowdNote,
+      Value<Map<String, dynamic>?> continuityOut,
+      Value<bool> continuityStale,
+      Value<int?> clipInMs,
+      Value<int?> clipOutMs,
       Value<String?> adoptedAssetId,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
@@ -35234,6 +36025,31 @@ class $$ProductionClipsTableFilterComposer
 
   ColumnFilters<String> get crowdNote => $composableBuilder(
     column: $table.crowdNote,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<
+    Map<String, dynamic>?,
+    Map<String, dynamic>,
+    String
+  >
+  get continuityOut => $composableBuilder(
+    column: $table.continuityOut,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<bool> get continuityStale => $composableBuilder(
+    column: $table.continuityStale,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get clipInMs => $composableBuilder(
+    column: $table.clipInMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get clipOutMs => $composableBuilder(
+    column: $table.clipOutMs,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -35402,6 +36218,26 @@ class $$ProductionClipsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get continuityOut => $composableBuilder(
+    column: $table.continuityOut,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get continuityStale => $composableBuilder(
+    column: $table.continuityStale,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get clipInMs => $composableBuilder(
+    column: $table.clipInMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get clipOutMs => $composableBuilder(
+    column: $table.clipOutMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get adoptedAssetId => $composableBuilder(
     column: $table.adoptedAssetId,
     builder: (column) => ColumnOrderings(column),
@@ -35537,6 +36373,23 @@ class $$ProductionClipsTableAnnotationComposer
   GeneratedColumn<String> get crowdNote =>
       $composableBuilder(column: $table.crowdNote, builder: (column) => column);
 
+  GeneratedColumnWithTypeConverter<Map<String, dynamic>?, String>
+  get continuityOut => $composableBuilder(
+    column: $table.continuityOut,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get continuityStale => $composableBuilder(
+    column: $table.continuityStale,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get clipInMs =>
+      $composableBuilder(column: $table.clipInMs, builder: (column) => column);
+
+  GeneratedColumn<int> get clipOutMs =>
+      $composableBuilder(column: $table.clipOutMs, builder: (column) => column);
+
   GeneratedColumn<String> get adoptedAssetId => $composableBuilder(
     column: $table.adoptedAssetId,
     builder: (column) => column,
@@ -35617,6 +36470,11 @@ class $$ProductionClipsTableTableManager
                 Value<int?> beatFrom = const Value.absent(),
                 Value<int?> beatTo = const Value.absent(),
                 Value<String?> crowdNote = const Value.absent(),
+                Value<Map<String, dynamic>?> continuityOut =
+                    const Value.absent(),
+                Value<bool> continuityStale = const Value.absent(),
+                Value<int?> clipInMs = const Value.absent(),
+                Value<int?> clipOutMs = const Value.absent(),
                 Value<String?> adoptedAssetId = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -35650,6 +36508,10 @@ class $$ProductionClipsTableTableManager
                 beatFrom: beatFrom,
                 beatTo: beatTo,
                 crowdNote: crowdNote,
+                continuityOut: continuityOut,
+                continuityStale: continuityStale,
+                clipInMs: clipInMs,
+                clipOutMs: clipOutMs,
                 adoptedAssetId: adoptedAssetId,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -35686,6 +36548,11 @@ class $$ProductionClipsTableTableManager
                 Value<int?> beatFrom = const Value.absent(),
                 Value<int?> beatTo = const Value.absent(),
                 Value<String?> crowdNote = const Value.absent(),
+                Value<Map<String, dynamic>?> continuityOut =
+                    const Value.absent(),
+                Value<bool> continuityStale = const Value.absent(),
+                Value<int?> clipInMs = const Value.absent(),
+                Value<int?> clipOutMs = const Value.absent(),
                 Value<String?> adoptedAssetId = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -35719,6 +36586,10 @@ class $$ProductionClipsTableTableManager
                 beatFrom: beatFrom,
                 beatTo: beatTo,
                 crowdNote: crowdNote,
+                continuityOut: continuityOut,
+                continuityStale: continuityStale,
+                clipInMs: clipInMs,
+                clipOutMs: clipOutMs,
                 adoptedAssetId: adoptedAssetId,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -35761,6 +36632,317 @@ typedef $$ProductionClipsTableProcessedTableManager =
         >,
       ),
       ProductionClipRow,
+      PrefetchHooks Function()
+    >;
+typedef $$CanvasOperationJournalsTableCreateCompanionBuilder =
+    CanvasOperationJournalsCompanion Function({
+      required String id,
+      required String canvasId,
+      required String mutationId,
+      Value<String> actorId,
+      Value<int> baseVersion,
+      Value<String> payload,
+      Value<String> status,
+      Value<DateTime> createdAt,
+      Value<DateTime?> appliedAt,
+      Value<int> rowid,
+    });
+typedef $$CanvasOperationJournalsTableUpdateCompanionBuilder =
+    CanvasOperationJournalsCompanion Function({
+      Value<String> id,
+      Value<String> canvasId,
+      Value<String> mutationId,
+      Value<String> actorId,
+      Value<int> baseVersion,
+      Value<String> payload,
+      Value<String> status,
+      Value<DateTime> createdAt,
+      Value<DateTime?> appliedAt,
+      Value<int> rowid,
+    });
+
+class $$CanvasOperationJournalsTableFilterComposer
+    extends Composer<_$NovelContentDatabase, $CanvasOperationJournalsTable> {
+  $$CanvasOperationJournalsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get canvasId => $composableBuilder(
+    column: $table.canvasId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mutationId => $composableBuilder(
+    column: $table.mutationId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get actorId => $composableBuilder(
+    column: $table.actorId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get baseVersion => $composableBuilder(
+    column: $table.baseVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get payload => $composableBuilder(
+    column: $table.payload,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get appliedAt => $composableBuilder(
+    column: $table.appliedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CanvasOperationJournalsTableOrderingComposer
+    extends Composer<_$NovelContentDatabase, $CanvasOperationJournalsTable> {
+  $$CanvasOperationJournalsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get canvasId => $composableBuilder(
+    column: $table.canvasId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mutationId => $composableBuilder(
+    column: $table.mutationId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get actorId => $composableBuilder(
+    column: $table.actorId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get baseVersion => $composableBuilder(
+    column: $table.baseVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get payload => $composableBuilder(
+    column: $table.payload,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get appliedAt => $composableBuilder(
+    column: $table.appliedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CanvasOperationJournalsTableAnnotationComposer
+    extends Composer<_$NovelContentDatabase, $CanvasOperationJournalsTable> {
+  $$CanvasOperationJournalsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get canvasId =>
+      $composableBuilder(column: $table.canvasId, builder: (column) => column);
+
+  GeneratedColumn<String> get mutationId => $composableBuilder(
+    column: $table.mutationId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get actorId =>
+      $composableBuilder(column: $table.actorId, builder: (column) => column);
+
+  GeneratedColumn<int> get baseVersion => $composableBuilder(
+    column: $table.baseVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get payload =>
+      $composableBuilder(column: $table.payload, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get appliedAt =>
+      $composableBuilder(column: $table.appliedAt, builder: (column) => column);
+}
+
+class $$CanvasOperationJournalsTableTableManager
+    extends
+        RootTableManager<
+          _$NovelContentDatabase,
+          $CanvasOperationJournalsTable,
+          CanvasOperationJournal,
+          $$CanvasOperationJournalsTableFilterComposer,
+          $$CanvasOperationJournalsTableOrderingComposer,
+          $$CanvasOperationJournalsTableAnnotationComposer,
+          $$CanvasOperationJournalsTableCreateCompanionBuilder,
+          $$CanvasOperationJournalsTableUpdateCompanionBuilder,
+          (
+            CanvasOperationJournal,
+            BaseReferences<
+              _$NovelContentDatabase,
+              $CanvasOperationJournalsTable,
+              CanvasOperationJournal
+            >,
+          ),
+          CanvasOperationJournal,
+          PrefetchHooks Function()
+        > {
+  $$CanvasOperationJournalsTableTableManager(
+    _$NovelContentDatabase db,
+    $CanvasOperationJournalsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CanvasOperationJournalsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$CanvasOperationJournalsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$CanvasOperationJournalsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> canvasId = const Value.absent(),
+                Value<String> mutationId = const Value.absent(),
+                Value<String> actorId = const Value.absent(),
+                Value<int> baseVersion = const Value.absent(),
+                Value<String> payload = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime?> appliedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CanvasOperationJournalsCompanion(
+                id: id,
+                canvasId: canvasId,
+                mutationId: mutationId,
+                actorId: actorId,
+                baseVersion: baseVersion,
+                payload: payload,
+                status: status,
+                createdAt: createdAt,
+                appliedAt: appliedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String canvasId,
+                required String mutationId,
+                Value<String> actorId = const Value.absent(),
+                Value<int> baseVersion = const Value.absent(),
+                Value<String> payload = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime?> appliedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CanvasOperationJournalsCompanion.insert(
+                id: id,
+                canvasId: canvasId,
+                mutationId: mutationId,
+                actorId: actorId,
+                baseVersion: baseVersion,
+                payload: payload,
+                status: status,
+                createdAt: createdAt,
+                appliedAt: appliedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $CanvasOperationJournalsTable,
+                    CanvasOperationJournal
+                  >(table),
+                  BaseReferences<
+                    _$NovelContentDatabase,
+                    $CanvasOperationJournalsTable,
+                    CanvasOperationJournal
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CanvasOperationJournalsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$NovelContentDatabase,
+      $CanvasOperationJournalsTable,
+      CanvasOperationJournal,
+      $$CanvasOperationJournalsTableFilterComposer,
+      $$CanvasOperationJournalsTableOrderingComposer,
+      $$CanvasOperationJournalsTableAnnotationComposer,
+      $$CanvasOperationJournalsTableCreateCompanionBuilder,
+      $$CanvasOperationJournalsTableUpdateCompanionBuilder,
+      (
+        CanvasOperationJournal,
+        BaseReferences<
+          _$NovelContentDatabase,
+          $CanvasOperationJournalsTable,
+          CanvasOperationJournal
+        >,
+      ),
+      CanvasOperationJournal,
       PrefetchHooks Function()
     >;
 
@@ -35839,4 +37021,9 @@ class $NovelContentDatabaseManager {
       );
   $$ProductionClipsTableTableManager get productionClips =>
       $$ProductionClipsTableTableManager(_db, _db.productionClips);
+  $$CanvasOperationJournalsTableTableManager get canvasOperationJournals =>
+      $$CanvasOperationJournalsTableTableManager(
+        _db,
+        _db.canvasOperationJournals,
+      );
 }

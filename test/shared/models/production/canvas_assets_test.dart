@@ -3,21 +3,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reveric/shared/models/production/canvas_assets.dart';
 
-Map<String, dynamic> _version(
-  String id,
-  String assetId,
-  int number, {
-  String? prompt,
-  int minute = 0,
-}) => {
-  'id': id,
-  'assetId': assetId,
-  'number': number,
-  'createdAt': DateTime.utc(2026, 1, 1, 0, minute).toIso8601String(),
-  'source': 'generate',
-  'prompt': prompt,
-};
-
 void main() {
   test('derives type -> asset -> versions and marks current per node', () {
     final nodes = [

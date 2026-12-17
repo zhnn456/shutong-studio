@@ -20,6 +20,7 @@ import '../database/novel_content_database.dart';
 import '../logger/app_logger.dart';
 import '../models/canvas_auto_layout.dart';
 import 'canvas_edit_history.dart';
+import 'canvas_operation_protocol.dart';
 import '../models/canvas_layout.dart';
 import '../models/canvas_tree_layout.dart';
 import '../utils/ai_path_name_check.dart';
@@ -77,6 +78,14 @@ class CanvasService {
   /// 画布撤销栈。UI 层用它绑定 Ctrl+Z / Ctrl+Shift+Z 并决定按钮可用态。
   CanvasEditHistory get history => _history;
 
+  /// 画布保存/操作协议：mutationId 幂等、字段级 CAS、编辑租约、journal 恢复。
+  late final CanvasOperationProtocol operations = CanvasOperationProtocol(
+    _database,
+  );
+
+  /// 启动/打开画布时恢复未完成的 journal 操作。
+  Future<int> recoverPendingOperations() => operations.recoverPending();
+
   // 同一内容库可由 UI、AI 或 cross-work 构造不同 Service。仅共享打开中的
   // 画布执行回调；草稿/交互状态仍由 region 持有，DB 弱键不会保活已关闭的库。
   static final _layoutBoundaries = Expando<Map<String, CanvasLayoutBoundary>>();
@@ -109,6 +118,17 @@ class CanvasService {
   Stream<({List<CanvasNode> nodes, List<CanvasEdge> edges})> watchCanvasContent(
     String canvasId,
   ) {
+    // 打开用户画布时先恢复上次未完成的 journal 操作，再订阅最新内容。
+    unawaited(
+      recoverPendingOperations().catchError((Object error, StackTrace stackTrace) {
+        _log.error(
+          'recover pending canvas operations failed canvasId=$canvasId',
+          error: error,
+          stackTrace: stackTrace,
+        );
+        return 0;
+      }),
+    );
     final controller =
         StreamController<({List<CanvasNode> nodes, List<CanvasEdge> edges})>();
 

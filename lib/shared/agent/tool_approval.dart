@@ -31,6 +31,8 @@ class AiToolApprovalRequest {
     ToolPermissionDecision decision,
   )
   saveRule;
+  ToolRiskLevel get risk =>
+      toolRiskLevelOf(action, toolName: toolName, arguments: arguments);
   final Completer<ToolApprovalOutcome> _completer = Completer();
   bool resolving = false;
   bool saveFailed = false;

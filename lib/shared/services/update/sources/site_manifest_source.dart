@@ -106,13 +106,23 @@ class SiteManifestSource implements UpdateSource {
       }
 
       final mirrorUrl = (asset['mirror_url'] as String? ?? '').trim();
+      final highlights = (body['highlights'] as List?)
+              ?.whereType<Object?>()
+              .map((item) => item?.toString().trim() ?? '')
+              .where((item) => item.isNotEmpty)
+              .toList() ??
+          const <String>[];
+      final releaseNotes =
+          (body['release_notes'] ?? body['notes'])?.toString();
       return UpdateAvailable(
         UpdateInfo(
           version: latestVersion,
           downloadUrl: downloadUrl,
           fallbackDownloadUrl: mirrorUrl.isEmpty ? null : mirrorUrl,
           fileSize: asset['size'] as int?,
-          releaseNotes: body['notes'] as String?,
+          title: body['title']?.toString(),
+          highlights: highlights,
+          releaseNotes: releaseNotes,
         ),
       );
     } catch (e) {

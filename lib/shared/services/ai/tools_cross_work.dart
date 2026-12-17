@@ -560,7 +560,29 @@ mixin _AiToolManagerCrossWorkMixin
         'Resource contracts are read-only.',
       );
     }
-    final currentWorkId = crossWorkAccess?.currentWorkId ?? workId;
+    final serviceWorkId = crossWorkAccess?.currentWorkId ?? workId;
+    final pinnedWork = _pinnedWorkId;
+    if (pinnedWork != null &&
+        serviceWorkId != null &&
+        pinnedWork != serviceWorkId) {
+      return _pinnedTargetError(
+        path: _parseStringArgument(input['path']),
+        operation: toolName,
+        message:
+            'Pinned work "$pinnedWork" is not the active work "$serviceWorkId".',
+      );
+    }
+    final pinMismatch = _pinnedTargetMismatch(
+      workId: parsed.workId,
+      episodeId: parsed.locator('episode_id'),
+      segmentId: parsed.locator('clip_id'),
+      path: _parseStringArgument(input['path']),
+      operation: toolName,
+    );
+    if (pinMismatch != null) {
+      return pinMismatch;
+    }
+    final currentWorkId = _effectiveWorkId;
     String? targetWorkId;
     for (final key in const ['path', 'glob']) {
       final value = _parseStringArgument(input[key], trim: true);

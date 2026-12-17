@@ -35,6 +35,7 @@ import '../../models/production/image_request.dart';
 import '../../models/production/asset_references.dart';
 import '../../models/production/canvas_assets.dart';
 import '../../models/production/canvas_workspace.dart';
+import '../../models/production/batch_table.dart';
 import '../../models/production/media_versions.dart' as media_versions;
 import '../../database/daos/generation_task_dao.dart';
 import '../../models/audio/request.dart';
@@ -43,6 +44,7 @@ import '../../utils/random_id.dart';
 import '../../utils/short_entity_id.dart';
 import '../../utils/short_entity_id_allocator.dart';
 import '../storyboard/service.dart';
+import '../canvas_operation_protocol.dart';
 import 'canvas_history.dart';
 import '../storyboard/edit_orchestrator.dart';
 import '../working_overlay.dart';
@@ -97,6 +99,24 @@ class ProductionCanvasService {
   final String novelId;
   NovelContentDatabase get db => shots.database;
   late final groups = ProductionGroupService(shots);
+
+  static final Expando<bool> _journalRecovery = Expando<bool>(
+    'canvasJournalRecovery',
+  );
+
+  /// 画布操作协议：mutationId 幂等、字段级 CAS、编辑租约与 journal。
+  CanvasOperationProtocol get operations => CanvasOperationProtocol(db);
+
+  /// 每个内容库首次打开时恢复上次异常退出遗留的 pending journal 操作。
+  Future<void> _recoverPendingOperations() async {
+    if (_journalRecovery[db] == true) return;
+    _journalRecovery[db] = true;
+    try {
+      await operations.recoverPending();
+    } catch (_) {
+      _journalRecovery[db] = false;
+    }
+  }
 
   /// [id] 是风格引用：`preset:<slug>` 解析内置预设，其他值按自定义风格 ID 查询。
   Future<ProductionStylePrompt> requireStyle(String id) async {
@@ -181,10 +201,12 @@ class ProductionCanvasService {
   );
 
   /// 打开制作画布时补齐本集场景的主体与空节点的首图；保留已有选图和手动删除。
-  Future<CanvasEntry> ensureCanvas(String episodeId) => shots.write(
-    'ENSURE canvases,canvas_nodes,production_clips',
-    episodeId,
-    () async {
+  Future<CanvasEntry> ensureCanvas(String episodeId) async {
+    await _recoverPendingOperations();
+    return shots.write(
+      'ENSURE canvases,canvas_nodes,production_clips',
+      episodeId,
+      () async {
       final canvas = await shots.ensureCanvas(episodeId);
       if (episodeId.isEmpty) {
         return canvas;
@@ -261,7 +283,8 @@ class ProductionCanvasService {
       }
       return canvas;
     },
-  );
+    );
+  }
 
   Future<void> removeCanvas(String canvasId) => write(canvasId, () async {
     await requireCanvas(canvasId);
@@ -467,6 +490,39 @@ class ProductionCanvasService {
         refType: null,
         refId: null,
       );
+    }),
+  );
+
+  /// 创建批量创作表节点：多行任务与列配置保存在 metadata.batchTable，不新增表。
+  Future<CanvasNode> addBatchTable(
+    String canvasId, {
+    required BatchTableData data,
+    String title = '',
+    CanvasHistory? history,
+  }) => withCanvasHistory(
+    history,
+    shots,
+    'addBatchTable',
+    const [],
+    () => write(canvasId, () async {
+      await requireCanvas(canvasId);
+      final node = await _insertNode(
+        canvasId,
+        canvasNodeTypeBatchTable,
+        title: title,
+        refType: null,
+        refId: null,
+      );
+      await db.canvasDao.updateActiveNodeFields(
+        node.id,
+        CanvasNodesCompanion(
+          metadata: Value({
+            ...?node.metadata,
+            batchTableMetadataKey: data.toJson(),
+          }),
+        ),
+      );
+      return (await db.canvasDao.getNodeById(node.id))!;
     }),
   );
 
@@ -1538,7 +1594,10 @@ class ProductionCanvasService {
 
   Future<({List<CanvasNode> nodes, List<ProductionConnection> edges})> content(
     String canvasId,
-  ) => readContent(db, canvasId);
+  ) async {
+    await _recoverPendingOperations();
+    return readContent(db, canvasId);
+  }
 
   static Future<({List<CanvasNode> nodes, List<ProductionConnection> edges})>
   readContent(NovelContentDatabase db, String canvasId) =>
@@ -2328,6 +2387,12 @@ class ProductionCanvasService {
     return canvasAppearanceFromSettings(canvas?.settings);
   }
 
+  /// 实时订阅画布外观偏好；画布不存在或未设置时返回默认外观。
+  Stream<CanvasAppearance> watchCanvasAppearance(String canvasId) =>
+      (db.select(db.canvases)..where((t) => t.id.equals(canvasId)))
+          .watchSingleOrNull()
+          .map((canvas) => canvasAppearanceFromSettings(canvas?.settings));
+
   /// 写入画布外观偏好；只更新 `settings` 列，不动节点与布局。
   Future<CanvasAppearance> updateCanvasAppearance(
     String canvasId,
@@ -2408,6 +2473,11 @@ class ProductionCanvasService {
     final trimmed = name.trim();
     if (trimmed.isEmpty) throw const StoryboardException('invalid_config');
     await library.database.assetDao.renameAsset(assetId, trimmed);
+    await db.canvasDao.updateReferenceTitles(
+      refType: canvasNodeRefTypeAsset,
+      refId: assetId,
+      title: trimmed,
+    );
   }
 
   /// 资源占用扫描：返回仍被未删除节点引用的资产 id 集合。

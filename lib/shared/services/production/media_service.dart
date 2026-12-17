@@ -16,6 +16,15 @@ import 'frame_capture.dart';
 
 final _log = AppLogger.forModule('Media');
 
+/// 本地中置提取人声滤镜：中置混音后 120Hz-12kHz 带通。
+const String stemVocalFilter =
+    'pan=stereo|c0=0.5*c0+0.5*c1|c1=0.5*c0+0.5*c1,'
+    'highpass=f=120,lowpass=f=12000';
+
+/// 本地伴奏提取滤镜：侧声道相位抵消（左-右 / 右-左）。
+const String stemAccompanimentFilter =
+    'pan=stereo|c0=0.5*c0-0.5*c1|c1=0.5*c1-0.5*c0';
+
 class EncodedMedia {
   EncodedMedia(this.file, this.info, this._directory);
   final File file;
@@ -35,6 +44,9 @@ class MediaService {
   MediaService(this._runner);
   final FfmpegRunner _runner;
   bool _encoding = false;
+
+  /// 真实探测本机 FFmpeg 是否可用；供入口门控与分离 preflight 使用。
+  Future<bool> isFfmpegAvailable() => _runner.probeAvailable();
 
   Future<MediaInfo> probe(
     String path, {
@@ -313,6 +325,48 @@ class MediaService {
       '192k',
       '-movflags',
       '+faststart',
+    ], token);
+  }
+
+  /// 本地立体声中置提取人声：中置混音后 120Hz-12kHz 带通，输出 AAC 立体声。
+  Future<EncodedMedia> extractVocals(
+    String input, {
+    MediaCancellation? cancellation,
+  }) {
+    final token = cancellation ?? MediaCancellation();
+    return _transform(input, '.m4a', [
+      '-i',
+      input,
+      '-vn',
+      '-map',
+      '0:a:0',
+      '-af',
+      stemVocalFilter,
+      '-c:a',
+      'aac',
+      '-b:a',
+      '192k',
+    ], token);
+  }
+
+  /// 本地伴奏提取：侧声道相位抵消（左-右 / 右-左），去除中置人声近似。
+  Future<EncodedMedia> extractAccompaniment(
+    String input, {
+    MediaCancellation? cancellation,
+  }) {
+    final token = cancellation ?? MediaCancellation();
+    return _transform(input, '.m4a', [
+      '-i',
+      input,
+      '-vn',
+      '-map',
+      '0:a:0',
+      '-af',
+      stemAccompanimentFilter,
+      '-c:a',
+      'aac',
+      '-b:a',
+      '192k',
     ], token);
   }
 

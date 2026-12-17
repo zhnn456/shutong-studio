@@ -898,7 +898,7 @@ mixin _AiToolManagerRunMixin
                   context: ToolPermissionContext(
                     workId: workId ?? '',
                     sessionId: context.sourceSessionId ?? id,
-                    episodeId: currentEpisodeId,
+                    episodeId: _effectiveEpisodeId(),
                   ),
                   targetPath: target,
                   targetLabel:
@@ -1000,7 +1000,7 @@ mixin _AiToolManagerRunMixin
               context: ToolPermissionContext(
                 workId: workId ?? '',
                 sessionId: context.sourceSessionId ?? id,
-                episodeId: currentEpisodeId,
+                episodeId: _effectiveEpisodeId(),
               ),
               targetPath: path,
               summary: options,
@@ -1132,7 +1132,7 @@ mixin _AiToolManagerRunMixin
               context: ToolPermissionContext(
                 workId: workId ?? '',
                 sessionId: context.sourceSessionId ?? id,
-                episodeId: currentEpisodeId,
+                episodeId: _effectiveEpisodeId(),
               ),
               targetPath: path,
               targetLabel: path,

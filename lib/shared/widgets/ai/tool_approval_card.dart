@@ -23,6 +23,7 @@ import '../../components/reveric_icon_button.dart';
 import '../../components/reveric_select.dart';
 import '../../localization/app_localization.dart';
 import '../../localization/locale_keys.dart';
+import '../../models/tool_permission.dart';
 import '../../providers/ai_providers.dart';
 import '../../theme/theme.dart';
 import 'tools/tool_card_descriptor.dart';
@@ -143,7 +144,7 @@ class ToolApprovalCard extends HookConsumerWidget {
     final facts = _facts(context, request.arguments);
     final brief = _brief(facts, request);
     final busy = request.resolving;
-    final danger = _isDestructive(request.action);
+    final danger = _isDestructive(request);
     Future<void> openDetails() async {
       final allow = await showRevericDialog<bool>(
         context: context,
@@ -194,7 +195,7 @@ class ToolApprovalCard extends HookConsumerWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _ActionTile(action: request.action),
+                _ActionTile(action: request.action, risk: request.risk),
                 const SizedBox(width: RevericSpacing.md),
                 Expanded(
                   child: Column(
@@ -212,6 +213,14 @@ class ToolApprovalCard extends HookConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                         style: typography.uiSmall.copyWith(
                           color: colors.textSecondary,
+                        ),
+                      ),
+                      Text(
+                        context.t(_riskLabelKey(request.risk)),
+                        style: typography.uiTiny.copyWith(
+                          color: danger
+                              ? colors.deletionBorder
+                              : colors.textMuted,
                         ),
                       ),
                       if (facts.isNotEmpty)
@@ -294,20 +303,28 @@ class ToolApprovalCard extends HookConsumerWidget {
 }
 
 /// 删除类能力的审批用危险色，其余保持中性。
-bool _isDestructive(String action) => action == 'files.remove';
+bool _isDestructive(AiToolApprovalRequest request) =>
+    request.risk == ToolRiskLevel.destructive;
+
+String _riskLabelKey(ToolRiskLevel risk) => switch (risk) {
+  ToolRiskLevel.read => LocaleKeys.aiApprovalRiskRead,
+  ToolRiskLevel.write => LocaleKeys.aiApprovalRiskWrite,
+  ToolRiskLevel.destructive => LocaleKeys.aiApprovalRiskDestructive,
+};
 
 /// 读文件会把文件信息或内容交给模型，审批时提前说明。
 String? _disclosure(String action) =>
     action == 'files.read' ? LocaleKeys.aiPermissionFileDisclosure : null;
 
 class _ActionTile extends StatelessWidget {
-  const _ActionTile({required this.action});
+  const _ActionTile({required this.action, required this.risk});
   final String action;
+  final ToolRiskLevel risk;
 
   @override
   Widget build(BuildContext context) {
     final colors = RevericTheme.colorsOf(context);
-    final danger = _isDestructive(action);
+    final danger = risk == ToolRiskLevel.destructive;
     return Container(
       width: _tileSize,
       height: _tileSize,
@@ -474,7 +491,7 @@ class _ToolApprovalDetailsDialog extends HookWidget {
       for (final fact in facts)
         if (isSection(fact)) fact,
     ];
-    final danger = _isDestructive(request.action);
+    final danger = _isDestructive(request);
     final muted = typography.uiTiny.copyWith(color: colors.textMuted);
     final mono = typography.mono.copyWith(
       fontSize: typography.uiTiny.fontSize,
@@ -486,7 +503,7 @@ class _ToolApprovalDetailsDialog extends HookWidget {
       title: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _ActionTile(action: request.action),
+          _ActionTile(action: request.action, risk: request.risk),
           const SizedBox(width: RevericSpacing.md),
           Expanded(
             child: Column(
@@ -502,6 +519,12 @@ class _ToolApprovalDetailsDialog extends HookWidget {
                   request.targetLabel ?? request.targetPath,
                   style: typography.uiSmall.copyWith(
                     color: colors.textSecondary,
+                  ),
+                ),
+                Text(
+                  context.t(_riskLabelKey(request.risk)),
+                  style: typography.uiTiny.copyWith(
+                    color: danger ? colors.deletionBorder : colors.textMuted,
                   ),
                 ),
               ],

@@ -9,6 +9,7 @@
 //   .agents/rules/state-management.md
 //   .agents/rules/ai-calling.md
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../agent/client/trace_headers_http_client.dart'
@@ -33,65 +34,73 @@ AiHttpClientLeaseHolder _leaseHolder(Ref ref) {
   return holder;
 }
 
+/// 打开一次性模型连接：提示词助手、艺术评审等共用同一套 BYOK 配置解析。
+final promptAssistantClientOpenerProvider =
+    Provider<PromptAssistantClientOpener>((ref) {
+      final leaseHolder = _leaseHolder(ref);
+      return ({required bool vision}) async {
+        final settings = ref.read(appSettingsNotifierProvider).asData?.value;
+        if (settings == null) {
+          return const PromptAssistantOpenResult.unavailable('not_configured');
+        }
+        final allOptions = settings.aiSettings.availableModelOptionsForKind(
+          AiModelKind.chat,
+        );
+        if (allOptions.isEmpty) {
+          return const PromptAssistantOpenResult.unavailable('not_configured');
+        }
+        final options = vision
+            ? allOptions
+                  .where((option) => option.supportsImageInput)
+                  .toList(growable: false)
+            : allOptions;
+        if (options.isEmpty) {
+          return const PromptAssistantOpenResult.unavailable(
+            'no_vision_model',
+          );
+        }
+        final defaultId = settings.aiSettings.defaultOptionIdForKind(
+          AiModelKind.chat,
+        );
+        final option = options.firstWhere(
+          (item) => item.id == defaultId,
+          orElse: () => options.first,
+        );
+        final config = settings.aiSettings.findConfigById(option.providerId);
+        if (config == null || !config.isValid) {
+          return const PromptAssistantOpenResult.unavailable('not_configured');
+        }
+        final initializer = AiProviderInitializer(
+          config: config,
+          chatModel: option.model,
+          httpClient: leaseHolder.clientFor(config),
+          traceHeadersProvider: () =>
+              buildTraceSessionHeaders(sessionMode: 'prompt_assistant'),
+        );
+        try {
+          final client = await initializer.initialize();
+          return PromptAssistantOpenResult.ready(
+            PromptAssistantConnection(
+              client: client,
+              providerId: config.id,
+              modelId: option.model,
+              close: () async {
+                client.cancel();
+                initializer.dispose();
+              },
+            ),
+          );
+        } catch (error) {
+          initializer.dispose();
+          _log.error('failed to initialize prompt assistant client: $error');
+          return const PromptAssistantOpenResult.unavailable('not_configured');
+        }
+      };
+    });
+
 @riverpod
 PromptAssistantService promptAssistantService(Ref ref) {
-  final leaseHolder = _leaseHolder(ref);
   return PromptAssistantService(
-    openClient: ({required bool vision}) async {
-      final settings = ref.read(appSettingsNotifierProvider).asData?.value;
-      if (settings == null) {
-        return const PromptAssistantOpenResult.unavailable('not_configured');
-      }
-      final allOptions = settings.aiSettings.availableModelOptionsForKind(
-        AiModelKind.chat,
-      );
-      if (allOptions.isEmpty) {
-        return const PromptAssistantOpenResult.unavailable('not_configured');
-      }
-      final options = vision
-          ? allOptions
-                .where((option) => option.supportsImageInput)
-                .toList(growable: false)
-          : allOptions;
-      if (options.isEmpty) {
-        return const PromptAssistantOpenResult.unavailable('no_vision_model');
-      }
-      final defaultId = settings.aiSettings.defaultOptionIdForKind(
-        AiModelKind.chat,
-      );
-      final option = options.firstWhere(
-        (item) => item.id == defaultId,
-        orElse: () => options.first,
-      );
-      final config = settings.aiSettings.findConfigById(option.providerId);
-      if (config == null || !config.isValid) {
-        return const PromptAssistantOpenResult.unavailable('not_configured');
-      }
-      final initializer = AiProviderInitializer(
-        config: config,
-        chatModel: option.model,
-        httpClient: leaseHolder.clientFor(config),
-        traceHeadersProvider: () =>
-            buildTraceSessionHeaders(sessionMode: 'prompt_assistant'),
-      );
-      try {
-        final client = await initializer.initialize();
-        return PromptAssistantOpenResult.ready(
-          PromptAssistantConnection(
-            client: client,
-            providerId: config.id,
-            modelId: option.model,
-            close: () async {
-              client.cancel();
-              initializer.dispose();
-            },
-          ),
-        );
-      } catch (error) {
-        initializer.dispose();
-        _log.error('failed to initialize prompt assistant client: $error');
-        return const PromptAssistantOpenResult.unavailable('not_configured');
-      }
-    },
+    openClient: ref.watch(promptAssistantClientOpenerProvider),
   );
 }

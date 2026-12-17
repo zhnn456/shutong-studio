@@ -7,9 +7,11 @@
 //   .agents/rules/service-naming.md
 //   .agents/rules/file-access.md
 
+import 'package:easy_localization/easy_localization.dart';
 import 'package:path/path.dart' as p;
 import '../../database/app_database.dart' show AssetRow;
-import 'package:drift/drift.dart' show BooleanExpressionOperators;
+import 'package:drift/drift.dart' show BooleanExpressionOperators, Value;
+import '../../localization/locale_keys.dart';
 import '../../models/production/media.dart';
 import '../../models/production/video_remake.dart';
 import '../../models/production/video_shot_detection.dart';
@@ -446,7 +448,10 @@ class VideoToolOrchestrator {
               endMs: segment.end.inMilliseconds,
               videoAssetId: videoAsset.id,
               keyframeAssetId: keyframeAsset.id,
-              title: '镜头 ${index + 1}',
+              title: tr(
+                LocaleKeys.productionAutoShotTitle,
+                namedArgs: {'index': '${index + 1}'},
+              ),
             ),
           );
         } finally {
@@ -595,6 +600,17 @@ class VideoToolOrchestrator {
       final row = clip?.sceneId != null
           ? await service.shots.create(clip!.sceneId!, values: values)
           : await service.shots.createVideo(episodeId, values: values);
+      // StoryboardService.apply 不处理 adopted_asset_id，回填后直接写入采用资产。
+      if (draft.videoAssetId.isNotEmpty) {
+        await (service.db.update(service.db.productionClips)
+              ..where((t) => t.id.equals(row.id)))
+            .write(
+              ProductionClipsCompanion(
+                adoptedAssetId: Value(draft.videoAssetId),
+                updatedAt: Value(DateTime.now()),
+              ),
+            );
+      }
       created.add(row.id);
       backfilled.removeWhere((entry) => entry['draftIndex'] == draft.index);
       backfilled.add({
@@ -703,7 +719,12 @@ class VideoToolOrchestrator {
 
   String _autoShotTitle(AutoShotDraft draft) {
     final title = draft.title.trim();
-    return title.isEmpty ? '镜头 ${draft.index}' : title;
+    return title.isEmpty
+        ? tr(
+            LocaleKeys.productionAutoShotTitle,
+            namedArgs: {'index': '${draft.index}'},
+          )
+        : title;
   }
 
   /// 分段重拍：复制原视频片段为同设定的新节点，把时长收窄为所选区间并附带补充要求，
@@ -749,8 +770,14 @@ class VideoToolOrchestrator {
       ...service.shots.snapshot(copyClip),
       'prompt': prompt,
       'duration_ms': (end - start).inMilliseconds,
-      'title': '${copyClip.title} · 重拍 '
-          '${_formatSeconds(start)}-${_formatSeconds(end)}',
+      'title': tr(
+        LocaleKeys.productionRetakeTitle,
+        namedArgs: {
+          'title': copyClip.title,
+          'start': _formatSeconds(start),
+          'end': _formatSeconds(end),
+        },
+      ),
     });
     return service.requireNode(copy.id);
   }

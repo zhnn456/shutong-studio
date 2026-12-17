@@ -15,7 +15,10 @@
 import 'dart:typed_data';
 import 'dart:ui' show Rect;
 
+import 'package:easy_localization/easy_localization.dart';
+
 import '../../database/novel_content_database.dart';
+import '../../localization/locale_keys.dart';
 import '../../models/production/image_layers.dart';
 import '../../models/production/media.dart';
 import 'canvas_history.dart';
@@ -179,7 +182,12 @@ class LayerOrchestrator {
       source.canvasId,
       frame: Rect.fromLTRB(left - 16, top - 40, right + 16, bottom + 16),
       memberIds: layers.map((layer) => layer.id).toList(growable: false),
-      title: source.title.isEmpty ? '图层组' : '${source.title} · 图层',
+      title: source.title.isEmpty
+          ? tr(LocaleKeys.productionLayerGroupTitle)
+          : tr(
+              LocaleKeys.productionLayerGroupName,
+              namedArgs: {'title': source.title},
+            ),
       style: const {'groupKind': 'layers'},
     );
     final withMetadata = await service.updateNodeMetadata(group.id, (metadata) {
@@ -276,7 +284,11 @@ class LayerOrchestrator {
     return service.addImageAssetNode(
       source: group,
       assetId: asset.id,
-      title: title ?? '${group.title}_合成',
+      title: title ??
+          tr(
+            LocaleKeys.productionLayerCompositeName,
+            namedArgs: {'title': group.title},
+          ),
       history: history,
     );
   }

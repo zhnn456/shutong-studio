@@ -188,4 +188,106 @@ void main() {
     expect(await trash.trashedNodes(canvasId), isEmpty);
     expect(await trash.danglingEdges(canvasId), isEmpty);
   });
+
+  test('restoring a soft-deleted node rebuilds its edges from snapshot', () async {
+    final a = await canvas.addText(canvasId, title: 'A', content: 'a');
+    final b = await canvas.addText(canvasId, title: 'B', content: 'b');
+    final now = DateTime.now();
+    await db.canvasDao.insertEdge(
+      CanvasEdge(
+        id: 'edge-ab',
+        canvasId: canvasId,
+        sourceNodeId: a.id,
+        targetNodeId: b.id,
+        type: canvasEdgeTypeAssociation,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    await db.canvasDao.softDeleteNode(a.id);
+    expect(
+      await db.canvasDao.getEdgesByCanvas(canvasId),
+      isEmpty,
+      reason: '软删节点时端点边暂时移除',
+    );
+
+    final trash = CanvasTrashService(db);
+    final restored = await trash.restoreNode(a.id);
+    expect(restored.deletedAt, notDeletedSentinel);
+    expect(restored.metadata?.containsKey('trashEdges') ?? false, isFalse);
+    final edges = await db.canvasDao.getEdgesByCanvas(canvasId);
+    expect(edges.map((edge) => edge.id), contains('edge-ab'));
+    expect(edges.single.sourceNodeId, a.id);
+    expect(edges.single.targetNodeId, b.id);
+    expect(await trash.danglingEdges(canvasId), isEmpty);
+  });
+
+  test('edge snapshot survives restoring endpoints out of order', () async {
+    final a = await canvas.addText(canvasId, title: 'A', content: 'a');
+    final b = await canvas.addText(canvasId, title: 'B', content: 'b');
+    final now = DateTime.now();
+    await db.canvasDao.insertEdge(
+      CanvasEdge(
+        id: 'edge-ab',
+        canvasId: canvasId,
+        sourceNodeId: a.id,
+        targetNodeId: b.id,
+        type: canvasEdgeTypeAssociation,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    await db.canvasDao.softDeleteNode(a.id);
+    await db.canvasDao.softDeleteNode(b.id);
+
+    final trash = CanvasTrashService(db);
+    await trash.restoreNode(a.id);
+    expect(await db.canvasDao.getEdgesByCanvas(canvasId), isEmpty);
+    expect(
+      (await db.canvasDao.getNodeById(a.id))?.metadata?.containsKey('trashEdges'),
+      isTrue,
+      reason: '另一端未恢复时保留边快照',
+    );
+
+    await trash.restoreNode(b.id);
+    final edges = await db.canvasDao.getEdgesByCanvas(canvasId);
+    expect(edges.map((edge) => edge.id), contains('edge-ab'));
+    expect(edges.single.sourceNodeId, a.id);
+    expect(edges.single.targetNodeId, b.id);
+    expect(
+      (await db.canvasDao.getNodeById(a.id))?.metadata?.containsKey('trashEdges') ?? false,
+      isFalse,
+    );
+    expect(
+      (await db.canvasDao.getNodeById(b.id))?.metadata?.containsKey('trashEdges') ?? false,
+      isFalse,
+    );
+    expect(await trash.danglingEdges(canvasId), isEmpty);
+  });
+
+  test('restoring a soft-deleted canvas rebuilds its edges from snapshot', () async {
+    final a = await canvas.addText(canvasId, title: 'A', content: 'a');
+    final b = await canvas.addText(canvasId, title: 'B', content: 'b');
+    final now = DateTime.now();
+    await db.canvasDao.insertEdge(
+      CanvasEdge(
+        id: 'edge-canvas-ab',
+        canvasId: canvasId,
+        sourceNodeId: a.id,
+        targetNodeId: b.id,
+        type: canvasEdgeTypeAssociation,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    await db.canvasDao.softDeleteCanvas(canvasId);
+    expect(await db.canvasDao.getEdgesByCanvas(canvasId), isEmpty);
+
+    final trash = CanvasTrashService(db);
+    final restored = await trash.restoreCanvas(canvasId);
+    expect(restored.deletedAt, notDeletedSentinel);
+    final edges = await db.canvasDao.getEdgesByCanvas(canvasId);
+    expect(edges.map((edge) => edge.id), contains('edge-canvas-ab'));
+    expect(await trash.danglingEdges(canvasId), isEmpty);
+  });
 }

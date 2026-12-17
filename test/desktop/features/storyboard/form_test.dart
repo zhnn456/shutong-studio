@@ -146,7 +146,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.byType(TextField), findsNWidgets(5));
+    expect(find.byType(TextField), findsNWidgets(14));
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect((await service.getShot(shot.id))!.title, '门口的灯');

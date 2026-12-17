@@ -536,6 +536,12 @@ class NovelHomePage extends HookConsumerWidget {
             ),
           );
         }
+      } on NovelFreeLimitException catch (error) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(freeLimitMessage(context, error))),
+          );
+        }
       } catch (error, stack) {
         _log.error('Create canvas failed', error: error, stackTrace: stack);
         if (context.mounted) {

@@ -3,6 +3,7 @@
 //   lib/shared/agent/agent.dart
 //   lib/shared/services/ai/tools.dart
 
+import '../models/agent_target_pin.dart';
 import '../models/ai_nested_tool_call.dart';
 import 'message.dart' show AgentMessage;
 
@@ -89,6 +90,7 @@ class ToolExecutionContext {
     this.operationOwnerSessionId,
     this.approvalHostCallId,
     this.lifecycleObserver,
+    this.pinnedTarget,
   });
 
   /// Host-granted operation owner; model arguments cannot set this authority.
@@ -102,6 +104,15 @@ class ToolExecutionContext {
   /// Present only for a host-created nested call; never inferred from IDs.
   final String? parentToolCallId;
   final ToolLifecycleObserver? lifecycleObserver;
+
+  /// 发送时固定的项目/集/段目标；切换页面或排队消息消费都不改变它。
+  final ToolTargetPin? pinnedTarget;
+
+  /// 本次 turn 内读取过的画布节点版本（毫秒时间戳），用于拒绝过期写入。
+  final Map<String, int> canvasNodeVersions = {};
+
+  /// 本次 turn 内最近一次读取画布内容摘要，用于重复读取去重。
+  final Map<String, String> canvasDigests = {};
 }
 
 /// Cancellation owned by one composite tool, linked to the parent turn.

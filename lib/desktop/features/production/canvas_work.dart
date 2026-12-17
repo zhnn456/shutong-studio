@@ -350,6 +350,7 @@ class CanvasWorkPage extends HookConsumerWidget {
                                   child: ProductionCanvasRegion(
                                     novel: novel,
                                     episodeId: '',
+                                    focusMode: focusMode.value,
                                     locateRequest: locateRequest.value,
                                     registerFlush: (saveCanvas) =>
                                         registerCanvas(

@@ -39,6 +39,10 @@ import '../production/ffmpeg_runner.dart';
 import '../production/contact_sheet.dart' show contactSheetPositions;
 import 'providers_run_command_handler.dart';
 import '../../models/tool_permission.dart';
+import '../../models/agent_target_pin.dart';
+import '../../models/tool_receipt.dart';
+import 'cross_session_memory.dart';
+import 'canvas_write_freshness.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -66,6 +70,7 @@ import '../../models/map_agent.dart';
 import '../../models/screenplay.dart';
 import '../../models/production/settings.dart';
 import '../production/canvas_service.dart';
+import '../production/storyboard_canvas_sync.dart';
 import '../../models/screenplay_element.dart';
 import '../../models/screenplay_element_render.dart';
 import '../../models/subagent.dart';
@@ -89,6 +94,8 @@ import 'package:uuid/uuid.dart';
 import '../storyboard/edit_orchestrator.dart';
 import '../screenplay_create_orchestrator.dart';
 import '../canvas_service.dart';
+import '../canvas_operation_protocol.dart';
+import '../../models/canvas_operation.dart';
 import '../../models/agent_rule.dart';
 import '../../models/outline.dart';
 import '../../utils/random_id.dart';
@@ -163,6 +170,7 @@ part 'tools_relation.dart';
 part 'tools_canvas.dart';
 part 'tools_todo.dart';
 part 'tools_skill.dart';
+part 'tools_memory.dart';
 part 'tools_outline.dart';
 part 'tools_remove.dart';
 part 'tools_enum_validation.dart';
@@ -180,6 +188,14 @@ class _WorkingChangeCapture {
     value = value?.cover(change) ?? change;
   }
 }
+
+final Object _resourcePreviewZoneKey = Object();
+
+/// 审批/差异预览阶段的内部读取不应刷新画布节点版本快照，否则过期写检查会失效。
+bool get _isResourcePreviewRead => Zone.current[_resourcePreviewZoneKey] == true;
+
+Future<T> _previewWithoutCanvasMemo<T>(Future<T> Function() run) =>
+    runZoned(run, zoneValues: {_resourcePreviewZoneKey: true});
 
 ToolExecutionContext? get _currentToolExecutionContext =>
     Zone.current[_toolExecutionContextZoneKey] as ToolExecutionContext?;
@@ -3598,6 +3614,8 @@ typedef AiCreateLocationCallback =
 typedef SkillLoaderCallback =
     Future<AgentSkillLoadResult?> Function(String name);
 typedef SkillNamesProvider = List<String> Function();
+typedef SkillSearchCallback =
+    Future<List<Map<String, dynamic>>> Function(String query);
 typedef AiAgentSkillsCommandCallback =
     Future<Map<String, dynamic>> Function(Map<String, dynamic> command);
 typedef AiThemesCommandCallback =
@@ -3667,11 +3685,96 @@ abstract class _AiToolManagerBase {
   bool Function()? get mcpAllowed;
   Future<ProductionCanvasService> Function()? get productionStyleServiceBuilder;
 
+  /// 本轮 turn 发送时固定的目标（项目/集/段）；切页面或排队后仍以它为准。
+  ToolTargetPin? get _pinnedTarget => _currentToolExecutionContext?.pinnedTarget;
+
+  String? _nonEmptyTarget(String? value) {
+    final trimmed = value?.trim();
+    return trimmed == null || trimmed.isEmpty ? null : trimmed;
+  }
+
+  String? get _pinnedWorkId => _nonEmptyTarget(_pinnedTarget?.workId);
+  String? get _pinnedEpisodeId => _nonEmptyTarget(_pinnedTarget?.episodeId);
+  String? get _pinnedSegmentId => _nonEmptyTarget(_pinnedTarget?.segmentId);
+
+  /// 统一解析当前项目：固定目标优先，其次跨作品访问上下文/当前作品。
+  String? get _effectiveWorkId =>
+      _pinnedWorkId ?? crossWorkAccess?.currentWorkId ?? workId;
+
+  /// 统一解析当前集：固定目标优先，缺失时回退调用方显式值/当前路由。
+  String? _effectiveEpisodeId([String? explicit]) =>
+      _pinnedEpisodeId ??
+      _nonEmptyTarget(explicit) ??
+      _nonEmptyTarget(currentEpisodeId);
+
+  /// 统一解析当前段：固定目标优先，缺失时回退显式值。
+  String? _effectiveSegmentId([String? explicit]) =>
+      _pinnedSegmentId ?? _nonEmptyTarget(explicit);
+
+  /// 固定目标与显式参数/路径不一致时返回冲突错误；缺失参数可按契约回退。
+  Map<String, dynamic>? _pinnedTargetMismatch({
+    String? workId,
+    String? episodeId,
+    String? segmentId,
+    required String path,
+    required String operation,
+  }) {
+    final pinnedWork = _pinnedWorkId;
+    if (pinnedWork != null &&
+        workId != null &&
+        workId.isNotEmpty &&
+        workId != pinnedWork) {
+      return _pinnedTargetError(
+        path: path,
+        operation: operation,
+        message: 'Target work "$workId" does not match pinned work "$pinnedWork".',
+      );
+    }
+    final pinnedEpisode = _pinnedEpisodeId;
+    if (pinnedEpisode != null &&
+        episodeId != null &&
+        episodeId.isNotEmpty &&
+        episodeId != pinnedEpisode) {
+      return _pinnedTargetError(
+        path: path,
+        operation: operation,
+        message:
+            'Target episode "$episodeId" does not match pinned episode "$pinnedEpisode".',
+      );
+    }
+    final pinnedSegment = _pinnedSegmentId;
+    if (pinnedSegment != null &&
+        segmentId != null &&
+        segmentId.isNotEmpty &&
+        segmentId != pinnedSegment) {
+      return _pinnedTargetError(
+        path: path,
+        operation: operation,
+        message:
+            'Target segment "$segmentId" does not match pinned segment "$pinnedSegment".',
+      );
+    }
+    return null;
+  }
+
+  Map<String, dynamic> _pinnedTargetError({
+    required String path,
+    required String operation,
+    required String message,
+  }) => {
+    'ok': false,
+    'error': message,
+    'error_code': ToolErrorCode.conflict.name,
+    'path': path,
+    'operation': operation,
+  };
+
   /// 画布工具放行。
   /// Feature 未授权时的通用升级引导入口。
 
   SkillLoaderCallback? get skillLoader;
   SkillNamesProvider? get skillNamesProvider;
+  SkillSearchCallback? get skillSearcher;
   SuggestNextActionCallback? get suggestNextActionCallback;
   AiRunNotifyCallback? get notifyCallback;
 
@@ -3892,6 +3995,9 @@ const List<AiToolDefinition> aiToolCatalog = [
   ),
   AiToolDefinition(name: 'TodoWrite', group: AiToolGroup.todo),
   AiToolDefinition(name: 'AgentSkill', group: AiToolGroup.skill),
+  AiToolDefinition(name: canvasBatchToolName, group: AiToolGroup.edit),
+  AiToolDefinition(name: storyboardCanvasToolName, group: AiToolGroup.edit),
+  AiToolDefinition(name: memorySearchToolName, group: AiToolGroup.search),
 ];
 
 List<String> defaultAgentToolNames() => aiToolCatalog
@@ -3936,7 +4042,9 @@ class AiToolManager extends _AiToolManagerBase
         _AiToolManagerCreateMixin,
         _AiToolManagerRemoveMixin,
         _AiToolManagerTodoMixin,
-        _AiToolManagerSuggestNextActionMixin
+        _AiToolManagerSuggestNextActionMixin,
+        _AiToolManagerStoryboardSyncMixin,
+        _AiToolManagerMemoryMixin
     implements AgentToolDispatcher, McpRunCommandHost {
   AiToolManager(
     this._primaryContentService, {
@@ -3958,6 +4066,7 @@ class AiToolManager extends _AiToolManagerBase
     this.suggestNextActionCallback,
     this.skillLoader,
     this.skillNamesProvider,
+    this.skillSearcher,
     this.agentSkillsCommandCallback,
     this.themesCommandCallback,
     this.subagentsCommandCallback,
@@ -4048,6 +4157,8 @@ class AiToolManager extends _AiToolManagerBase
   SkillLoaderCallback? skillLoader;
   @override
   SkillNamesProvider? skillNamesProvider;
+  @override
+  SkillSearchCallback? skillSearcher;
   @override
   final AiAgentSkillsCommandCallback? agentSkillsCommandCallback;
   @override
@@ -4273,7 +4384,7 @@ class AiToolManager extends _AiToolManagerBase
           final parsed = parseAiToolPath(path);
           if (parsed._resource?.schema.isSingleton == true &&
               !parsed.hasField) {
-            return _previewWrite(input);
+            return _previewWithoutCanvasMemo(() => _previewWrite(input));
           }
           final fields = _parseMapArgument(input['fields']) ?? const {};
           return (
@@ -4305,7 +4416,7 @@ class AiToolManager extends _AiToolManagerBase
       (input, callId) => _runMutationTool(
         toolName: 'Write',
         input: input,
-        previewDiff: () => _previewWrite(input),
+        previewDiff: () => _previewWithoutCanvasMemo(() => _previewWrite(input)),
         run: () => _handleCrossWorkMutation(
           toolName: 'Write',
           input: input,
@@ -4340,7 +4451,7 @@ class AiToolManager extends _AiToolManagerBase
       (input, callId) => _runMutationTool(
         toolName: 'Edit',
         input: input,
-        previewDiff: () => _previewEdit(input),
+        previewDiff: () => _previewWithoutCanvasMemo(() => _previewEdit(input)),
         run: () => _handleCrossWorkMutation(
           toolName: 'Edit',
           input: input,
@@ -4430,7 +4541,7 @@ class AiToolManager extends _AiToolManagerBase
     );
 
     // Register AgentSkill tool
-    if (skillLoader != null) {
+    if (skillLoader != null || skillSearcher != null) {
       _registerDispatch(
         skillToolName,
         AiToolGroup.skill,
@@ -4441,11 +4552,48 @@ class AiToolManager extends _AiToolManagerBase
             input,
             skillLoader,
             availableNames: skillNamesProvider?.call() ?? const <String>[],
+            skillSearcher: skillSearcher,
           ),
           ref: callId,
         ),
       );
     }
+
+    // 批量画布操作：批量连线/删线/移位，返回统一回执。
+    _registerDispatch(
+      canvasBatchToolName,
+      AiToolGroup.edit,
+      (input, callId) => _runToolObserved(
+        toolName: canvasBatchToolName,
+        input: input,
+        run: () => _canvasBatch(input),
+        ref: callId,
+      ),
+    );
+
+    // 短剧分镜与生产画布双向协同。
+    _registerDispatch(
+      storyboardCanvasToolName,
+      AiToolGroup.edit,
+      (input, callId) => _runToolObserved(
+        toolName: storyboardCanvasToolName,
+        input: input,
+        run: () => _storyboardCanvasTool(input),
+        ref: callId,
+      ),
+    );
+
+    // 跨会话记忆检索（只读）。
+    _registerDispatch(
+      memorySearchToolName,
+      AiToolGroup.search,
+      (input, callId) => _runToolObserved(
+        toolName: memorySearchToolName,
+        input: input,
+        run: () => _searchCrossSessionMemoryTool(input),
+        ref: callId,
+      ),
+    );
   }
 
   /// Runs a read-only tool while emitting lifecycle events so the UI can
@@ -4916,7 +5064,7 @@ class AiToolManager extends _AiToolManagerBase
         inputSchema: _stopAgentInputSchema,
       ),
     ];
-    if (skillLoader != null) {
+    if (skillLoader != null || skillSearcher != null) {
       defs.add(
         ToolDef(
           name: skillToolName,
@@ -4926,6 +5074,30 @@ class AiToolManager extends _AiToolManagerBase
         ),
       );
     }
+    defs.add(
+      ToolDef(
+        name: canvasBatchToolName,
+        outputSchema: _builtinToolOutputSchema(canvasBatchToolName),
+        description: _canvasBatchToolDescription,
+        inputSchema: _canvasBatchToolInputSchema,
+      ),
+    );
+    defs.add(
+      ToolDef(
+        name: storyboardCanvasToolName,
+        outputSchema: _builtinToolOutputSchema(storyboardCanvasToolName),
+        description: _storyboardCanvasToolDescription,
+        inputSchema: _storyboardCanvasToolInputSchema,
+      ),
+    );
+    defs.add(
+      ToolDef(
+        name: memorySearchToolName,
+        outputSchema: _builtinToolOutputSchema(memorySearchToolName),
+        description: _memorySearchToolDescription,
+        inputSchema: _memorySearchToolInputSchema,
+      ),
+    );
     // 宿主未提供导航能力，或用户在设置里关闭建议时，工具连 schema 都不下发。
     if (suggestNextActionCallback != null) {
       defs.add(

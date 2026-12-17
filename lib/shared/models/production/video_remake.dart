@@ -180,24 +180,28 @@ VideoRemakeDraft buildVideoRemakeDraft({
   }
 
   final assignments = <VideoRemakeReferenceRole, List<String>>{};
+  final genericReferences = <String>[];
   final used = <String>{};
   var usable = 0;
   for (final reference in references) {
-    final role = reference.resolvedRole;
-    if (role == null) {
-      warnings.add('unassigned_reference:${reference.name}');
-      continue;
-    }
     if (model.maxReferenceImages > 0 && usable >= model.maxReferenceImages) {
       warnings.add('reference_image_limit:${reference.name}');
       continue;
     }
-    final bucket = assignments[role] ??= [];
-    if (!bucket.contains(reference.name)) bucket.add(reference.name);
+    final role = reference.resolvedRole;
+    if (role == null) {
+      warnings.add('unassigned_reference:${reference.name}');
+      if (!genericReferences.contains(reference.name)) {
+        genericReferences.add(reference.name);
+      }
+    } else {
+      final bucket = assignments[role] ??= [];
+      if (!bucket.contains(reference.name)) bucket.add(reference.name);
+    }
     used.add(reference.assetId);
     usable++;
   }
-  if (assignments.isEmpty) {
+  if (references.isNotEmpty && assignments.isEmpty) {
     warnings.add('no_role_assigned_references');
   }
 
@@ -206,16 +210,17 @@ VideoRemakeDraft buildVideoRemakeDraft({
   switch (preset) {
     case VideoRemakePreset.remake:
       prompt.writeln('以参考视频的动作、机位与切点为准进行复刻。');
-      _writeAssignments(prompt, assignments);
       break;
     case VideoRemakePreset.elementReplace:
       prompt.writeln('保留参考视频的动作、镜头节奏与构图，替换以下元素：');
-      _writeAssignments(prompt, assignments);
       break;
     case VideoRemakePreset.styleTransfer:
       prompt.writeln('保留参考视频的动作与构图，画风与质感参考以下素材：');
-      _writeAssignments(prompt, assignments);
       break;
+  }
+  _writeAssignments(prompt, assignments);
+  if (genericReferences.isNotEmpty) {
+    prompt.writeln('参考图：${genericReferences.join('、')}');
   }
   if (sortedCues.isNotEmpty) {
     final parts = <String>[];
@@ -232,9 +237,6 @@ VideoRemakeDraft buildVideoRemakeDraft({
       );
     }
     prompt.writeln('分镜节奏：${parts.join('；')}。');
-  }
-  if (warnings.isNotEmpty) {
-    prompt.writeln('注意：${warnings.join('；')}');
   }
 
   final duration = _pickDuration(

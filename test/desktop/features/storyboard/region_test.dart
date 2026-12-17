@@ -26,6 +26,7 @@ import 'package:reveric/shared/services/screenplay_service.dart';
 import 'package:reveric/shared/services/storyboard/service.dart';
 import 'package:reveric/shared/services/working_overlay.dart';
 import 'package:reveric/shared/theme/theme.dart';
+import 'package:reveric/shared/utils/storage_paths.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -33,6 +34,14 @@ void main() {
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await EasyLocalization.ensureInitialized();
+    // 统计/同步读取媒体库会解析应用目录，先把路径指到临时目录再渲染。
+    final supportRoot = await Directory.systemTemp.createTemp('region-test-');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          (_) async => supportRoot.path,
+        );
+    await RevericPaths.initialize();
     for (final family in ['Roboto', 'Georgia', 'Menlo', 'Ahem']) {
       await (FontLoader(family)
             ..addFont(rootBundle.load('assets/fonts/LXGWWenKai-Regular.ttf')))

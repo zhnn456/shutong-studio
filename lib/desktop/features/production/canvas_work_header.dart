@@ -25,6 +25,8 @@ import '../../../shared/localization/app_localization.dart';
 import '../../../shared/localization/locale_keys.dart';
 import '../../../shared/providers/novel_providers.dart';
 import '../../../shared/services/novel_actions.dart';
+import 'storyboard_sync_button.dart';
+import 'episode_package_export.dart';
 import '../../../shared/theme/theme.dart';
 import '../../widgets/desktop_window_frame.dart';
 import 'history_region.dart';
@@ -296,6 +298,14 @@ class CanvasWorkHeader extends HookConsumerWidget {
                           ),
                           const SizedBox(width: RevericSpacing.xs),
                         ],
+                        ProductionStoryboardSyncButton(
+                          service: service,
+                          canvasId: ProductionHistoryScope.of(context).canvas.id,
+                        ),
+                        ProductionEpisodeExportButton(
+                          service: service,
+                          canvasId: ProductionHistoryScope.of(context).canvas.id,
+                        ),
                         Flexible(
                           child: ProductionScreenplayStyle(service: service),
                         ),

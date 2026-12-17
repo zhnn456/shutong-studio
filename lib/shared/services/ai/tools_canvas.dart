@@ -14,6 +14,32 @@ const String canvasEdgesSegment = 'edges';
 const String canvasLayoutField = 'layout';
 const String canvasOpenField = 'open';
 
+const String canvasBatchToolName = 'CanvasBatch';
+
+const String _canvasBatchToolDescription = '''
+一次调用批量操作同一张画布：connect 批量连线、disconnect 批量删线、move 批量移位。传入 canvas 名称、action 与 ops 数组；重复或已存在的连线会跳过，节点缺失/操作失败会进入 failed 而不是中断整批。返回统一回执（changed/skipped/failed 摘要），适合替代逐条调用 Write/Remove。''';
+
+const Map<String, dynamic> _canvasBatchToolInputSchema = {
+  'type': 'object',
+  'properties': {
+    'canvas': {'type': 'string', 'description': '画布名称（路径 canvas/{name} 中的 name）。'},
+    'action': {
+      'type': 'string',
+      'enum': ['connect', 'disconnect', 'move'],
+      'description': '批量操作类型。',
+    },
+    'ops': {
+      'type': 'array',
+      'maxItems': 500,
+      'items': {'type': 'object'},
+      'description':
+          'connect: {source_node_id,target_node_id,type?,label?}；disconnect: {edge_id} 或 {source_node_id,target_node_id}；move: {node_id,x,y}。',
+    },
+  },
+  'required': ['canvas', 'action', 'ops'],
+  'additionalProperties': false,
+};
+
 /// 画布页演一步的等待上限。正常一步(镜头 + 揭示)不到 1.3 秒,超过说明 UI 卡住了。
 const Duration _canvasPacingTimeout = Duration(milliseconds: 1500);
 
@@ -112,6 +138,78 @@ Map<String, dynamic> _canvasEdgeToJson(
 // ---- Mixin ----
 
 mixin _AiToolManagerCanvasMixin on _AiToolManagerBase {
+  final Map<String, int> _fallbackCanvasNodeVersions = {};
+  final Map<String, String> _fallbackCanvasDigests = {};
+
+  Map<String, int> get _canvasNodeVersions =>
+      _currentToolExecutionContext?.canvasNodeVersions ??
+      _fallbackCanvasNodeVersions;
+  Map<String, String> get _canvasDigests =>
+      _currentToolExecutionContext?.canvasDigests ?? _fallbackCanvasDigests;
+
+  void _rememberCanvasNodes(Iterable<CanvasNode> nodes) {
+    for (final node in nodes) {
+      _canvasNodeVersions[node.id] = node.updatedAt.millisecondsSinceEpoch;
+    }
+  }
+
+  String _canvasSnapshotDigest(
+    List<CanvasNode> nodes,
+    List<CanvasEdge> edges,
+  ) {
+    final nodeParts = [
+      for (final node in nodes)
+        '${node.id}@${node.updatedAt.microsecondsSinceEpoch}'
+            ':${node.x},${node.y}:${node.title}:${node.content}',
+    ]..sort();
+    final edgeParts = [
+      for (final edge in edges)
+        '${edge.id}@${edge.sourceNodeId}>${edge.targetNodeId}:${edge.type}'
+            ':${edge.label ?? ''}',
+    ]..sort();
+    return '${nodeParts.join('|')}#${edgeParts.join('|')}';
+  }
+
+  /// 过期写入校验：拒绝覆盖上次读取之后被用户/其他工具修改过的节点。
+  Map<String, dynamic>? _checkCanvasFreshness({
+    required CanvasEntry canvas,
+    required CanvasNode node,
+    required String operation,
+    Map<String, dynamic> fields = const {},
+  }) {
+    final result = CanvasWriteFreshness.check(
+      seenVersion: _canvasNodeVersions[node.id],
+      baseVersion: fields['base_version'],
+      currentVersion: node.updatedAt.millisecondsSinceEpoch,
+    );
+    if (result == CanvasFreshnessResult.fresh ||
+        result == CanvasFreshnessResult.noSnapshot) {
+      return null;
+    }
+    final path = _canvasChildPath(canvas.name, canvasNodesSegment, node.id);
+    final message =
+        CanvasWriteFreshness.messageFor(
+          result,
+          nodeId: node.id,
+          canvasName: canvas.name,
+        ) ??
+        'Canvas node changed since it was read.';
+    final error = _canvasError(
+      path: path,
+      errorCode: ToolErrorCode.conflict,
+      message: message,
+      operation: operation,
+      hint:
+          'Canvas changed after it was read. Re-read $path for the latest version and retry.',
+    );
+    return attachFailureReceipt(
+      {'stale_write': true, ...error},
+      action: 'canvas.$operation',
+      target: path,
+      hint: 'Refresh $path before retrying.',
+    );
+  }
+
   /// 广播一次画布操作,供画布 UI 跟随镜头与显示状态条。
   ///
   /// 只在写库成功后调用:失败的操作不该让镜头飞过去。读取(scan)也会上报,画布页
@@ -255,7 +353,8 @@ mixin _AiToolManagerCanvasMixin on _AiToolManagerBase {
     final entry = canvas!;
     final id = target.ids[target.schema.itemToken];
 
-    switch ((tool, target.schema.segment, operation.target)) {
+    Future<Map<String, dynamic>> run() async {
+      switch ((tool, target.schema.segment, operation.target)) {
       case (_ResourceTool.read, 'canvas', _ResourceTargetKind.resource):
         return _readCanvasResource(entry);
       case (_ResourceTool.read, 'canvas', _ResourceTargetKind.field):
@@ -329,11 +428,180 @@ mixin _AiToolManagerCanvasMixin on _AiToolManagerBase {
         _ResourceTargetKind.resource,
       ):
         return _removeCanvasEdge(entry, id!, force: force);
-      default:
-        throw StateError(
-          'Unbound canvas operation: ${target.schema.segment} ${operation.key}',
-        );
+        default:
+          throw StateError(
+            'Unbound canvas operation: ${target.schema.segment} ${operation.key}',
+          );
+      }
     }
+
+    if (tool == _ResourceTool.read) {
+      return run();
+    }
+    return _withCanvasLease(entry, tool.name, run);
+  }
+
+  CanvasOperationProtocol get _canvasOperations =>
+      CanvasOperationProtocol(_contentService.database);
+
+  String get _canvasActorId => 'ai:${sessionId ?? 'anonymous'}';
+
+  int _canvasMutationSeq = 0;
+
+  /// 每次工具调用一个 mutationId；Agent 同一 callId 重放时去重，不会重复写入。
+  String _canvasMutationId(String tag) {
+    final callId = _activeRunCallId;
+    if (callId != null && callId.isNotEmpty) {
+      return 'ai:$tag:$callId';
+    }
+    _canvasMutationSeq += 1;
+    return 'ai:$tag:${DateTime.now().microsecondsSinceEpoch}:$_canvasMutationSeq';
+  }
+
+  /// 写操作持编辑租约：其他会话正在编辑这面画布时直接冲突，不静默覆盖。
+  /// 若外层 Agent turn 已以同一 owner 持租约，只续租不提前释放，避免嵌套调用解锁。
+  Future<Map<String, dynamic>> _withCanvasLease(
+    CanvasEntry canvas,
+    String operation,
+    Future<Map<String, dynamic>> Function() action,
+  ) async {
+    final operations = _canvasOperations;
+    final actor = _canvasActorId;
+    try {
+      await operations.recoverPending();
+    } catch (_) {}
+    var nestedLease = false;
+    try {
+      final active = await operations.activeLease(canvas.id);
+      nestedLease = active != null && active.ownerId == actor;
+      await operations.acquireLease(canvas.id, actor);
+    } on CanvasOperationException catch (error) {
+      if (error.code == 'source_missing') {
+        return action();
+      }
+      return _canvasError(
+        path: _canvasResourcePath(canvas.name),
+        errorCode: ToolErrorCode.conflict,
+        message: error.message,
+        operation: operation,
+        hint:
+            'Canvas is being edited by another session. Wait for the lease to expire or retry.',
+      );
+    }
+    try {
+      return await action();
+    } finally {
+      if (!nestedLease) {
+        try {
+          await operations.releaseLease(canvas.id, actor);
+        } catch (_) {}
+      }
+    }
+  }
+
+  /// 以当前 Agent 会话 owner 身份在整轮 turn 期间持有画布租约；无画布或冲突时返回 null。
+  Future<String?> acquireTurnCanvasLease({String? episodeId}) async {
+    final builder = productionStyleServiceBuilder;
+    if (builder == null) {
+      return null;
+    }
+    try {
+      final service = await builder();
+      final db = service.db;
+      String? canvasId;
+      final targetEpisode = (episodeId ?? '').trim();
+      if (targetEpisode.isEmpty) {
+        final rows = await (db.select(
+          db.canvases,
+        )..where((t) => t.kind.equals(canvasKindProduction))).get();
+        final active =
+            rows.where((t) => t.deletedAt == notDeletedSentinel).toList()
+              ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+        canvasId = active.firstOrNull?.id;
+      } else {
+        final episode = await db.screenplayDao.getEpisode(targetEpisode);
+        final linked = episode?.canvasId;
+        if (linked != null && linked.isNotEmpty) {
+          final canvas = await db.canvasDao.getCanvasById(linked);
+          if (canvas != null) {
+            canvasId = canvas.id;
+          }
+        }
+      }
+      if (canvasId == null) {
+        return null;
+      }
+      final protocol = CanvasOperationProtocol(db);
+      await protocol.acquireLease(canvasId, _canvasActorId);
+      return canvasId;
+    } on CanvasOperationException catch (error) {
+      _log.info(
+        'canvas turn lease not acquired code=${error.code}',
+      );
+      return null;
+    } catch (error, stackTrace) {
+      _log.error(
+        'canvas turn lease acquisition failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return null;
+    }
+  }
+
+  Future<void> releaseTurnCanvasLease(String canvasId) async {
+    try {
+      final service = await productionStyleServiceBuilder?.call();
+      if (service == null) {
+        return;
+      }
+      await CanvasOperationProtocol(
+        service.db,
+      ).releaseLease(canvasId, _canvasActorId);
+    } catch (error, stackTrace) {
+      _log.error(
+        'canvas turn lease release failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  Map<String, dynamic> _canvasOperationError(
+    CanvasOperationException error, {
+    required String path,
+    required String operation,
+  }) {
+    if (error.code == 'stale_write' || error.code == 'mutation_conflict') {
+      final errorCode = ToolErrorCode.conflict;
+      return attachFailureReceipt(
+        {
+          'stale_write': true,
+          ..._canvasError(
+            path: path,
+            errorCode: errorCode,
+            message: error.message,
+            operation: operation,
+            hint:
+                'Canvas changed after it was read. Re-read $path for the latest version and retry.',
+          ),
+        },
+        action: 'canvas.$operation',
+        target: path,
+        hint: 'Refresh $path before retrying.',
+      );
+    }
+    return _canvasError(
+      path: path,
+      errorCode: switch (error.code) {
+        'source_missing' => ToolErrorCode.not_found,
+        'lease_conflict' => ToolErrorCode.conflict,
+        'delete_protected' => ToolErrorCode.failed_precondition,
+        _ => ToolErrorCode.internal,
+      },
+      message: error.message,
+      operation: operation,
+    );
   }
 
   Future<Map<String, dynamic>> _readCanvasCollection() async {
@@ -355,6 +623,10 @@ mixin _AiToolManagerCanvasMixin on _AiToolManagerBase {
 
   Future<Map<String, dynamic>> _readCanvasResource(CanvasEntry canvas) async {
     final snapshot = await _canvasSnapshot(canvas.id);
+    _rememberCanvasNodes(snapshot.nodes);
+    final digest = _canvasSnapshotDigest(snapshot.nodes, snapshot.edges);
+    final unchanged = _canvasDigests[canvas.id] == digest;
+    _canvasDigests[canvas.id] = digest;
     await _reportCanvasActivity(canvas.id, CanvasAiActivityKind.scan);
     return {
       'path': _canvasResourcePath(canvas.name),
@@ -363,6 +635,10 @@ mixin _AiToolManagerCanvasMixin on _AiToolManagerBase {
       'description': canvas.description,
       'node_count': snapshot.nodes.length,
       'edge_count': snapshot.edges.length,
+      'digest': digest,
+      if (unchanged) 'unchanged': true,
+      if (unchanged)
+        'hint': 'Canvas unchanged since the previous read in this turn; reuse the listing you already have.',
     };
   }
 
@@ -403,6 +679,7 @@ mixin _AiToolManagerCanvasMixin on _AiToolManagerBase {
     CanvasEntry canvas,
   ) async {
     final snapshot = await _canvasSnapshot(canvas.id);
+    _rememberCanvasNodes(snapshot.nodes);
     await _reportCanvasActivity(canvas.id, CanvasAiActivityKind.scan);
     return {
       'type': 'listing',
@@ -443,6 +720,9 @@ mixin _AiToolManagerCanvasMixin on _AiToolManagerBase {
     final node = await _loadCanvasNode(canvas.id, nodeId);
     if (node == null) {
       return _canvasNodeNotFound(canvas.name, nodeId, 'read');
+    }
+    if (!_isResourcePreviewRead) {
+      _rememberCanvasNodes([node]);
     }
     final path = _canvasChildPath(canvas.name, canvasNodesSegment, nodeId);
     final json = _canvasNodeToJson(node, path: path, includeContent: true);
@@ -819,6 +1099,13 @@ mixin _AiToolManagerCanvasMixin on _AiToolManagerBase {
     if (node == null) {
       return _canvasNodeNotFound(canvas.name, nodeId, 'write');
     }
+    final stale = _checkCanvasFreshness(
+      canvas: canvas,
+      node: node,
+      operation: 'write',
+      fields: fields,
+    );
+    if (stale != null) return stale;
 
     final targetError = _validateTargetRequirements(
       parsed,
@@ -861,23 +1148,78 @@ mixin _AiToolManagerCanvasMixin on _AiToolManagerBase {
           updated.add(hasGrid ? 'col/row' : 'x/y');
         }
       }
-      await _contentService.canvasService.updateNode(
-        nodeId: nodeId,
-        type: fields['type'] as String?,
-        refType: fields.containsKey('ref_type')
-            ? Value(fields['ref_type'] as String?)
-            : const Value.absent(),
-        refId: fields.containsKey('ref_id')
-            ? Value(fields['ref_id'] as String?)
-            : const Value.absent(),
-        title: hasTitle ? fields['title'] as String : null,
-        content: hasContent ? fields['content'] as String : null,
-        style: fields.containsKey('color')
-            ? canvasStyleWithColor(node.style, color)
-            : null,
-        x: hasGrid || hasExplicit ? movedTo.dx : null,
-        y: hasGrid || hasExplicit ? movedTo.dy : null,
-      );
+      final refOrTypeChanged =
+          (fields.containsKey('type') && fields['type'] != node.type) ||
+          (fields.containsKey('ref_type') &&
+              fields['ref_type'] != node.refType) ||
+          (fields.containsKey('ref_id') && fields['ref_id'] != node.refId);
+      if (refOrTypeChanged) {
+        await _contentService.canvasService.updateNode(
+          nodeId: nodeId,
+          type: fields['type'] as String?,
+          refType: fields.containsKey('ref_type')
+              ? Value(fields['ref_type'] as String?)
+              : const Value.absent(),
+          refId: fields.containsKey('ref_id')
+              ? Value(fields['ref_id'] as String?)
+              : const Value.absent(),
+          title: null,
+          content: null,
+          style: null,
+          x: null,
+          y: null,
+        );
+      }
+      final nextStyle = fields.containsKey('color')
+          ? canvasStyleWithColor(node.style, color)
+          : null;
+      final operations = <CanvasFieldOperation>[
+        if (hasTitle && fields['title'] != node.title)
+          CanvasFieldOperation(
+            entityId: nodeId,
+            field: 'title',
+            before: node.title,
+            after: fields['title'],
+          ),
+        if (hasContent && fields['content'] != node.content)
+          CanvasFieldOperation(
+            entityId: nodeId,
+            field: 'content',
+            before: node.content,
+            after: fields['content'],
+          ),
+        if (fields.containsKey('color') && nextStyle != node.style)
+          CanvasFieldOperation(
+            entityId: nodeId,
+            field: 'style',
+            before: node.style,
+            after: nextStyle,
+          ),
+        if ((hasGrid || hasExplicit) && movedTo.dx != node.x)
+          CanvasFieldOperation(
+            entityId: nodeId,
+            field: 'x',
+            before: node.x,
+            after: movedTo.dx,
+          ),
+        if ((hasGrid || hasExplicit) && movedTo.dy != node.y)
+          CanvasFieldOperation(
+            entityId: nodeId,
+            field: 'y',
+            before: node.y,
+            after: movedTo.dy,
+          ),
+      ];
+      if (operations.isNotEmpty) {
+        await _canvasOperations.save(
+          CanvasOperationBatch(
+            canvasId: canvas.id,
+            mutationId: _canvasMutationId('write:$nodeId'),
+            actorId: _canvasActorId,
+            operations: operations,
+          ),
+        );
+      }
       updated.addAll([
         for (final field in [
           'type',
@@ -900,6 +1242,8 @@ mixin _AiToolManagerCanvasMixin on _AiToolManagerBase {
               })
             field,
       ]);
+    } on CanvasOperationException catch (e) {
+      return _canvasOperationError(e, path: path, operation: 'write');
     } on CanvasServiceException catch (e) {
       return _canvasError(
         path: path,
@@ -909,13 +1253,21 @@ mixin _AiToolManagerCanvasMixin on _AiToolManagerBase {
       );
     }
 
+    _canvasNodeVersions.remove(nodeId);
     await _reportCanvasActivity(
       canvas.id,
       CanvasAiActivityKind.update_node,
       focusNodeIds: [nodeId],
     );
+    final receipt = ToolReceipt(
+      action: 'canvas.write',
+      status: ToolReceiptStatus.ok,
+      target: path,
+      changed: updated,
+      message: updated.isEmpty ? 'No fields changed.' : 'Updated ${updated.join(', ')}.',
+    );
     final (col, row) = canvasGridCellOf(movedTo);
-    return {
+    return receipt.attachTo({
       'ok': true,
       'path': path,
       'updated': updated.isNotEmpty,
@@ -927,7 +1279,7 @@ mixin _AiToolManagerCanvasMixin on _AiToolManagerBase {
         'row': row,
         'adjusted': adjusted,
       },
-    };
+    });
   }
 
   // ---- Edit ----
@@ -964,6 +1316,12 @@ mixin _AiToolManagerCanvasMixin on _AiToolManagerBase {
     if (node == null) {
       return _canvasNodeNotFound(entry.name, nodeId, 'edit');
     }
+    final stale = _checkCanvasFreshness(
+      canvas: entry,
+      node: node,
+      operation: 'edit',
+    );
+    if (stale != null) return stale;
     final path =
         '${_canvasChildPath(entry.name, canvasNodesSegment, nodeId)}'
         '/content';
@@ -994,11 +1352,27 @@ mixin _AiToolManagerCanvasMixin on _AiToolManagerBase {
       );
     }
 
+    final nextContent = replaced.value ?? newText;
     try {
-      await _contentService.canvasService.updateNodeContent(
-        nodeId: nodeId,
-        content: replaced.value ?? newText,
-      );
+      if (replaced.changed) {
+        await _canvasOperations.save(
+          CanvasOperationBatch(
+            canvasId: entry.id,
+            mutationId: _canvasMutationId('edit:$nodeId'),
+            actorId: _canvasActorId,
+            operations: [
+              CanvasFieldOperation(
+                entityId: nodeId,
+                field: 'content',
+                before: node.content,
+                after: nextContent,
+              ),
+            ],
+          ),
+        );
+      }
+    } on CanvasOperationException catch (e) {
+      return _canvasOperationError(e, path: path, operation: 'edit');
     } on CanvasServiceException catch (e) {
       return _canvasError(
         path: path,
@@ -1007,17 +1381,24 @@ mixin _AiToolManagerCanvasMixin on _AiToolManagerBase {
         operation: 'edit',
       );
     }
+    _canvasNodeVersions.remove(nodeId);
     await _reportCanvasActivity(
       entry.id,
       CanvasAiActivityKind.update_node,
       focusNodeIds: [nodeId],
     );
-    return {
+    return ToolReceipt(
+      action: 'canvas.edit',
+      status: ToolReceiptStatus.ok,
+      target: path,
+      changed: replaced.changed ? [path] : const [],
+      message: 'Replaced ${replaced.matchCount} match(es).',
+    ).attachTo({
       'ok': true,
       'path': path,
       'edited': replaced.changed,
       'match_count': replaced.matchCount,
-    };
+    });
   }
 
   // ---- Remove ----
@@ -1034,6 +1415,27 @@ mixin _AiToolManagerCanvasMixin on _AiToolManagerBase {
           ? {'ok': true, 'path': path, 'removed': true, 'missing': true}
           : _canvasNodeNotFound(canvas.name, nodeId, 'remove');
     }
+    final stale = _checkCanvasFreshness(
+      canvas: canvas,
+      node: node,
+      operation: 'remove',
+    );
+    if (stale != null) return stale;
+    if (node.metadata?['locked'] == true && !force) {
+      return attachFailureReceipt(
+        _canvasError(
+          path: path,
+          errorCode: ToolErrorCode.conflict,
+          message: 'Node $nodeId is locked; pass force=true to remove it.',
+          operation: 'remove',
+          hint:
+              'Unlock the node or call Remove again with force=true after confirmation.',
+        ),
+        action: 'canvas.remove',
+        target: path,
+        hint: 'Unlock the node or confirm removal with force=true.',
+      );
+    }
     try {
       await _contentService.canvasService.softDeleteNode(nodeId);
     } on CanvasServiceException catch (e) {
@@ -1044,8 +1446,14 @@ mixin _AiToolManagerCanvasMixin on _AiToolManagerBase {
         operation: 'remove',
       );
     }
+    _canvasNodeVersions.remove(nodeId);
     await _reportCanvasActivity(canvas.id, CanvasAiActivityKind.remove_node);
-    return {'ok': true, 'path': path, 'removed': true};
+    return ToolReceipt(
+      action: 'canvas.remove',
+      status: ToolReceiptStatus.ok,
+      target: path,
+      changed: [nodeId],
+    ).attachTo({'ok': true, 'path': path, 'removed': true});
   }
 
   Future<Map<String, dynamic>> _removeCanvasEdge(
@@ -1072,6 +1480,230 @@ mixin _AiToolManagerCanvasMixin on _AiToolManagerBase {
       );
     }
     await _reportCanvasActivity(canvas.id, CanvasAiActivityKind.remove_edge);
-    return {'ok': true, 'path': path, 'removed': true};
+    return ToolReceipt(
+      action: 'canvas.remove_edge',
+      status: ToolReceiptStatus.ok,
+      target: path,
+      changed: [edgeId],
+    ).attachTo({'ok': true, 'path': path, 'removed': true});
   }
+
+  /// 批量连线/删线/移位：单次调用完成一批操作并返回统一回执。
+  Future<Map<String, dynamic>> _canvasBatch(Map<String, dynamic> input) async {
+    final canvasName = (input['canvas'] as String? ?? '').trim();
+    final action = (input['action'] as String? ?? '').trim();
+    final rawOps = input['ops'];
+    const allowedActions = {'connect', 'disconnect', 'move'};
+    if (canvasName.isEmpty ||
+        !allowedActions.contains(action) ||
+        rawOps is! List ||
+        rawOps.isEmpty) {
+      return {
+        'ok': false,
+        'error':
+            'canvas, action (connect|disconnect|move) and a non-empty ops array are required.',
+        'error_code': ToolErrorCode.invalid_argument.name,
+      };
+    }
+    if (rawOps.length > 500) {
+      return {
+        'ok': false,
+        'error': 'Too many operations in one batch (max 500).',
+        'error_code': ToolErrorCode.resource_exhausted.name,
+      };
+    }
+    final (canvas, error) = await _resolveCanvasByName(canvasName, 'write');
+    if (error != null) return error;
+    final entry = canvas!;
+    final snapshot = await _canvasSnapshot(entry.id);
+    final nodes = {for (final node in snapshot.nodes) node.id: node};
+    final edges = [
+      for (final edge in snapshot.edges)
+        (
+          id: edge.id,
+          source: edge.sourceNodeId,
+          target: edge.targetNodeId,
+          type: edge.type,
+          label: edge.label ?? '',
+        ),
+    ];
+    final changed = <String>[];
+    final skipped = <String>[];
+    final failed = <String>[];
+    final callId =
+        _activeRunCallId ?? '${DateTime.now().microsecondsSinceEpoch}';
+
+    for (var index = 0; index < rawOps.length; index++) {
+      final raw = rawOps[index];
+      if (raw is! Map) {
+        failed.add('op[$index]:invalid');
+        continue;
+      }
+      final op = Map<String, dynamic>.from(raw);
+      try {
+        if (action == 'connect') {
+          final source = (op['source_node_id'] as String? ?? '').trim();
+          final target = (op['target_node_id'] as String? ?? '').trim();
+          final type =
+              (op['type'] as String? ?? '').trim().isEmpty
+              ? canvasEdgeTypeAssociation
+              : (op['type'] as String).trim();
+          final label = (op['label'] as String? ?? '').trim();
+          if (source.isEmpty || target.isEmpty) {
+            failed.add('op[$index]:missing_nodes');
+            continue;
+          }
+          if (!nodes.containsKey(source) || !nodes.containsKey(target)) {
+            failed.add('op[$index]:node_not_found');
+            continue;
+          }
+          final duplicateKey = '$source>$target:$type:${label.isEmpty ? '' : label}';
+          final exists = edges.any(
+            (edge) =>
+                edge.source == source &&
+                edge.target == target &&
+                edge.type == type &&
+                edge.label == label,
+          );
+          if (exists || _batchDuplicateKeys.contains(duplicateKey)) {
+            skipped.add('op[$index]:duplicate_edge');
+            continue;
+          }
+          final edgeId = await _contentService.canvasService.addEdge(
+            canvasId: entry.id,
+            sourceNodeId: source,
+            targetNodeId: target,
+            type: type,
+            label: label.isEmpty ? null : label,
+          );
+          changed.add(edgeId);
+          _batchDuplicateKeys.add(duplicateKey);
+          edges.add(
+            (id: edgeId, source: source, target: target, type: type, label: label),
+          );
+        } else if (action == 'disconnect') {
+          final edgeId = (op['edge_id'] as String? ?? '').trim();
+          ({
+            String id,
+            String source,
+            String target,
+            String type,
+            String label,
+          })?
+          edge;
+          if (edgeId.isNotEmpty) {
+            for (final candidate in edges) {
+              if (candidate.id == edgeId) {
+                edge = candidate;
+                break;
+              }
+            }
+          } else {
+            final source = (op['source_node_id'] as String? ?? '').trim();
+            final target = (op['target_node_id'] as String? ?? '').trim();
+            for (final candidate in edges) {
+              if (candidate.source == source && candidate.target == target) {
+                edge = candidate;
+                break;
+              }
+            }
+          }
+          final found = edge;
+          if (found == null) {
+            skipped.add('op[$index]:edge_not_found');
+            continue;
+          }
+          await _contentService.canvasService.hardDeleteEdge(found.id);
+          changed.add(found.id);
+          edges.removeWhere((candidate) => candidate.id == found.id);
+        } else {
+          final nodeId = (op['node_id'] as String? ?? '').trim();
+          final x = op['x'];
+          final y = op['y'];
+          if (nodeId.isEmpty || x is! num || y is! num) {
+            failed.add('op[$index]:invalid_move');
+            continue;
+          }
+          final current = nodes[nodeId];
+          if (current == null) {
+            failed.add('op[$index]:node_not_found');
+            continue;
+          }
+          final nextX = x.toDouble();
+          final nextY = y.toDouble();
+          if (current.x == nextX && current.y == nextY) {
+            skipped.add('op[$index]:unchanged');
+            continue;
+          }
+          try {
+            await _canvasOperations.save(
+              CanvasOperationBatch(
+                canvasId: entry.id,
+                mutationId: _canvasMutationId('batch:$callId:$index'),
+                actorId: _canvasActorId,
+                operations: [
+                  if (current.x != nextX)
+                    CanvasFieldOperation(
+                      entityId: nodeId,
+                      field: 'x',
+                      before: current.x,
+                      after: nextX,
+                    ),
+                  if (current.y != nextY)
+                    CanvasFieldOperation(
+                      entityId: nodeId,
+                      field: 'y',
+                      before: current.y,
+                      after: nextY,
+                    ),
+                ],
+              ),
+            );
+            nodes[nodeId] = current.copyWith(x: nextX, y: nextY);
+            changed.add(nodeId);
+            _canvasNodeVersions.remove(nodeId);
+          } on CanvasOperationException catch (e) {
+            failed.add('op[$index]:${e.code}');
+          }
+        }
+      } on CanvasServiceException catch (e) {
+        failed.add('op[$index]:${e.errorCode}');
+      }
+    }
+    _batchDuplicateKeys.clear();
+    if (changed.isNotEmpty) {
+      final canvasUpdated = action == 'move'
+          ? CanvasAiActivityKind.update_node
+          : action == 'connect'
+          ? CanvasAiActivityKind.add_edge
+          : CanvasAiActivityKind.remove_edge;
+      await _reportCanvasActivity(entry.id, canvasUpdated);
+    }
+    final status = failed.isEmpty
+        ? ToolReceiptStatus.ok
+        : changed.isEmpty
+        ? ToolReceiptStatus.failed
+        : ToolReceiptStatus.partial;
+    final receipt = ToolReceipt(
+      action: 'canvas.$action',
+      status: status,
+      target: 'canvas/${entry.name}',
+      changed: changed,
+      skipped: skipped,
+      failed: failed,
+      message:
+          'processed=${rawOps.length} changed=${changed.length} '
+          'skipped=${skipped.length} failed=${failed.length}',
+    );
+    return receipt.attachTo({
+      'ok': failed.isEmpty,
+      'canvas': entry.name,
+      'action': action,
+      'changed': changed,
+      'skipped': skipped,
+      'failed': failed,
+    });
+  }
+
+  final Set<String> _batchDuplicateKeys = {};
 }

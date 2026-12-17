@@ -29,12 +29,17 @@ import '../../../shared/providers/maps_providers.dart';
 import '../../../shared/providers/novel_providers.dart';
 import '../../../shared/providers/screenplay_providers.dart';
 import '../../../shared/providers/screenplay_workspace_state_provider.dart';
+import '../../../shared/providers/production_media.dart';
 import '../../../shared/providers/storyboard.dart';
 import '../../../shared/providers/workspace_navigation_provider.dart';
+import '../../../shared/services/production/canvas_service.dart';
+import '../../../shared/services/production/storyboard_canvas_sync.dart';
 import '../../../shared/services/storyboard/edit_orchestrator.dart';
 import '../../../shared/theme/theme.dart';
 import '../../../shared/widgets/screenplay/labels.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
+import 'dialogue_review_dialog.dart';
+import 'director_rehearsal_dialog.dart';
 import 'edit_form.dart';
 import 'shot_row.dart';
 import 'inline_editor.dart';
@@ -68,6 +73,7 @@ class StoryboardRegion extends HookConsumerWidget {
       screenplayWorkspaceStateControllerProvider(novel.id, path),
     );
     final busy = useState(false);
+    final locatedClipId = useState<String?>(null);
     final episodeId = workspace.episodeId;
     final service = ref.watch(
       storyboardServiceProvider(path, novelId: novel.id),
@@ -83,6 +89,52 @@ class StoryboardRegion extends HookConsumerWidget {
         : ref.watch(screenplayScenesProvider(path, episodeId));
     final shots = shotsState?.value ?? <ProductionClipRow>[];
     final scenes = scenesState?.value ?? <ScreenplaySceneSummary>[];
+    final colors = RevericTheme.colorsOf(context);
+    final typo = RevericTheme.typographyOf(context);
+    final canvasService = useMemoized(
+      () => ProductionCanvasService(
+        service,
+        ref.read(mediaLibraryServiceProvider),
+        novel.id,
+      ),
+      [service, novel.id],
+    );
+    final shotsFingerprint = shots
+        .map(
+          (shot) =>
+              '${shot.id}:${shot.updatedAt.microsecondsSinceEpoch}:'
+              '${shot.adoptedAssetId}:${shot.durationMs}:'
+              '${shot.clipInMs}:${shot.clipOutMs}:${shot.continuityOut}',
+        )
+        .join('|');
+    final staleIds =
+        useFuture(
+              useMemoized(
+                () => episodeId == null
+                    ? Future<List<String>>.value(const [])
+                    : const StoryboardCanvasSyncService().staleClipIds(
+                        service: canvasService,
+                        shots: service,
+                        episodeId: episodeId,
+                      ),
+                [canvasService, service, episodeId, shotsFingerprint],
+              ),
+              preserveState: true,
+            ).data ??
+            const <String>[];
+    final canvasStats = useFuture(
+      useMemoized(
+        () => episodeId == null
+            ? Future<StoryboardCanvasStats?>.value(null)
+            : const StoryboardCanvasSyncService().episodeStats(
+                service: canvasService,
+                shots: service,
+                episodeId: episodeId,
+              ),
+        [canvasService, service, episodeId, shotsFingerprint],
+      ),
+      preserveState: true,
+    ).data;
 
     final sceneKeys = useMemoized(
       () => {for (final scene in scenes) scene.id: GlobalKey()},
@@ -93,6 +145,13 @@ class StoryboardRegion extends HookConsumerWidget {
       if (target != null && target.mounted) {
         Scrollable.ensureVisible(target, alignment: alignment);
       }
+    }
+
+    void locate(String clipId) {
+      locatedClipId.value = clipId;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        reveal(clipKeys[clipId]?.currentContext, 0.3);
+      });
     }
 
     // 明确定位的片段优先；之后在第二栏点场次，再滚到那一场。
@@ -277,6 +336,49 @@ class StoryboardRegion extends HookConsumerWidget {
             onTap: () => edit(shot.sceneId!, shot),
           ),
           RevericMenuItem(
+            label: context.t(LocaleKeys.storyboardDirectorRehearsal),
+            onTap: () => showStoryboardDirectorRehearsalDialog(
+              context,
+              service: service,
+              clip: shot,
+              onApplyPrompt: (prompt) async {
+                final previousPrompt = shot.prompt;
+                await run(() async {
+                  await StoryboardEditOrchestrator().save(
+                    service: service,
+                    overlay: overlay,
+                    shotId: shot.id,
+                    values: {'prompt': prompt},
+                  );
+                });
+                if (!context.mounted) {
+                  return;
+                }
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      context.t(LocaleKeys.storyboardDirectorPromptApplied),
+                    ),
+                    action: SnackBarAction(
+                      label: context.t(LocaleKeys.commonUndo),
+                      onPressed: () {
+                        StoryboardEditOrchestrator().save(
+                          service: service,
+                          overlay: overlay,
+                          shotId: shot.id,
+                          values: {'prompt': previousPrompt},
+                        );
+                      },
+                    ),
+                  ),
+                );
+              },
+              onGenerateClip: onProduce == null
+                  ? null
+                  : () => onProduce!(shot.id),
+            ),
+          ),
+          RevericMenuItem(
             label: context.t(LocaleKeys.commonCopy),
             onTap: () => run(() async {
               await StoryboardEditOrchestrator().copy(
@@ -379,6 +481,56 @@ class StoryboardRegion extends HookConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: RevericSpacing.md),
+            child: Row(
+              children: [
+                RevericButton.text(
+                  key: const ValueKey('storyboard-dialogue-review'),
+                  icon: RevericIcons.auto_awesome,
+                  label: context.t(LocaleKeys.storyboardDialogueReview),
+                  size: RevericButtonSize.compact,
+                  onPressed: () => showStoryboardDialogueReviewDialog(
+                    context,
+                    service: service,
+                    episodeId: episodeId,
+                    onLocate: locate,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (canvasStats != null && canvasStats.totalClips > 0)
+            Padding(
+              padding: const EdgeInsets.only(bottom: RevericSpacing.xl),
+              child: Wrap(
+                spacing: RevericSpacing.lg,
+                runSpacing: RevericSpacing.xxs,
+                children: [
+                  Text(
+                    context.t(
+                      LocaleKeys.productionStoryboardCanvasStats,
+                      namedArgs: {
+                        'total': '${canvasStats.totalClips}',
+                        'result': '${canvasStats.clipsWithResult}',
+                        'canvas': '${canvasStats.canvasGeneratedClips}',
+                        'versions': '${canvasStats.versionCount}',
+                        'adoptions': '${canvasStats.adoptionCount}',
+                      },
+                    ),
+                    style: typo.uiSmall.copyWith(color: colors.textMuted),
+                  ),
+                  if (canvasStats.staleClips > 0)
+                    Text(
+                      context.t(
+                        LocaleKeys.productionStoryboardStaleCount,
+                        namedArgs: {'count': '${canvasStats.staleClips}'},
+                      ),
+                      style: typo.uiSmall.copyWith(color: colors.warningText),
+                    ),
+                ],
+              ),
+            ),
           for (final group in groups.entries)
             Padding(
               key: sceneKeys[group.key],
@@ -431,11 +583,59 @@ class StoryboardRegion extends HookConsumerWidget {
                             onMenu: (position) =>
                                 menu(group.value[i], group.value, position),
                           ),
-                          focused: focusedClipId == group.value[i].id,
+                          focused:
+                              focusedClipId == group.value[i].id ||
+                              locatedClipId.value == group.value[i].id,
                           shot: group.value[i],
                           number:
                               '${sceneMap[group.key]?.sceneNumber ?? '?'}.${i + 1}',
                           marks: [
+                            if (group.value[i].continuityStale)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 1,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: colors.warningText.withValues(
+                                    alpha: .14,
+                                  ),
+                                  borderRadius: BorderRadius.circular(
+                                    RevericRadius.small,
+                                  ),
+                                ),
+                                child: Text(
+                                  context.t(
+                                    LocaleKeys.storyboardContinuityStaleBadge,
+                                  ),
+                                  style: typo.uiTiny.copyWith(
+                                    color: colors.warningText,
+                                  ),
+                                ),
+                              ),
+                            if (staleIds.contains(group.value[i].id))
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 1,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: colors.warningText.withValues(
+                                    alpha: .14,
+                                  ),
+                                  borderRadius: BorderRadius.circular(
+                                    RevericRadius.small,
+                                  ),
+                                ),
+                                child: Text(
+                                  context.t(
+                                    LocaleKeys.productionStoryboardStaleBadge,
+                                  ),
+                                  style: typo.uiTiny.copyWith(
+                                    color: colors.warningText,
+                                  ),
+                                ),
+                              ),
                             ProductionAiMark(
                               path: path,
                               clipId: group.value[i].id,

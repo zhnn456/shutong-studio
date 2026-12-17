@@ -1,4 +1,5 @@
-// 职责: 版本变化后首次进入首页时，在右下角浮出一张「本次更新」卡片，关掉即记住已读。
+// 职责: 版本变化后首次进入首页时，在右下角浮出一张「本次更新」卡片；
+// 跨多个版本升级时改为居中汇总弹窗，关掉即记住已读。
 // 关联文件:
 //   lib/shared/services/whats_new_service.dart
 //   assets/updates/changelog.json
@@ -26,7 +27,7 @@ class WhatsNewHost extends StatefulWidget {
 }
 
 class _WhatsNewHostState extends State<WhatsNewHost> {
-  WhatsNewRelease? _release;
+  WhatsNewSnapshot? _snapshot;
   bool _visible = false;
 
   @override
@@ -36,34 +37,51 @@ class _WhatsNewHostState extends State<WhatsNewHost> {
   }
 
   Future<void> _load() async {
-    final release = await const WhatsNewService().pendingRelease();
-    if (!mounted || release == null) return;
-    setState(() => _release = release);
-    // 等首页首帧铺完再滑入，避免和首页自身的入场动画抢视觉焦点。
+    final snapshot = await const WhatsNewService().pendingSnapshot();
+    if (!mounted || snapshot.releases.isEmpty) return;
+    setState(() => _snapshot = snapshot);
+
+    // 等首页首帧铺完再展示，避免和首页自身的入场动画抢视觉焦点。
     await Future<void>.delayed(const Duration(milliseconds: 180));
     if (!mounted) return;
+
+    if (snapshot.isMultiVersion) {
+      await _showMultiVersionDialog(snapshot);
+      await _close();
+      return;
+    }
+
     setState(() => _visible = true);
   }
 
-  Future<void> _dismiss() async {
-    if (!_visible) return;
-    setState(() => _visible = false);
+  Future<void> _showMultiVersionDialog(WhatsNewSnapshot snapshot) async {
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) => _WhatsNewDialog(
+        snapshot: snapshot,
+        onClose: () => Navigator.of(dialogContext).pop(),
+      ),
+    );
+  }
+
+  Future<void> _close() async {
+    if (mounted) setState(() => _visible = false);
     await const WhatsNewService().markSeen();
+    await Future<void>.delayed(const Duration(milliseconds: 220));
     if (!mounted) return;
-    // 等淡出动画结束再移除，避免层级突然塌陷。
-    await Future<void>.delayed(const Duration(milliseconds: 260));
-    if (!mounted) return;
-    setState(() => _release = null);
+    setState(() => _snapshot = null);
   }
 
   @override
   Widget build(BuildContext context) {
-    final release = _release;
+    final snapshot = _snapshot;
+    final release = snapshot?.releases.first;
     return Stack(
       fit: StackFit.expand,
       children: [
         widget.child,
-        if (release != null)
+        if (release != null && !snapshot!.isMultiVersion)
           Positioned(
             right: RevericSpacing.x4l,
             bottom: RevericSpacing.x4l,
@@ -78,10 +96,177 @@ class _WhatsNewHostState extends State<WhatsNewHost> {
                   opacity: _visible ? 1 : 0,
                   child: _WhatsNewCard(
                     release: release,
-                    onDismiss: _dismiss,
+                    onDismiss: _close,
                   ),
                 ),
               ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _WhatsNewDialog extends StatelessWidget {
+  const _WhatsNewDialog({required this.snapshot, required this.onClose});
+
+  final WhatsNewSnapshot snapshot;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = RevericTheme.colorsOf(context);
+    final theme = Theme.of(context);
+    final languageCode = Localizations.localeOf(context).languageCode;
+    final current = snapshot.releases.first;
+    final title = snapshot.isMultiVersion
+        ? context.t(
+            LocaleKeys.commonWhatsNewUpdatedTo,
+            namedArgs: {'version': current.version},
+          )
+        : current.title(languageCode);
+
+    return Dialog(
+      backgroundColor: colors.surfaceContainerHigh,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(RevericRadius.x2l),
+        side: BorderSide(color: colors.border),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 620, maxHeight: 760),
+        child: Padding(
+          padding: const EdgeInsets.all(RevericSpacing.x4l),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            color: colors.textPrimary,
+                            fontWeight: FontWeight.w700,
+                            height: 1.35,
+                          ),
+                        ),
+                        const SizedBox(height: RevericSpacing.xs),
+                        Text(
+                          snapshot.previousVersion != null &&
+                                  snapshot.isMultiVersion
+                              ? context.t(
+                                  LocaleKeys.commonWhatsNewFromVersion,
+                                  namedArgs: {
+                                    'version': snapshot.previousVersion!,
+                                  },
+                                )
+                              : 'v${current.version}${current.date.isEmpty ? '' : ' · ${current.date}'}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _CloseButton(onPressed: onClose),
+                ],
+              ),
+              const SizedBox(height: RevericSpacing.x3l),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (var index = 0;
+                          index < snapshot.releases.length;
+                          index++) ...[
+                        if (index > 0) ...[
+                          const SizedBox(height: RevericSpacing.x3l),
+                          Divider(color: colors.border, height: 1),
+                          const SizedBox(height: RevericSpacing.x3l),
+                        ],
+                        _ReleaseGroup(
+                          release: snapshot.releases[index],
+                          languageCode: languageCode,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: RevericSpacing.x3l),
+              Align(
+                alignment: Alignment.centerRight,
+                child: RevericButton.primary(
+                  label: context.t(LocaleKeys.commonWhatsNewGotIt),
+                  onPressed: onClose,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ReleaseGroup extends StatelessWidget {
+  const _ReleaseGroup({required this.release, required this.languageCode});
+
+  final WhatsNewRelease release;
+  final String languageCode;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = RevericTheme.colorsOf(context);
+    final theme = Theme.of(context);
+    final title = release.title(languageCode);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              'v${release.version}',
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: colors.accent,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            if (release.date.isNotEmpty) ...[
+              const SizedBox(width: RevericSpacing.sm),
+              Text(
+                release.date,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.textMuted,
+                ),
+              ),
+            ],
+          ],
+        ),
+        if (title.isNotEmpty) ...[
+          const SizedBox(height: RevericSpacing.xs),
+          Text(
+            title,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.textPrimary,
+              fontWeight: FontWeight.w600,
+              height: 1.45,
+            ),
+          ),
+        ],
+        const SizedBox(height: RevericSpacing.sm),
+        for (final item in release.items)
+          Padding(
+            padding: const EdgeInsets.only(bottom: RevericSpacing.sm),
+            child: _BulletLine(
+              text: item[languageCode] ?? item['zh'] ?? '',
             ),
           ),
       ],

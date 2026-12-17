@@ -47,6 +47,8 @@ class UpdateInfo {
   final String downloadUrl;
   final String? fallbackDownloadUrl;
   final int? fileSize;
+  final String? title;
+  final List<String> highlights;
   final String? releaseNotes;
 
   const UpdateInfo({
@@ -54,15 +56,27 @@ class UpdateInfo {
     required this.downloadUrl,
     this.fallbackDownloadUrl,
     this.fileSize,
+    this.title,
+    this.highlights = const <String>[],
     this.releaseNotes,
   });
 
   factory UpdateInfo.fromJson(Map<String, dynamic> json) {
+    final highlights = (json['highlights'] as List?)
+            ?.whereType<Object?>()
+            .map((item) => item?.toString().trim() ?? '')
+            .where((item) => item.isNotEmpty)
+            .toList() ??
+        const <String>[];
+    final releaseNotes =
+        (json['release_notes'] ?? json['notes'])?.toString();
     return UpdateInfo(
       version: json['version'] as String,
       downloadUrl: json['download_url'] as String,
       fileSize: json['file_size'] as int?,
-      releaseNotes: json['release_notes'] as String?,
+      title: json['title']?.toString(),
+      highlights: highlights,
+      releaseNotes: releaseNotes,
     );
   }
 }

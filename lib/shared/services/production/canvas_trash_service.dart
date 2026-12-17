@@ -47,16 +47,25 @@ class CanvasTrashService {
   /// 恢复单个节点：先校验画布未删除、清理失效的父分组引用、恢复关联片段，
   /// 再按有效节点集合校验边并清理悬空边。
   Future<CanvasNode> restoreNode(String nodeId) async {
-    final node = await _db.canvasDao.getNodeById(nodeId);
+    // canvasDao.getNodeById 只返回未删除节点，这里需要连同已删除节点一起查询。
+    final node =
+        await (_db.select(_db.canvasNodes)
+              ..where((t) => t.id.equals(nodeId)))
+            .getSingleOrNull();
     if (node == null || node.deletedAt == notDeletedSentinel) {
       throw const StoryboardException('source_missing');
     }
-    final canvas = await _db.canvasDao.getCanvasById(node.canvasId);
-    if (canvas == null) {
+    final canvas =
+        await (_db.select(_db.canvases)
+              ..where((t) => t.id.equals(node.canvasId)))
+            .getSingleOrNull();
+    if (canvas == null || canvas.deletedAt != notDeletedSentinel) {
       throw const StoryboardException('source_missing');
     }
     final parentValid = node.parentId != null
-        ? await _db.canvasDao.getNodeById(node.parentId!)
+        ? await (_db.select(_db.canvasNodes)
+                ..where((t) => t.id.equals(node.parentId!)))
+              .getSingleOrNull()
         : null;
     final keepParent =
         parentValid != null &&
@@ -83,6 +92,7 @@ class CanvasTrashService {
               ),
             );
       }
+      await _db.canvasDao.restoreTrashedEdges([node]);
       await _pruneDanglingEdges(node.canvasId);
       await (_db.update(_db.canvases)
             ..where((t) => t.id.equals(node.canvasId)))
@@ -130,7 +140,9 @@ class CanvasTrashService {
         final parent = parentId == null
             ? null
             : deletedNodes.where((item) => item.id == parentId).firstOrNull ??
-                  await _db.canvasDao.getNodeById(parentId);
+                  await (_db.select(_db.canvasNodes)
+                        ..where((t) => t.id.equals(parentId)))
+                      .getSingleOrNull();
         final keepParent =
             parent != null &&
             parent.canvasId == canvasId &&
@@ -157,6 +169,7 @@ class CanvasTrashService {
               ),
             );
       }
+      await _db.canvasDao.restoreTrashedEdges(deletedNodes);
       await _pruneDanglingEdges(canvasId);
     });
     return (await _db.canvasDao.getCanvasById(canvasId))!;

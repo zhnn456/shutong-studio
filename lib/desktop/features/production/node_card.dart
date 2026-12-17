@@ -61,6 +61,7 @@ import 'certification.dart';
 import 'support.dart';
 import 'node_title.dart';
 import 'text_node.dart';
+import 'batch_table_node.dart';
 import 'editing_node.dart';
 import 'video_thumb.dart';
 
@@ -72,7 +73,11 @@ final _log = AppLogger.forModule('ProductionNodeCard');
   CanvasNode node, {
   required bool derived,
 }) => (
-  input: node.isGenerationNode || derived || node.type == canvasNodeTypeGroup,
+  input:
+      node.isGenerationNode ||
+      derived ||
+      node.type == canvasNodeTypeGroup ||
+      node.type == canvasNodeTypeBatchTable,
   output:
       node.isGenerationNode ||
       node.mediaAssetId != null ||
@@ -266,6 +271,12 @@ class ProductionNodeCard extends HookWidget {
         segment: segmentLabel != null,
         selected: selected,
         taskActions: taskActions,
+        readOnly: readOnly,
+      ),
+      canvasNodeTypeBatchTable => ProductionBatchTableNode(
+        service: service,
+        node: node,
+        selected: selected,
         readOnly: readOnly,
       ),
       canvasNodeTypeStaging => _DirectorBody(
@@ -556,6 +567,10 @@ class _NodeHeader extends StatelessWidget {
         LocaleKeys.productionVideoTag,
       ),
       canvasNodeTypeStaging => (RevericIcons.cube, LocaleKeys.directorTitle),
+      canvasNodeTypeBatchTable => (
+        RevericIcons.space_dashboard_outlined,
+        LocaleKeys.productionBatchTable,
+      ),
       _ => switch ((fromDirector, node.mediaType)) {
         (true, 'video') => (
           RevericIcons.cube,

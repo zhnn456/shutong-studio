@@ -221,6 +221,8 @@ const String canvasNodeTypeStaging = 'staging';
 const String canvasNodeTypeGroup = 'group';
 const String canvasNodeTypeText = 'text';
 const String canvasNodeTypeEditing = 'editing';
+// 批量创作表：多行任务 + 参考图列端口，行数据保存在节点 metadata.batchTable。
+const String canvasNodeTypeBatchTable = 'batch_table';
 // 制作画布场次：每场一个，refType 为 screenplay_scene，x / y 是场次框内第一张卡片的左上角。
 // 场内片段由 production_clips.scene_id 决定并按成片顺序排在它下方，不用 parent_id 挂靠。
 const String canvasNodeTypeScene = 'scene';
@@ -1046,6 +1048,23 @@ class Canvases extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// 画布操作日志/幂等账本：mutationId 去重、字段级 CAS 版本、编辑租约与重放恢复。
+class CanvasOperationJournals extends Table {
+  TextColumn get id => text()();
+  TextColumn get canvasId => text()();
+  TextColumn get mutationId => text()();
+  TextColumn get actorId => text().withDefault(const Constant(''))();
+  IntColumn get baseVersion => integer().withDefault(const Constant(0))();
+  TextColumn get payload => text().withDefault(const Constant('{}'))();
+  TextColumn get status => text().withDefault(const Constant('pending'))();
+  DateTimeColumn get createdAt =>
+      dateTime().clientDefault(() => DateTime.now())();
+  DateTimeColumn get appliedAt => dateTime().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 /// 画布节点：构思引用/便签，以及制作视频/素材/导演台节点。
 /// 位置/大小是列,不入 metadata(守 AGENTS.md metadata 禁令)。
 class CanvasNodes extends Table {
@@ -1562,6 +1581,16 @@ class ProductionClips extends Table {
   IntColumn get beatTo => integer().nullable()();
   TextColumn get crowdNote => text().nullable()();
 
+  /// 结尾连续状态（画面/动作/台词），保存后注入下一段提示词。
+  TextColumn get continuityOut =>
+      text().map(const JsonMapConverter()).nullable()();
+  BoolColumn get continuityStale =>
+      boolean().withDefault(const Constant(false))();
+
+  /// 正片出点/剪点（毫秒，相对片段起点）；null 表示使用完整片段。
+  IntColumn get clipInMs => integer().nullable()();
+  IntColumn get clipOutMs => integer().nullable()();
+
   /// 采用的生成结果或上传素材；文件路径从资产读取。
   TextColumn get adoptedAssetId => text().nullable()();
   DateTimeColumn get createdAt =>
@@ -1609,6 +1638,7 @@ class ProductionClips extends Table {
     ScreenplaySceneCharacters,
     ScreenplaySceneElements,
     ProductionClips,
+    CanvasOperationJournals,
   ],
   daos: [
     CharacterProfileDao,
@@ -1692,7 +1722,7 @@ class NovelContentDatabase extends _$NovelContentDatabase {
 
   late final chapterDao = ChapterDao(this);
 
-  static const currentSchemaVersion = 5;
+  static const currentSchemaVersion = 6;
 
   @override
   int get schemaVersion => currentSchemaVersion;
@@ -1747,10 +1777,40 @@ class NovelContentDatabase extends _$NovelContentDatabase {
         // 老库一律补空列，不做自动对账——节拍归组由用户在界面上确认，
         // 避免按章号猜错把章节挂到别的节拍下。
         await migrator.addColumnIfMissing(chapters, chapters.beatId);
+        // VIEW 用显式列名，加列后不会自动带出新字段，必须重建。
+        await customStatement('DROP VIEW IF EXISTS chapters');
+        await _createTreeView();
+      }
+      if (from < 6) {
         // 节点业务元数据（媒体版本栈/无损调色/图层组），老库补空列。
         await migrator.addColumnIfMissing(canvasNodes, canvasNodes.metadata);
         // 画布偏好设置（外观、隐藏连线等），老库补空列。
         await migrator.addColumnIfMissing(canvases, canvases.settings);
+        // 片段连续性状态与正片出/剪点，老库补空列。
+        await migrator.addColumnIfMissing(
+          productionClips,
+          productionClips.continuityOut,
+        );
+        await migrator.addColumnIfMissing(
+          productionClips,
+          productionClips.continuityStale,
+        );
+        await migrator.addColumnIfMissing(
+          productionClips,
+          productionClips.clipInMs,
+        );
+        await migrator.addColumnIfMissing(
+          productionClips,
+          productionClips.clipOutMs,
+        );
+        // 画布操作日志（幂等/崩溃恢复）；开发库可能已由 onCreate 建过表。
+        final journalTables = await customSelect(
+          "SELECT name FROM sqlite_master WHERE type = 'table' "
+          "AND name = 'canvas_operation_journals'",
+        ).get();
+        if (journalTables.isEmpty) {
+          await migrator.createTable(canvasOperationJournals);
+        }
         // VIEW 用显式列名，加列后不会自动带出新字段，必须重建。
         await customStatement('DROP VIEW IF EXISTS chapters');
         await _createTreeView();
