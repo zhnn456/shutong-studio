@@ -21,6 +21,7 @@ import '../models/novel_workspace.dart';
 import 'ai_exclusion.dart';
 import 'novel_goal.dart';
 import 'novel_style.dart';
+import 'novel_style_ai_profile.dart';
 
 /// 写章上下文的硬预算（按字符数计，中文 1 字 = 1 字符）。
 const int chapterBriefingMaxCharacters = 12000;
@@ -48,6 +49,7 @@ AiContextReference buildChapterBriefingReference({
   required String label,
   NovelGoal? goal,
   String? styleSample,
+  StyleAiProfile? styleProfile,
   String? beatContext,
   String? worldManualDigest,
 }) {
@@ -63,6 +65,7 @@ AiContextReference buildChapterBriefingReference({
       foreshadowings: foreshadowings,
       goal: goal,
       styleSample: styleSample,
+      styleProfile: styleProfile,
       beatContext: beatContext,
       worldManualDigest: worldManualDigest,
     ),
@@ -113,6 +116,7 @@ AiContextReference buildPlanChaptersBriefingReference({
   required String label,
   NovelGoal? goal,
   String? styleSample,
+  StyleAiProfile? styleProfile,
 }) {
   final buffer = StringBuffer()
     ..writeln('以下是本书的规划盘点（排章必须基于它，不要另起设定）。')
@@ -125,7 +129,14 @@ AiContextReference buildPlanChaptersBriefingReference({
       ..writeln();
   }
 
-  final styleSection = novelStylePromptSection(styleSample);
+  // P1 起注入 V2：本地统计约束 + 样文片段；P3 画像摘要就绪后从 readNovelStyleProfile 取值传入。
+  final styleSection = novelStylePromptSectionV2(
+    styleSample,
+    aiProfileSummary: styleProfile?.supplement,
+    aiProfileBans: (styleProfile?.extraBans.isEmpty ?? true)
+        ? null
+        : styleProfile?.extraBans,
+  );
   if (styleSection.isNotEmpty) {
     buffer
       ..writeln(styleSection)
@@ -229,6 +240,7 @@ String buildChapterBriefing({
   required List<Foreshadowing> foreshadowings,
   NovelGoal? goal,
   String? styleSample,
+  StyleAiProfile? styleProfile,
   String? beatContext,
   String? worldManualDigest,
 }) {
@@ -243,7 +255,13 @@ String buildChapterBriefing({
       ..writeln();
   }
 
-  final styleSection = novelStylePromptSection(styleSample);
+  final styleSection = novelStylePromptSectionV2(
+    styleSample,
+    aiProfileSummary: styleProfile?.supplement,
+    aiProfileBans: (styleProfile?.extraBans.isEmpty ?? true)
+        ? null
+        : styleProfile?.extraBans,
+  );
   if (styleSection.isNotEmpty) {
     buffer
       ..writeln(styleSection)

@@ -2,6 +2,7 @@
 // 关联文件:
 //   lib/desktop/widgets/workspace/novel_workspace_panel.dart
 //   lib/desktop/widgets/workspace/chapter_comment_session.dart
+//   lib/desktop/widgets/workspace/style_check_dialog.dart
 //   lib/desktop/widgets/workspace/chapter_comment_popover.dart
 //   lib/desktop/widgets/workspace/chapter_outline_window.dart
 //   lib/desktop/widgets/ai/chat/chat_onboarding_bubble.dart
@@ -28,6 +29,7 @@
 import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../shared/components/dialog_feedback.dart';
@@ -54,7 +56,13 @@ import 'chapter_cast_strip.dart';
 import 'chapter_outline_window.dart';
 import 'chapter_editor_minimap.dart';
 import '../../../shared/models/chapter_comment.dart';
+import '../../../shared/services/novel_style.dart';
+import '../../../shared/services/novel_style_analyzer.dart';
 import '../../../shared/utils/chapter_comment_anchor.dart';
+
+/// 正文字数一次跳增这么多才算「AI 灌入整段正文」，值得重跑一次本机体检。
+/// 手敲时相邻两次通知远小于这个数，作者不会看到徽章反复跳动。
+const int _styleAutoCheckJumpChars = 200;
 
 /// 章节正文编辑器（桌面端）。
 ///
@@ -92,6 +100,9 @@ class ChapterEditor extends HookConsumerWidget {
     this.onSettleChapter,
     this.onDraftOutline,
     this.onReviewChapter,
+    this.onStyleCheck,
+    this.styleCheckBadge,
+    this.onAutoStyleCheck,
     this.settleListed = false,
   });
 
@@ -137,6 +148,17 @@ class ChapterEditor extends HookConsumerWidget {
   /// 「审校本章」：只出问题清单，不改正文（错字/人名/时间线/未收伏笔/AI 味）。
   final Future<void> Function()? onReviewChapter;
 
+  /// 「文风体检」：拿样文算出的文风档案比对当前正文，本机出分与问题清单，不调模型。
+  /// 为 null 时不渲染按钮。
+  final Future<void> Function()? onStyleCheck;
+
+  /// 上一次自动体检的分数（0–100）。null 表示本章没体检过，不出徽章。
+  final int? styleCheckBadge;
+
+  /// 正文被整段灌入后回调做本机体检，返回分数（拿不到结果返回 null）。
+  /// 为 null 时自动体检整体关闭，徽章只反映 [styleCheckBadge]。
+  final Future<int?> Function(String prose)? onAutoStyleCheck;
+
   /// 已经为本章出过沉淀清单、正等作者确认入库 —— 按钮文案随之切换。
   final bool settleListed;
 
@@ -150,6 +172,50 @@ class ChapterEditor extends HookConsumerWidget {
       chapterId: chapter?.id,
       stored: chapter?.comments,
     );
+    // ── 写本章后的自动文风体检 ──
+    // 「写本章」只负责把提示词发出去，正文是模型稍后灌进 controller 的，
+    // 面板拿不到「写完」那一刻，只能在这里盯字数：整段灌入才跑，逐字敲不跑。
+    final badgeOverride = useState<int?>(null);
+    // 回调每次重建都是新闭包，塞进 useEffect 依赖会让监听器反复拆装，
+    // 因此把它放进一个只建一次的槽位里，effect 只依赖章节号。
+    final autoCheckSlot = useMemoized(
+      () => <Future<int?> Function(String prose)?>[null],
+      const <Object>[],
+    );
+    autoCheckSlot[0] = onAutoStyleCheck;
+    useEffect(() {
+      badgeOverride.value = null;
+      if (selectedChapter == null || autoCheckSlot[0] == null) {
+        return null;
+      }
+      var lastLength = contentController.text.trim().runes.length;
+      var running = false;
+      void handleContentChanged() {
+        final text = contentController.text;
+        final length = text.trim().runes.length;
+        final delta = length - lastLength;
+        lastLength = length;
+        if (running ||
+            delta < _styleAutoCheckJumpChars ||
+            length < styleTierUsableMinCharacters) {
+          return;
+        }
+        running = true;
+        unawaited(() async {
+          try {
+            final score = await autoCheckSlot[0]?.call(text);
+            if (score != null && context.mounted) {
+              badgeOverride.value = score;
+            }
+          } finally {
+            running = false;
+          }
+        }());
+      }
+
+      contentController.addListener(handleContentChanged);
+      return () => contentController.removeListener(handleContentChanged);
+    }, [selectedChapter?.id]);
 
     if (chapter == null) {
       return _EmptyChapterState(
@@ -240,6 +306,16 @@ class ChapterEditor extends HookConsumerWidget {
                     style: typo.uiSemibold.copyWith(color: colors.textMuted),
                   ),
                   _ChapterStatBadge(stat: chapter.stat),
+                  // 自动体检分数：≥80 只留一枚淡绿勾，低于 80 才带分数，点了重开体检弹窗。
+                  if ((badgeOverride.value ?? styleCheckBadge) != null &&
+                      onStyleCheck != null &&
+                      !chapter.isExtra)
+                    _ChapterStyleBadge(
+                      score: badgeOverride.value ?? styleCheckBadge!,
+                      onTap: () {
+                        onStyleCheck!();
+                      },
+                    ),
                   // 以下三项由 chronicler 在发布后回填，旧章节为 null 时整块不渲染。
                   if (chapter.tension != null)
                     _ChapterTensionBadge(tension: chapter.tension!),
@@ -302,6 +378,20 @@ class ChapterEditor extends HookConsumerWidget {
                         size: RevericButtonSize.compact,
                         onPressed: () {
                           onReviewChapter!();
+                        },
+                      ),
+                    ),
+                  if (onStyleCheck != null &&
+                      !chapter.isExtra &&
+                      chapter.content.trim().isNotEmpty)
+                    Tooltip(
+                      message: context.t(LocaleKeys.chapterStyleCheckHint),
+                      child: RevericButton.text(
+                        label: context.t(LocaleKeys.chapterStyleCheck),
+                        icon: RevericIcons.palette_outlined,
+                        size: RevericButtonSize.compact,
+                        onPressed: () {
+                          onStyleCheck!();
                         },
                       ),
                     ),
@@ -2088,6 +2178,74 @@ class _ChapterOutlineExpandedDialogState
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 文风体检徽章。达标（≥80）只给一枚淡绿勾、不写分数，避免作者盯着数字较劲；
+/// 60–79 转橙、<60 转红并显示分数。点击重新打开体检弹窗（那里有完整清单）。
+class _ChapterStyleBadge extends StatelessWidget {
+  const _ChapterStyleBadge({required this.score, required this.onTap});
+
+  final int score;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = RevericTheme.colorsOf(context);
+    final typo = RevericTheme.typographyOf(context);
+    final passing = score >= styleCheckBadgeThreshold;
+    final slight = score >= 60;
+    final accent = passing
+        ? colors.success
+        : (slight ? colors.accentAmber : colors.error);
+    final icon = passing
+        ? RevericIcons.check_circle_rounded
+        : (slight ? RevericIcons.warning_amber_rounded : RevericIcons.error_outline);
+    final label = passing
+        ? context.t(LocaleKeys.chapterStyleCheckBadgePass)
+        : context.t(
+            LocaleKeys.chapterStyleCheckBadge,
+            namedArgs: {'score': '$score'},
+          );
+    final hint = passing
+        ? context.t(LocaleKeys.chapterStyleCheckBadgePassHint)
+        : context.t(
+            LocaleKeys.chapterStyleCheckBadgeHint,
+            namedArgs: {'score': '$score'},
+          );
+
+    return Tooltip(
+      message: hint,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(RevericRadius.full),
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: RevericSpacing.sm,
+              vertical: RevericSpacing.xxs,
+            ),
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(RevericRadius.full),
+              border: Border.all(color: accent.withValues(alpha: 0.32)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                RevericIcon(icon, size: 14, color: accent),
+                const SizedBox(width: RevericSpacing.xs),
+                Text(
+                  label,
+                  style: typo.uiSmallSemibold.copyWith(color: accent),
+                ),
+              ],
+            ),
           ),
         ),
       ),

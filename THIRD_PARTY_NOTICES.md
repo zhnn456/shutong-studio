@@ -81,11 +81,24 @@ SOFTWARE.
 | `lib/shared/models/production/image_layers.dart`、`lib/shared/services/production/layer_orchestrator.dart` | `web/src/lib/canvas/canvas-image-layer-plan.ts`、`canvas-image-layers.ts` | 图层规划 JSON 结构与校验规则改写为 Dart；提取改为本项目本地像素管线（生成类图层降级为区域提取并记录） |
 | `lib/shared/models/production/prompt_assistant.dart`、`lib/shared/services/ai/prompt_assistant_service.dart` | `web/src/lib/plugins/builtin/prompt-optimizer.ts` | 五模式提示词与模型族 profile（Seedream / Seedance / OpenAI / Gemini / Kling / Wan / 通用）移植并改写为 Dart；输出结构、解析与流式调用接入本项目 AI 服务 |
 | `lib/desktop/features/production/image_edit/image_edit_dialog.dart`、`layer_group_panel.dart`、`lib/desktop/features/production/media_versions_panel.dart`、`prompt_assistant_panel.dart` | 上游画布编辑/版本/图层/提示词面板的交互结构 | 改写为 Flutter + Riverpod + Hooks 组件，接入本项目节点栏、撤销与 i18n；非逐行翻译 |
+| `lib/shared/models/production/batch_table.dart`、`lib/shared/services/production/batch_table_service.dart`、`lib/desktop/features/production/batch_table_node.dart` | 影策批量创作表/网格节点结构与字段约定（仅机制参考，未逐字复制上游代码） | 按本项目节点、任务与媒体库模型重写为 Dart/Flutter |
+| `lib/shared/services/production/storyboard_canvas_sync.dart`、`lib/desktop/features/production/storyboard_sync_button.dart` | 影策短剧-画布双向同步、过期检测与采用版本栈机制（仅机制参考，未逐字复制上游代码） | 按本项目分镜片段、画布投影与输入模型重写 |
+| `lib/shared/models/production/art_critique.dart`、`lib/shared/services/ai/art_critique_service.dart`、`lib/desktop/features/production/art_critique_dialog.dart` | 影策审片/艺术评审输出结构与交互流程（仅机制参考，未逐字复制上游代码） | 按本项目 BYOK 多模态通道与节点模型重写 |
 
 未搬入的部分（有意为之）：上游 Node/Next 运行时、Supabase/云存储、3D 世界引擎及其素材、第三方图标与 logo。
 
 ---
 
-## 3. 待登记
+## 3. devswha/patina
+
+| 本项目位置 | 借鉴内容 | 处理方式 |
+| --- | --- | --- |
+| `lib/shared/services/novel_style_lexicon.dart`、`lib/shared/services/novel_style_analyzer.dart` | AI 腔调/套话规则库的组织方式：把「填充词、情绪套话、模板句式、结尾升华、总结连接词」分成类别，每条规则用独立词面 + 正则承载，再按命中次数汇总成风格信号 | 仅概念借鉴，规则条目与实现均为本项目自行撰写，未复制上游源码 |
+
+上游：<https://github.com/devswha/patina> — MIT License, Copyright (c) devswha.
+
+---
+
+## 4. 待登记
 
 其余第三方依赖（Dart/Flutter 包）由 `pubspec.yaml` 管理，其许可证见各自仓库。

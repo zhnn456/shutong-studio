@@ -53,6 +53,9 @@ import '../../../shared/providers/novel_providers.dart';
 import '../../../shared/providers/novel_goal_provider.dart';
 import '../../../shared/providers/novel_style_provider.dart';
 import '../../../shared/services/novel_style.dart';
+import '../../../shared/services/novel_style_analyzer.dart';
+import '../../../shared/services/novel_style_ai_profile.dart';
+import '../../../shared/services/novel_style_check.dart';
 import '../../../shared/providers/settle_listing_provider.dart';
 import '../../../shared/services/novel_goal.dart';
 import '../../../shared/providers/canvas_providers.dart';
@@ -84,7 +87,10 @@ import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/foreshadowing/position_links.dart';
 import '../../../shared/widgets/format_all_progress_dialog.dart';
 import '../../../shared/widgets/frame_safe_text_editing_value_builder.dart';
+import '../../../shared/widgets/text_find_replace_scope.dart';
 import 'chapter_editor.dart';
+import 'style_check_dialog.dart';
+import 'style_sample_dialog.dart';
 import 'chapter_outline_window.dart';
 import '../../features/reading/reading_window.dart';
 import '../detached_window.dart';
@@ -484,66 +490,78 @@ class NovelWorkspacePanel extends ConsumerWidget {
           ),
           // 页面级 AI 创作按钮：仅在世界观/角色/大纲/章节四个内容页且非创建态时显示，
           // 不依赖具体 itemId，点击后通过 onRunShortcutAction 预置 AI 对话。
-          if (_showsPageLevelAiCreate()) ...[
-            const SizedBox(width: RevericSpacing.md),
-            KeyedSubtree(
-              key: headerGestureExclusionKey,
-              child: RevericIconButton(
-                icon: RevericIcons.auto_awesome_outlined,
-                tooltip: context.t(LocaleKeys.workspaceAiCreate),
-                onPressed: onRunShortcutAction == null
-                    ? null
-                    : () {
-                        final id = _pageLevelAiActionId();
-                        final action = pageLevelAiShortcutActions
-                            .firstWhere((a) => a.id == id);
-                        onRunShortcutAction!(action);
-                      },
-              ),
+          // 同一个 GlobalKey 不能同时挂在同一 Row 的两个子树上（debug 会报
+          // Duplicate keys），所以 AI 按钮与工具栏共用一个手势排除区包装。
+          if (_showsPageLevelAiCreate() ||
+              canShowActions ||
+              sourceNovel?.contentDatabasePath != null) ...[
+            SizedBox(
+              width: _showsPageLevelAiCreate()
+                  ? RevericSpacing.md
+                  : RevericSpacing.x2l,
             ),
-          ],
-          if (canShowActions) ...[
-            const SizedBox(width: RevericSpacing.x2l),
             // 这个 key 会被 DesktopWindowFrame 用来排除标题栏拖拽命中；
             // 否则双击 Save/History/Preview 等按钮可能同时触发窗口缩放。
             KeyedSubtree(
               key: headerGestureExclusionKey,
-              child: _buildEditorToolbar(
-                context,
-                isSaving: isSavingEntry,
-                onSave: switch (selection.section) {
-                  NovelWorkspaceSection.chapters => onSaveChapter,
-                  NovelWorkspaceSection.canvas => () => _saveCanvas(
-                    context,
-                    ref,
-                  ),
-                  _ => onSaveEntry,
-                },
-                onDiscardCreateDraft: onDiscardCreateDraft,
-                selectedCanvasLocked: false,
-              ),
-            ),
-          ] else if (sourceNovel?.contentDatabasePath != null) ...[
-            const SizedBox(width: RevericSpacing.x2l),
-            KeyedSubtree(
-              key: headerGestureExclusionKey,
-              child: IconButton(
-                tooltip: context.t(LocaleKeys.screenplayViewSource),
-                icon: RevericIcon(
-                  RevericIcons.book_open,
-                  size: 18,
-                  color: colors.textMuted,
-                ),
-                onPressed: () {
-                  unawaited(
-                    readingWindowSession.openNovel(
-                      sourceNovel!,
-                      theme: DetachedWindowTheme.fromSettings(
-                        ref.read(appSettingsNotifierProvider).asData?.value,
-                      ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_showsPageLevelAiCreate()) ...[
+                    RevericIconButton(
+                      icon: RevericIcons.auto_awesome_outlined,
+                      tooltip: context.t(LocaleKeys.workspaceAiCreate),
+                      onPressed: onRunShortcutAction == null
+                          ? null
+                          : () {
+                              final id = _pageLevelAiActionId();
+                              final action = pageLevelAiShortcutActions
+                                  .firstWhere((a) => a.id == id);
+                              onRunShortcutAction!(action);
+                            },
                     ),
-                  );
-                },
+                    if (canShowActions ||
+                        sourceNovel?.contentDatabasePath != null)
+                      const SizedBox(width: RevericSpacing.x2l),
+                  ],
+                  if (canShowActions)
+                    _buildEditorToolbar(
+                      context,
+                      isSaving: isSavingEntry,
+                      onSave: switch (selection.section) {
+                        NovelWorkspaceSection.chapters => onSaveChapter,
+                        NovelWorkspaceSection.canvas => () => _saveCanvas(
+                          context,
+                          ref,
+                        ),
+                        _ => onSaveEntry,
+                      },
+                      onDiscardCreateDraft: onDiscardCreateDraft,
+                      selectedCanvasLocked: false,
+                    )
+                  else if (sourceNovel?.contentDatabasePath != null)
+                    IconButton(
+                      tooltip: context.t(LocaleKeys.screenplayViewSource),
+                      icon: RevericIcon(
+                        RevericIcons.book_open,
+                        size: 18,
+                        color: colors.textMuted,
+                      ),
+                      onPressed: () {
+                        unawaited(
+                          readingWindowSession.openNovel(
+                            sourceNovel!,
+                            theme: DetachedWindowTheme.fromSettings(
+                              ref
+                                  .read(appSettingsNotifierProvider)
+                                  .asData
+                                  ?.value,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                ],
               ),
             ),
           ],
@@ -555,6 +573,8 @@ class NovelWorkspacePanel extends ConsumerWidget {
   Widget _buildBody(BuildContext context, WidgetRef ref) {
     final goal = ref.watch(novelGoalProvider(novel.id)).value;
     final styleSample = ref.watch(novelStyleProvider(novel.id)).value;
+    // 深度画像只在作者点过「采纳」后才有值，没采纳时注入回到纯统计。
+    final styleProfile = ref.watch(novelStyleProfileProvider(novel.id)).value;
     switch (selection.section) {
       case NovelWorkspaceSection.overview:
         // 剧本作品的概览是集 / 场次 / 时长口径，和小说的章节字数口径不通用。
@@ -613,6 +633,15 @@ class NovelWorkspacePanel extends ConsumerWidget {
             supportsDesktopNarration &&
             selectedChapter != null &&
             selectedChapterDetails?.id == selectedChapter.id;
+        // 上一次自动体检的分数：卷节点没有正文，不查也不出徽章。
+        final styleCheckTarget = selectedChapter == null
+            ? null
+            : (novelId: novel.id, chapterId: selectedChapter.id);
+        final styleCheckRecord = styleCheckTarget == null
+            ? null
+            : ref
+                  .watch(chapterStyleCheckRecordProvider(styleCheckTarget))
+                  .value;
         return ChapterEditor(
           key: ValueKey(selectedChapter?.id),
           chapters: chapters,
@@ -645,37 +674,50 @@ class NovelWorkspacePanel extends ConsumerWidget {
                   text: text,
                 )
               : null,
-          onWriteChapter: () =>
-              onWriteChapterPressed(
+          onWriteChapter: () => onWriteChapterPressed(
             context,
             selectedChapter!,
             goal: goal,
             styleSample: styleSample,
+            styleProfile: styleProfile,
           ),
           onSettleChapter: () => onSettleChapterPressed(
             context,
             ref,
             selectedChapter!,
-            listed: ref.watch(settleListedProvider(selectedChapter.id)).value ?? false,
+            listed:
+                ref.watch(settleListedProvider(selectedChapter.id)).value ??
+                false,
           ),
-          onDraftOutline: () =>
-              onDraftOutlinePressed(
+          onDraftOutline: () => onDraftOutlinePressed(
             context,
             selectedChapter!,
             goal: goal,
             styleSample: styleSample,
+            styleProfile: styleProfile,
           ),
           onReviewChapter: () => _reviewChapter(
             context,
             selectedChapter!,
             goal: goal,
             styleSample: styleSample,
+            styleProfile: styleProfile,
           ),
-          settleListed:
-              (selectedChapter == null
-                  ? false
-                  : ref.watch(settleListedProvider(selectedChapter.id)).value ??
-                        false),
+          onStyleCheck: () =>
+              _styleCheckChapter(context, selectedChapter!, styleSample ?? ''),
+          styleCheckBadge: styleCheckRecord?.score,
+          onAutoStyleCheck: selectedChapter == null
+              ? null
+              : (prose) => _autoStyleCheck(
+                  ref,
+                  selectedChapter.id,
+                  styleSample ?? '',
+                  prose,
+                ),
+          settleListed: (selectedChapter == null
+              ? false
+              : ref.watch(settleListedProvider(selectedChapter.id)).value ??
+                    false),
         );
 
       case NovelWorkspaceSection.world_manual:
@@ -818,13 +860,11 @@ class NovelWorkspacePanel extends ConsumerWidget {
     Chapter chapter, {
     NovelGoal? goal,
     String? styleSample,
+    StyleAiProfile? styleProfile,
   }) async {
     final prompt = context.t(
       LocaleKeys.chapterOutlineDraftPrompt,
-      namedArgs: {
-        'label': chapterLabel(context, chapter),
-        'id': chapter.id,
-      },
+      namedArgs: {'label': chapterLabel(context, chapter), 'id': chapter.id},
     );
     final briefing = buildChapterBriefingReference(
       novel: novel,
@@ -836,6 +876,7 @@ class NovelWorkspacePanel extends ConsumerWidget {
       label: context.t(LocaleKeys.flowBriefingLabel),
       goal: goal,
       styleSample: styleSample,
+      styleProfile: styleProfile,
       beatContext: _beatContextFor(chapter),
     );
     final sendWithReferences = onContinueWritingWithReferences;
@@ -853,6 +894,7 @@ class NovelWorkspacePanel extends ConsumerWidget {
     Chapter chapter, {
     NovelGoal? goal,
     String? styleSample,
+    StyleAiProfile? styleProfile,
   }) async {
     if (chapter.outline.trim().isEmpty) {
       final proceed = await showConfirmDialog(
@@ -887,7 +929,10 @@ class NovelWorkspacePanel extends ConsumerWidget {
       );
       if (!proceed) {
         onSelectionChanged(
-          WorkspaceSelection(section: NovelWorkspaceSection.chapters, itemId: previous.id),
+          WorkspaceSelection(
+            section: NovelWorkspaceSection.chapters,
+            itemId: previous.id,
+          ),
         );
         return;
       }
@@ -920,6 +965,7 @@ class NovelWorkspacePanel extends ConsumerWidget {
       label: context.t(LocaleKeys.flowBriefingLabel),
       goal: goal,
       styleSample: styleSample,
+      styleProfile: styleProfile,
       beatContext: _beatContextFor(chapter),
     );
     final sendWithReferences = onContinueWritingWithReferences;
@@ -937,7 +983,10 @@ class NovelWorkspacePanel extends ConsumerWidget {
       send(
         context.t(
           LocaleKeys.chapterBriefDraftPrompt,
-          namedArgs: {'label': chapterLabel(context, chapter), 'id': chapter.id},
+          namedArgs: {
+            'label': chapterLabel(context, chapter),
+            'id': chapter.id,
+          },
         ),
       );
       return;
@@ -954,10 +1003,11 @@ class NovelWorkspacePanel extends ConsumerWidget {
 
   /// 本章之前、最近一个有正文的普通章节（跳过卷）。
   Chapter? _previousBodyChapter(Chapter target) {
-    final bodies = chapters
-        .where((item) => !item.isVolume && item.id != target.id)
-        .toList()
-      ..sort((a, b) => a.siblingOrder.compareTo(b.siblingOrder));
+    final bodies =
+        chapters
+            .where((item) => !item.isVolume && item.id != target.id)
+            .toList()
+          ..sort((a, b) => a.siblingOrder.compareTo(b.siblingOrder));
     Chapter? latest;
     for (final item in bodies) {
       if (item.content.trim().isEmpty) continue;
@@ -994,11 +1044,10 @@ class NovelWorkspacePanel extends ConsumerWidget {
             children: [
               Text(
                 dialogContext.t(LocaleKeys.flowGoalDialogBody),
-                style: RevericTheme.typographyOf(
-                  dialogContext,
-                ).uiSmall.copyWith(
-                  color: RevericTheme.colorsOf(dialogContext).textMuted,
-                ),
+                style: RevericTheme.typographyOf(dialogContext).uiSmall
+                    .copyWith(
+                      color: RevericTheme.colorsOf(dialogContext).textMuted,
+                    ),
               ),
               const SizedBox(height: RevericSpacing.x2l),
               TextField(
@@ -1044,59 +1093,308 @@ class NovelWorkspacePanel extends ConsumerWidget {
     ref.invalidate(novelGoalProvider(novel.id));
   }
 
-  /// 文风样文：贴 1-5 段自己的文字，软件算句长/段长/对白密度并常驻注入。
+  /// 文风样文：贴自己的正文，本机算句长/段长/对白密度并常驻注入。
+  /// 对话框内部做实时预览，落库与缓存失效仍在这里，保存只存原文。
   Future<void> _showStyleDialog(BuildContext context, WidgetRef ref) async {
     final database = ref.read(appDatabaseProvider);
     final current = await readNovelStyle(database, novel.id) ?? '';
-    final controller = TextEditingController(text: current);
-    if (!context.mounted) return;
+    if (!context.mounted) {
+      return;
+    }
+    final storedProfile = decodeStyleAiProfile(
+      await readNovelStyleProfile(database, novel.id),
+    );
+    if (!context.mounted) {
+      return;
+    }
     final saved = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(dialogContext.t(LocaleKeys.flowStyleDialogTitle)),
-        content: SizedBox(
-          width: 520,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                dialogContext.t(LocaleKeys.flowStyleDialogBody),
-                style: RevericTheme.typographyOf(
-                  dialogContext,
-                ).uiSmall.copyWith(
-                  color: RevericTheme.colorsOf(dialogContext).textMuted,
+      builder: (dialogContext) => StyleSampleDialog(
+        initialText: current,
+        initialProfile: storedProfile,
+        onGenerateProfile: (sample) async {
+          final client = nameAssistantAiService;
+          if (client == null) {
+            throw const StyleProfileUnavailableException('client');
+          }
+          final clipped = clipStyleAiProfileSample(sample);
+          // 提示词模板同样走 LocaleKeys：AI 输入也要跟着界面语言走。
+          return requestStyleAiProfile(
+            aiClient: client,
+            systemPrompt: dialogContext.t(LocaleKeys.styleProfilePromptSystem),
+            userPrompt: dialogContext.t(
+              LocaleKeys.styleProfilePromptUser,
+              namedArgs: {
+                'length': '${styleProfileSampleBaseline(clipped)}',
+                'sample': clipped,
+              },
+            ),
+            sampleCharCount: styleProfileSampleBaseline(clipped),
+          );
+        },
+        onAdoptProfile: (profile) async {
+          final payload = profile.copyWith(
+            supplement: styleProfileSupplementText(context, profile),
+          );
+          final encoded = encodeStyleAiProfile(payload);
+          if (encoded == null) {
+            return false;
+          }
+          try {
+            await writeNovelStyleProfile(database, novel.id, encoded);
+            ref.invalidate(novelStyleProfileProvider(novel.id));
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(context.t(LocaleKeys.styleProfileAdoptToast)),
                 ),
-              ),
-              const SizedBox(height: RevericSpacing.lg),
-              TextField(
-                controller: controller,
-                minLines: 8,
-                maxLines: 14,
-                decoration: InputDecoration(
-                  hintText: dialogContext.t(LocaleKeys.flowStyleHint),
+              );
+            }
+            return true;
+          } catch (error, stackTrace) {
+            _log.error(
+              'Style profile adopt failed id=${novel.id}',
+              error: error,
+              stackTrace: stackTrace,
+            );
+            return false;
+          }
+        },
+        onClearProfile: () async {
+          try {
+            await writeNovelStyleProfile(database, novel.id, null);
+            ref.invalidate(novelStyleProfileProvider(novel.id));
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(context.t(LocaleKeys.styleProfileClearedToast)),
                 ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(dialogContext.t(LocaleKeys.flowGoalCancel)),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(dialogContext.t(LocaleKeys.flowGoalSave)),
-          ),
-        ],
+              );
+            }
+            return true;
+          } catch (error, stackTrace) {
+            _log.error(
+              'Style profile clear failed id=${novel.id}',
+              error: error,
+              stackTrace: stackTrace,
+            );
+            return false;
+          }
+        },
+        onSave: (text) async {
+          try {
+            await writeNovelStyle(database, novel.id, text);
+            return true;
+          } catch (error, stackTrace) {
+            _log.error(
+              'Style sample save failed id=${novel.id}',
+              error: error,
+              stackTrace: stackTrace,
+            );
+            return false;
+          }
+        },
       ),
     );
-    final text = controller.text;
-    controller.dispose();
-    if (saved != true) return;
-    await writeNovelStyle(database, novel.id, text);
+    if (saved != true) {
+      return;
+    }
     ref.invalidate(novelStyleProvider(novel.id));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.t(LocaleKeys.styleSavedToast))),
+      );
+    }
+  }
+
+  /// 「文风体检」：样文档案与编辑器里的当前正文做纯本机比对，跑完分再弹对话框。
+  Future<void> _styleCheckChapter(
+    BuildContext context,
+    Chapter chapter,
+    String styleSample,
+  ) async {
+    final profile = analyzeStyleSample(styleSample);
+    final checkedText = chapterContentController.text;
+    final result = runStyleCheck(profile: profile, chapterText: checkedText);
+    if (!context.mounted) {
+      return;
+    }
+    await showStyleCheckDialog(
+      context,
+      result: result,
+      sampleProfile: profile,
+      onLocate: (paragraphIndex) {
+        _locateStyleFinding(checkedText, paragraphIndex);
+      },
+      onSendToChat: () {
+        _sendStyleRevisionToChat(context, chapter, result, profile);
+      },
+    );
+  }
+
+  /// 「定位到原文」：把报告里的段落号换算成 [checkedText] 的字符偏移，光标落到段首，
+  /// 再复用查找替换那条 [TextFindReplaceScope.revealRange] 把段落滚进视口
+  /// （章节正文是 TextField，外层 ScrollView 不会因程序化改 selection 自动滚动）。
+  /// 分段口径与 [runStyleCheck] 同源；段号越界（0 = 全篇性结论）或正文已与体检时
+  /// 不一致（切了章）都直接忽略，不把光标插到错位的地方。
+  void _locateStyleFinding(String checkedText, int paragraphIndex) {
+    final offset = styleParagraphOffset(checkedText, paragraphIndex);
+    if (offset == null) {
+      _log.debug('style locate skipped: paragraph #$paragraphIndex not found');
+      return;
+    }
+    if (chapterContentController.text != checkedText) {
+      _log.debug('style locate skipped: chapter body changed since check');
+      return;
+    }
+    chapterContentController.selection = TextSelection.collapsed(
+      offset: offset,
+    );
+    chapterContentFocusNode.requestFocus();
+    TextFindReplaceScope.revealRange(
+      editorFocusNode: chapterContentFocusNode,
+      range: TextRange.collapsed(offset),
+    );
+  }
+
+  /// 把体检清单当作「修订请求」追加到当前 AI 会话：附上本章正文引用，
+  /// 提示词要求逐条给对照、等作者确认，禁止整章覆盖，因此不需要写回逻辑。
+  void _sendStyleRevisionToChat(
+    BuildContext context,
+    Chapter chapter,
+    StyleCheckResult result,
+    StyleProfile profile,
+  ) {
+    final report = buildStyleCheckReport(
+      context,
+      result,
+      sampleProfile: profile,
+    );
+    final prompt = context.t(
+      LocaleKeys.styleCheckRevisePrompt,
+      namedArgs: {'report': report},
+    );
+    final sendWithReferences = onContinueWritingWithReferences;
+    if (sendWithReferences != null) {
+      sendWithReferences(prompt, <AiContextReference>[
+        buildChapterSettleReference(
+          chapter: chapter,
+          label: context.t(LocaleKeys.styleCheckReviseBodyLabel),
+        ),
+      ]);
+    } else {
+      // 退而求其次：只发文字。正文引用没跟上，但报告本身已含原文片段。
+      onContinueWriting(prompt);
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.t(LocaleKeys.styleCheckSentToChat))),
+    );
+  }
+
+  /// 写完正文之后的静默体检：分数落进 app_state 供章节徽章使用。
+  ///
+  /// 这条链路只在背后跑：样文不够、算不出分、写库失败都只留日志，
+  /// 绝不弹框或打断写章（AI 刚灌完正文时作者最不想看到模态窗）。
+  Future<int?> _autoStyleCheck(
+    WidgetRef ref,
+    String chapterId,
+    String styleSample,
+    String prose,
+  ) async {
+    try {
+      // 只在首个 await 之前同步读 provider：WidgetRef 在异步之后可能已失效。
+      final database = ref.read(appDatabaseProvider);
+      final profile = analyzeStyleSample(styleSample);
+      if (!profile.injectable) {
+        return null;
+      }
+      final result = runStyleCheck(profile: profile, chapterText: prose);
+      final score = result.score;
+      if (score == null) {
+        return null;
+      }
+      await writeChapterStyleCheckRecord(
+        database,
+        novel.id,
+        chapterId,
+        record: ChapterStyleCheckRecord(
+          score: score,
+          band: (result.band ?? StyleCheckBand.far).name,
+          at: DateTime.now(),
+        ),
+      );
+      return score;
+    } catch (error, stackTrace) {
+      _log.error(
+        'Auto style check failed chapter=$chapterId',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return null;
+    }
+  }
+
+  /// 审校 prompt 末尾的文风体检摘要；样文太短或正文为空时返回 null 不附加。
+  String? _styleCheckSummaryForPrompt(
+    BuildContext context,
+    String? styleSample,
+    Chapter chapter,
+  ) {
+    final profile = analyzeStyleSample(styleSample ?? '');
+    if (!profile.injectable) {
+      return null;
+    }
+    final result = runStyleCheck(
+      profile: profile,
+      chapterText: chapter.content,
+    );
+    if (!result.hasScore) {
+      return null;
+    }
+    final band = result.band;
+    final sampleHits = styleSampleFlavorHits(profile);
+    final proseHits = styleProseFlavorHits(result);
+    final lines = <String>[
+      for (final dimension in result.dimensions)
+        () {
+          final isAiFlavor =
+              dimension.dimension == StyleCheckDimension.aiFlavor;
+          return context.t(
+            LocaleKeys.chapterReviewStyleLine,
+            namedArgs: {
+              'dimension': styleCheckDimensionLabel(
+                context,
+                dimension.dimension,
+              ),
+              'weight': '${dimension.weight}',
+              'sample': styleCheckMetricText(
+                context,
+                dimension.dimension,
+                profile.metrics,
+                flavorHits: isAiFlavor ? sampleHits : null,
+              ),
+              'prose': styleCheckMetricText(
+                context,
+                dimension.dimension,
+                result.proseMetrics,
+                flavorHits: isAiFlavor ? proseHits : null,
+              ),
+              'deviation': styleCheckBandLabel(
+                context,
+                styleCheckBandForDeviation(dimension.deviation),
+              ),
+            },
+          );
+        }(),
+    ];
+    return context.t(
+      LocaleKeys.chapterReviewStyleSummary,
+      namedArgs: {
+        'score': '${result.score ?? 0}',
+        'band': band == null ? '—' : styleCheckBandLabel(context, band),
+        'lines': lines.join('\n'),
+      },
+    );
   }
 
   /// 「审校本章」：只出问题清单（错字、人名、时间线、未收伏笔、AI 味），不改正文。
@@ -1105,11 +1403,21 @@ class NovelWorkspacePanel extends ConsumerWidget {
     Chapter chapter, {
     NovelGoal? goal,
     String? styleSample,
+    StyleAiProfile? styleProfile,
   }) async {
-    final prompt = context.t(
+    var prompt = context.t(
       LocaleKeys.chapterReviewPrompt,
       namedArgs: {'label': chapterLabel(context, chapter)},
     );
+    // 本地文风体检已经把偏差算成数字，附进 prompt，AI 才不用自己重新猜节奏。
+    final styleSummary = _styleCheckSummaryForPrompt(
+      context,
+      styleSample,
+      chapter,
+    );
+    if (styleSummary != null) {
+      prompt = '$prompt\n\n$styleSummary';
+    }
     final references = <AiContextReference>[
       buildChapterBriefingReference(
         novel: novel,
@@ -1121,6 +1429,7 @@ class NovelWorkspacePanel extends ConsumerWidget {
         label: context.t(LocaleKeys.flowBriefingLabel),
         goal: goal,
         styleSample: styleSample,
+        styleProfile: styleProfile,
         beatContext: _beatContextFor(chapter),
       ),
       buildChapterSettleReference(
@@ -1144,14 +1453,15 @@ class NovelWorkspacePanel extends ConsumerWidget {
     final goal = await readNovelGoal(ref.read(appDatabaseProvider), novel.id);
     if (goal == null || !goal.isUsable) return;
     final styleSample = await ref.read(novelStyleProvider(novel.id).future);
+    // 排章阶段也要带上已采纳的深度画像，否则章纲的腔调和之后写正文对不上。
+    final styleProfile = await ref.read(
+      novelStyleProfileProvider(novel.id).future,
+    );
 
-    final bodyChapters = chapters
-        .where((chapter) => chapter.isNumberedChapter)
-        .toList()
-      ..sort((a, b) => (a.chapterNum ?? 0).compareTo(b.chapterNum ?? 0));
-    final volumes = chapters
-        .where((chapter) => chapter.isVolume)
-        .toList()
+    final bodyChapters =
+        chapters.where((chapter) => chapter.isNumberedChapter).toList()
+          ..sort((a, b) => (a.chapterNum ?? 0).compareTo(b.chapterNum ?? 0));
+    final volumes = chapters.where((chapter) => chapter.isVolume).toList()
       ..sort((a, b) => (a.volumeNum ?? 0).compareTo(b.volumeNum ?? 0));
 
     final currentVolumeId = currentVolumeIdOf(bodyChapters);
@@ -1187,12 +1497,11 @@ class NovelWorkspacePanel extends ConsumerWidget {
       // 分卷后按卷补齐：本卷章数按全书目标均分，末卷吃掉余数。
       final volume = currentVolume;
       final targetVolumeChapters = volumeIndex == volumes.length - 1
-          ? goal.chapters - (goal.chapters ~/ volumes.length) * (volumes.length - 1)
+          ? goal.chapters -
+                (goal.chapters ~/ volumes.length) * (volumes.length - 1)
           : goal.chapters ~/ volumes.length;
       final volumeChapters = bodyChapters
-          .where(
-            (chapter) => (chapter.parentId?.trim() ?? '') == volume.id,
-          )
+          .where((chapter) => (chapter.parentId?.trim() ?? '') == volume.id)
           .toList();
       final remaining = targetVolumeChapters - volumeChapters.length;
       if (remaining <= 0) return;
@@ -1226,6 +1535,7 @@ class NovelWorkspacePanel extends ConsumerWidget {
       label: context.t(LocaleKeys.flowBriefingLabel),
       goal: goal,
       styleSample: styleSample,
+      styleProfile: styleProfile,
     );
     final sendWithReferences = onContinueWritingWithReferences;
     if (sendWithReferences != null) {
@@ -1295,9 +1605,7 @@ class NovelWorkspacePanel extends ConsumerWidget {
   String chapterLabel(BuildContext context, Chapter chapter) {
     final title = (chapter.title ?? '').trim();
     if (chapter.isExtra) {
-      return title.isEmpty
-          ? context.t(LocaleKeys.workspaceExtra)
-          : title;
+      return title.isEmpty ? context.t(LocaleKeys.workspaceExtra) : title;
     }
     final number = chapter.chapterNum;
     final head = number == null
@@ -1317,10 +1625,11 @@ class NovelWorkspacePanel extends ConsumerWidget {
   String? _beatContextFor(Chapter chapter) {
     final beatId = chapter.beatId;
     if (beatId == null) return null;
-    final siblings = chapters
-        .where((item) => !item.isVolume && item.beatId == beatId)
-        .toList()
-      ..sort((a, b) => a.siblingOrder.compareTo(b.siblingOrder));
+    final siblings =
+        chapters
+            .where((item) => !item.isVolume && item.beatId == beatId)
+            .toList()
+          ..sort((a, b) => a.siblingOrder.compareTo(b.siblingOrder));
     final position = siblings.indexWhere((item) => item.id == chapter.id) + 1;
     for (final outline in outlineEntries) {
       for (final beat in outline.beats) {

@@ -2,6 +2,7 @@
 // 关联文件:
 //   lib/shared/widgets/md/reveric_markdown_editor.dart
 //   lib/desktop/widgets/workspace/chapter_editor.dart
+//   lib/desktop/widgets/workspace/novel_workspace_panel.dart
 //   lib/shared/localization/locale_keys.dart
 //   assets/translations/en/editor.json
 //   assets/translations/zh-CN/editor.json
@@ -57,6 +58,69 @@ class TextFindReplaceScope extends StatefulWidget {
     return context
         .dependOnInheritedWidgetOfExactType<_TextFindActiveMatchScope>()
         ?.activeMatch;
+  }
+
+  /// 把编辑器里的一段字符范围滚进视口。程序化改 selection 不会走 EditableText 的
+  /// 键盘/拖拽 bringIntoView 路径，需要主动 reveal（章节编辑器外层有
+  /// SingleChildScrollView）。查找替换跳匹配与文风体检「定位到原文」共用这一条，
+  /// 编辑器没挂上（focusNode 无 context）时静默不滚。
+  static void revealRange({
+    required FocusNode editorFocusNode,
+    required TextRange range,
+  }) {
+    final hostContext = editorFocusNode.context;
+    if (hostContext == null) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!hostContext.mounted) {
+        return;
+      }
+      final editableContext = editorFocusNode.context;
+      if (editableContext == null) {
+        return;
+      }
+      final renderEditable = _findRenderEditable(editableContext);
+      if (renderEditable == null) {
+        return;
+      }
+      final boxes = renderEditable.getBoxesForSelection(
+        TextSelection(baseOffset: range.start, extentOffset: range.end),
+      );
+      final Rect localRect;
+      if (boxes.isEmpty) {
+        localRect = renderEditable.getLocalRectForCaret(
+          TextPosition(offset: range.start),
+        );
+      } else {
+        localRect = boxes
+            .map((box) => box.toRect())
+            .reduce((a, b) => a.expandToInclude(b));
+      }
+      renderEditable.showOnScreen(rect: localRect);
+    });
+  }
+
+  static RenderEditable? _findRenderEditable(BuildContext context) {
+    final self = context.findRenderObject();
+    if (self is RenderEditable) {
+      return self;
+    }
+    RenderEditable? found;
+    void visit(Element element) {
+      if (found != null) {
+        return;
+      }
+      final renderObject = element.renderObject;
+      if (renderObject is RenderEditable) {
+        found = renderObject;
+        return;
+      }
+      element.visitChildren(visit);
+    }
+
+    context.visitChildElements(visit);
+    return found;
   }
 
   @override
@@ -382,55 +446,10 @@ class _TextFindReplaceScopeState extends State<TextFindReplaceScope> {
       injected(range, focusEditor: focusEditor);
       return;
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) {
-        return;
-      }
-      final editableContext = widget.editorFocusNode.context;
-      if (editableContext == null) {
-        return;
-      }
-      final renderEditable = _findRenderEditable(editableContext);
-      if (renderEditable == null) {
-        return;
-      }
-      final boxes = renderEditable.getBoxesForSelection(
-        TextSelection(baseOffset: range.start, extentOffset: range.end),
-      );
-      final Rect localRect;
-      if (boxes.isEmpty) {
-        localRect = renderEditable.getLocalRectForCaret(
-          TextPosition(offset: range.start),
-        );
-      } else {
-        localRect = boxes
-            .map((box) => box.toRect())
-            .reduce((a, b) => a.expandToInclude(b));
-      }
-      renderEditable.showOnScreen(rect: localRect);
-    });
-  }
-
-  RenderEditable? _findRenderEditable(BuildContext context) {
-    final self = context.findRenderObject();
-    if (self is RenderEditable) {
-      return self;
-    }
-    RenderEditable? found;
-    void visit(Element element) {
-      if (found != null) {
-        return;
-      }
-      final renderObject = element.renderObject;
-      if (renderObject is RenderEditable) {
-        found = renderObject;
-        return;
-      }
-      element.visitChildren(visit);
-    }
-
-    context.visitChildElements(visit);
-    return found;
+    TextFindReplaceScope.revealRange(
+      editorFocusNode: widget.editorFocusNode,
+      range: range,
+    );
   }
 
   void _replaceCurrent() {
