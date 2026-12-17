@@ -1,12 +1,12 @@
 {
   "schema": 1,
-  "version": 4,
-  "builtAt": "2026-12-13",
+  "version": 5,
+  "builtAt": "2026-12-17",
   "files": [
     {
       "file": "rule_packs.json",
-      "bytes": 72289,
-      "sha256": "9824d597b4f52f40221f129798481a25e450321b987264532be0307064c9ee29"
+      "bytes": 75631,
+      "sha256": "52ac49f06f391838c965263a855de4f756e900241aa6836690e854c8065d594c"
     },
     {
       "file": "short_drama_packs.json",

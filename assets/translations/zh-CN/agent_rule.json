@@ -26,6 +26,7 @@
   "agent_rule.pack_selected_total": "已选 {count} 条",
   "agent_rule.pack_cart_hint": "可跨包勾选，一次导入",
   "agent_rule.group_title": "规则体系",
+  "agent_rule.tab_local": "本作规则",
   "agent_rule.list_hint": "为《{title}》设定 AI 必须遵守的写作规则。",
   "agent_rule.edit_subtitle": "编辑规则的约束内容",
   "agent_rule.empty": "暂无智能体规则，点击 + 新建",

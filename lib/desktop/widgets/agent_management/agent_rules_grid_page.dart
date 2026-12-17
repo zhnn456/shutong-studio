@@ -28,12 +28,14 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../shared/components/reveric_button.dart';
 import '../../../shared/components/reveric_search_field.dart';
+import '../../../shared/components/reveric_segmented_control.dart';
 import '../../../shared/components/reveric_switch.dart';
 import '../../../shared/database/novel_content_database.dart';
 import '../../../shared/localization/app_localization.dart';
 import '../../../shared/localization/locale_keys.dart';
 import '../../../shared/logger/app_logger.dart';
 import '../../../shared/models/agent_rule_pack.dart';
+import '../../../shared/models/content_kind.dart';
 import '../../../shared/models/novel_workspace.dart';
 import '../../../shared/providers/agent_rule_providers.dart';
 import '../../../shared/providers/novel_providers.dart';
@@ -47,6 +49,57 @@ import 'home_management_cards.dart';
 final _log = AppLogger.forModule('AgentRulesGrid');
 
 const _ungroupedLabel = '未分组';
+
+/// 规则体系页的两个标签：本作已启用的规则 / 可导入的规则库。
+enum _RulesTab { local, library }
+
+class _RulesModeTabs extends StatelessWidget {
+  const _RulesModeTabs({
+    required this.tab,
+    required this.libraryLabel,
+    required this.onChanged,
+  });
+
+  final _RulesTab tab;
+  final String libraryLabel;
+  final ValueChanged<_RulesTab> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = RevericTheme.colorsOf(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        RevericSpacing.x2l,
+        RevericSpacing.sm,
+        RevericSpacing.x2l,
+        RevericSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.border)),
+      ),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: SizedBox(
+          width: 280,
+          child: RevericSegmentedControl<_RulesTab>(
+            segments: [
+              RevericSegment<_RulesTab>(
+                value: _RulesTab.local,
+                label: context.t(LocaleKeys.agentRuleTabLocal),
+              ),
+              RevericSegment<_RulesTab>(
+                value: _RulesTab.library,
+                label: libraryLabel,
+              ),
+            ],
+            selected: tab,
+            onChanged: onChanged,
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 bool _matchesAgentRule(String query, AgentRule rule) {
   if (query.isEmpty) {
@@ -78,10 +131,14 @@ class AgentRulesGridPage extends HookConsumerWidget {
     required this.onOpen,
     required this.onCreate,
     this.onBack,
+    this.contentKind = contentKindNovel,
   });
 
   final String databasePath;
   final String novelId;
+
+  /// 作品类型：剧本作品默认把规则库切到「短剧」分类。
+  final String contentKind;
   final GlobalKey headerGestureExclusionKey;
   final ValueChanged<AgentRule> onOpen;
   final VoidCallback onCreate;
@@ -95,6 +152,11 @@ class AgentRulesGridPage extends HookConsumerWidget {
     final search = useDebouncedSearch();
     final group = useState<String?>(null);
     final selectedId = useState<String?>(null);
+    final tab = useState<_RulesTab>(_RulesTab.local);
+    // 剧本作品直接落在「短剧」分类：小说与剧本共用本页，按作品类型给不同默认值。
+    final libraryInitialCategory = contentKind == contentKindScreenplay
+        ? '短剧'
+        : null;
     final packsAsync = useFuture(
       useMemoized(() => loadAgentRulePacks(), const []),
     );
@@ -122,24 +184,7 @@ class AgentRulesGridPage extends HookConsumerWidget {
     }
 
     Future<void> importFromLibrary() async {
-      final imported = await showAgentRuleLibraryPage(
-        context: context,
-        databasePath: databasePath,
-        novelId: novelId,
-      );
-      if (imported == null || imported == 0 || !context.mounted) {
-        return;
-      }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            context.t(
-              LocaleKeys.agentRulePackImported,
-              namedArgs: {'count': '$imported'},
-            ),
-          ),
-        ),
-      );
+      tab.value = _RulesTab.library;
     }
 
     Future<void> setEnabled(AgentRule rule, bool enabled) async {
@@ -219,7 +264,37 @@ class AgentRulesGridPage extends HookConsumerWidget {
           ),
         ],
       ),
-      child: rulesAsync.when(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _RulesModeTabs(
+            tab: tab.value,
+            libraryLabel: context.t(LocaleKeys.agentRulePackLibrary),
+            onChanged: (value) => tab.value = value,
+          ),
+          Expanded(
+            child: tab.value == _RulesTab.library
+                ? AgentRuleLibraryView(
+                    databasePath: databasePath,
+                    novelId: novelId,
+                    initialCategory: libraryInitialCategory,
+                    onImported: (imported) {
+                      if (!context.mounted || imported <= 0) {
+                        return;
+                      }
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            context.t(
+                              LocaleKeys.agentRulePackImported,
+                              namedArgs: {'count': '$imported'},
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  )
+                : rulesAsync.when(
         loading: () => const HomeManagementLoadingState(),
         error: (_, _) => HomeManagementErrorState(
           message: context.t(LocaleKeys.commonLoadFailed),
@@ -259,6 +334,7 @@ class AgentRulesGridPage extends HookConsumerWidget {
                     group.value = value;
                     search.controller.clear();
                   },
+                  onBrowseLibrary: () => tab.value = _RulesTab.library,
                 ),
               ),
               _VerticalRule(color: colors.border),
@@ -350,6 +426,9 @@ class AgentRulesGridPage extends HookConsumerWidget {
             ],
           );
         },
+              ),
+          ),
+        ],
       ),
     );
   }
@@ -390,6 +469,7 @@ class _RuleGroupColumn extends StatelessWidget {
     required this.order,
     required this.selected,
     required this.onSelect,
+    this.onBrowseLibrary,
   });
 
   final int total;
@@ -397,6 +477,7 @@ class _RuleGroupColumn extends StatelessWidget {
   final List<String> order;
   final String? selected;
   final ValueChanged<String?> onSelect;
+  final VoidCallback? onBrowseLibrary;
 
   @override
   Widget build(BuildContext context) {
@@ -431,6 +512,16 @@ class _RuleGroupColumn extends StatelessWidget {
               active: selected == name,
               onTap: () => onSelect(name),
             ),
+          if (onBrowseLibrary != null) ...[
+            const SizedBox(height: RevericSpacing.sm),
+            _GroupRow(
+              label: context.t(LocaleKeys.agentRulePackLibrary),
+              count: 0,
+              active: false,
+              onTap: onBrowseLibrary!,
+              showCount: false,
+            ),
+          ],
         ],
       ),
     );
@@ -443,12 +534,14 @@ class _GroupRow extends StatelessWidget {
     required this.count,
     required this.active,
     required this.onTap,
+    this.showCount = true,
   });
 
   final String label;
   final int count;
   final bool active;
   final VoidCallback onTap;
+  final bool showCount;
 
   @override
   Widget build(BuildContext context) {
@@ -485,10 +578,11 @@ class _GroupRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              Text(
-                '$count',
-                style: typo.uiTiny.copyWith(color: colors.textSubtle),
-              ),
+              if (showCount)
+                Text(
+                  '$count',
+                  style: typo.uiTiny.copyWith(color: colors.textSubtle),
+                ),
             ],
           ),
         ),

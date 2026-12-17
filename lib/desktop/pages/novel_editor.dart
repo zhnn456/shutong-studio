@@ -4746,6 +4746,7 @@ class NovelEditorPage extends HookConsumerWidget {
                   _EditorAgentRulesListSelection() => AgentRulesGridPage(
                     novelId: novelId,
                     databasePath: databasePath,
+                    contentKind: novel.contentKind,
                     headerGestureExclusionKey: workspaceHeaderToolbarKey,
                     onBack: () {
                       unawaited(attemptLeaveEditorPage());

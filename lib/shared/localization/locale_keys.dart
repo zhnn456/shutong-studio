@@ -936,6 +936,7 @@ abstract final class LocaleKeys {
   static const agentRulePackSelectedTotal = 'agent_rule.pack_selected_total';
   static const agentRulePackCartHint = 'agent_rule.pack_cart_hint';
   static const agentRuleGroupTitle = 'agent_rule.group_title';
+  static const agentRuleTabLocal = 'agent_rule.tab_local';
   static const agentRuleSaveBeforeDragHint = 'agent_rule.save_before_drag_hint';
   static const agentRuleTitle = 'agent_rule.title';
   // ── agent_shortcut ────────────────────────────────────────
@@ -2111,6 +2112,9 @@ abstract final class LocaleKeys {
   static const commonChapterNumber = 'common.chapter_number';
   static const commonClose = 'common.close';
   static const commonWhatsNewGotIt = 'common.whats_new_got_it';
+  static const commonWhatsNewUpdatedTo = 'common.whats_new_updated_to';
+  static const commonWhatsNewFromVersion = 'common.whats_new_from_version';
+  static const commonWhatsNewNoNotes = 'common.whats_new_no_notes';
   static const commonCollapse = 'common.collapse';
   static const commonCollapseSidebar = 'common.collapse_sidebar';
   static const commonComplexity = 'common.complexity';
@@ -5225,6 +5229,8 @@ abstract final class LocaleKeys {
   static const settingsUpdateView = 'settings.update_view';
   static const settingsUpdateEntry = 'settings.update_entry';
   static const settingsAboutUpdateAvailable = 'settings.about_update_available';
+  static const settingsAboutReleaseNotes = 'settings.about_release_notes';
+  static const settingsAboutDownloadedHint = 'settings.about_downloaded_hint';
   static const settingsAboutDownloadUpdate = 'settings.about_download_update';
   static const settingsAboutDownloadingProgress =
       'settings.about_downloading_progress';
@@ -7401,6 +7407,14 @@ abstract final class LocaleKeys {
       'screenplay.production.nodeInfoLayer';
   static const productionNodeInfoAssets =
       'screenplay.production.nodeInfoAssets';
+  static const productionNodeInfoModel =
+      'screenplay.production.nodeInfoModel';
+  static const productionNodeInfoDuration =
+      'screenplay.production.nodeInfoDuration';
+  static const productionNodeInfoPrompt =
+      'screenplay.production.nodeInfoPrompt';
+  static const productionReferenceAllDone =
+      'screenplay.production.referenceAllDone';
   static const productionShortcutUndo = 'screenplay.production.shortcutUndo';
   static const productionShortcutRedo = 'screenplay.production.shortcutRedo';
   static const productionShortcutCopyPaste =
@@ -7440,4 +7454,309 @@ abstract final class LocaleKeys {
       'screenplay.production.remakeRoleProp';
   static const productionRemakeRoleStyle =
       'screenplay.production.remakeRoleStyle';
+  static const productionRemakeRoleAuto =
+      'screenplay.production.remakeRoleAuto';
+  static const productionRemakeReferencesTitle =
+      'screenplay.production.remakeReferencesTitle';
+  static const productionRemakeWarningMissingSource =
+      'screenplay.production.remakeWarningMissingSource';
+  static const productionRemakeWarningNoModel =
+      'screenplay.production.remakeWarningNoModel';
+  static const productionRemakeWarningUnsupported =
+      'screenplay.production.remakeWarningUnsupported';
+  static const productionRemakeWarningUnassigned =
+      'screenplay.production.remakeWarningUnassigned';
+  static const productionRemakeWarningLimit =
+      'screenplay.production.remakeWarningLimit';
+  static const productionRemakeWarningNoRole =
+      'screenplay.production.remakeWarningNoRole';
+  static const productionStemSeparate =
+      'screenplay.production.stemSeparate';
+  static const productionStemRunning = 'screenplay.production.stemRunning';
+  static const productionStemDone = 'screenplay.production.stemDone';
+  static const productionStemFailed = 'screenplay.production.stemFailed';
+  static const productionStemFailedWith =
+      'screenplay.production.stemFailedWith';
+  static const productionStemCancelled =
+      'screenplay.production.stemCancelled';
+  static const productionStemExpand = 'screenplay.production.stemExpand';
+  static const productionStemCollapse = 'screenplay.production.stemCollapse';
+  static const productionStemViewResult =
+      'screenplay.production.stemViewResult';
+  static const productionStemTooLong = 'screenplay.production.stemTooLong';
+  static const productionStemTooLarge = 'screenplay.production.stemTooLarge';
+  static const productionStemMonoUnsupported =
+      'screenplay.production.stemMonoUnsupported';
+  static const productionStemUnavailable =
+      'screenplay.production.stemUnavailable';
+  static const productionStemCenterLabel =
+      'screenplay.production.stemCenterLabel';
+  static const productionStemCenterNote =
+      'screenplay.production.stemCenterNote';
+  static const productionStemVocalName =
+      'screenplay.production.stemVocalName';
+  static const productionStemAccompanimentName =
+      'screenplay.production.stemAccompanimentName';
+  static const productionFfmpegUnavailable =
+      'screenplay.production.ffmpegUnavailable';
+  static const productionImageNameCrop =
+      'screenplay.production.imageNameCrop';
+  static const productionImageNameAnnotate =
+      'screenplay.production.imageNameAnnotate';
+  static const productionImageNameGrade =
+      'screenplay.production.imageNameGrade';
+  static const productionStoryboardFirstFrameTitle =
+      'screenplay.production.storyboardFirstFrameTitle';
+  static const productionStoryboardReferenceTitle =
+      'screenplay.production.storyboardReferenceTitle';
+  static const productionStoryboardReferenceRole =
+      'screenplay.production.storyboardReferenceRole';
+  static const productionStoryboardShotTableTitle =
+      'screenplay.production.storyboardShotTableTitle';
+  static const productionStoryboardDefaultShotTitle =
+      'screenplay.production.storyboardDefaultShotTitle';
+  static const productionStoryboardTableField =
+      'screenplay.production.storyboardTableField';
+  static const productionStoryboardTableContent =
+      'screenplay.production.storyboardTableContent';
+  static const productionStoryboardTableClip =
+      'screenplay.production.storyboardTableClip';
+  static const productionStoryboardTableDuration =
+      'screenplay.production.storyboardTableDuration';
+  static const productionStoryboardTableRange =
+      'screenplay.production.storyboardTableRange';
+  static const productionStoryboardTableFormat =
+      'screenplay.production.storyboardTableFormat';
+  static const productionStoryboardTableModel =
+      'screenplay.production.storyboardTableModel';
+  static const productionStoryboardTableAsset =
+      'screenplay.production.storyboardTableAsset';
+  static const productionStoryboardTablePrompt =
+      'screenplay.production.storyboardTablePrompt';
+  static const productionStoryboardTableContinuityOut =
+      'screenplay.production.storyboardTableContinuityOut';
+  static const productionStoryboardTableContinuity =
+      'screenplay.production.storyboardTableContinuity';
+  static const productionStoryboardTableContinuityStale =
+      'screenplay.production.storyboardTableContinuityStale';
+  static const productionBatchDefaultRowTitle =
+      'screenplay.production.batchDefaultRowTitle';
+  static const productionAutoShotTitle =
+      'screenplay.production.autoShotTitle';
+  static const productionRetakeTitle = 'screenplay.production.retakeTitle';
+  static const productionLayerGroupTitle =
+      'screenplay.production.layerGroupTitle';
+  static const productionLayerGroupName =
+      'screenplay.production.layerGroupName';
+  static const productionLayerCompositeName =
+      'screenplay.production.layerCompositeName';
+  static const productionLayerFallbackMask =
+      'screenplay.production.layerFallbackMask';
+  static const productionArtCritique =
+      'screenplay.production.artCritique';
+  static const productionArtCritiqueNoPrompt =
+      'screenplay.production.artCritiqueNoPrompt';
+  static const productionArtCritiqueInstructionHint =
+      'screenplay.production.artCritiqueInstructionHint';
+  static const productionArtCritiqueUnavailableTitle =
+      'screenplay.production.artCritiqueUnavailableTitle';
+  static const productionArtCritiqueUnavailable =
+      'screenplay.production.artCritiqueUnavailable';
+  static const productionArtCritiqueFailed =
+      'screenplay.production.artCritiqueFailed';
+  static const productionArtCritiqueStrengths =
+      'screenplay.production.artCritiqueStrengths';
+  static const productionArtCritiqueProblems =
+      'screenplay.production.artCritiqueProblems';
+  static const productionArtCritiqueSuggestions =
+      'screenplay.production.artCritiqueSuggestions';
+  static const productionArtCritiqueApply =
+      'screenplay.production.artCritiqueApply';
+  static const productionArtCritiqueRun =
+      'screenplay.production.artCritiqueRun';
+  static const aiApprovalRiskRead = 'ai.approval.riskRead';
+  static const aiApprovalRiskWrite = 'ai.approval.riskWrite';
+  static const aiApprovalRiskDestructive = 'ai.approval.riskDestructive';
+  static const productionBatchTable = 'screenplay.production.batchTable';
+  static const productionAddBatchTableHint =
+      'screenplay.production.addBatchTableHint';
+  static const productionBatchTableEdit =
+      'screenplay.production.batchTableEdit';
+  static const productionBatchTableGlobalPrompt =
+      'screenplay.production.batchTableGlobalPrompt';
+  static const productionBatchTableGlobalPromptHint =
+      'screenplay.production.batchTableGlobalPromptHint';
+  static const productionBatchTableGlobalBadge =
+      'screenplay.production.batchTableGlobalBadge';
+  static const productionBatchTableGlobalCoversRow =
+      'screenplay.production.batchTableGlobalCoversRow';
+  static const productionBatchTableRowIndex =
+      'screenplay.production.batchTableRowIndex';
+  static const productionBatchTableRowTitle =
+      'screenplay.production.batchTableRowTitle';
+  static const productionBatchTableRowPrompt =
+      'screenplay.production.batchTableRowPrompt';
+  static const productionBatchTableRowRefs =
+      'screenplay.production.batchTableRowRefs';
+  static const productionBatchTableRowRefDefault =
+      'screenplay.production.batchTableRowRefDefault';
+  static const productionBatchTableRowRefPick =
+      'screenplay.production.batchTableRowRefPick';
+  static const productionBatchTableRowRefClear =
+      'screenplay.production.batchTableRowRefClear';
+  static const productionBatchTableAddRow =
+      'screenplay.production.batchTableAddRow';
+  static const productionBatchTableRemoveRow =
+      'screenplay.production.batchTableRemoveRow';
+  static const productionBatchTableImportHint =
+      'screenplay.production.batchTableImportHint';
+  static const productionBatchTableImportAction =
+      'screenplay.production.batchTableImportAction';
+  static const productionBatchTableRowsSummary =
+      'screenplay.production.batchTableRowsSummary';
+  static const productionBatchTableEmpty =
+      'screenplay.production.batchTableEmpty';
+  static const productionBatchTableGeneratePending =
+      'screenplay.production.batchTableGeneratePending';
+  static const productionBatchTableConfirmTitle =
+      'screenplay.production.batchTableConfirmTitle';
+  static const productionBatchTableConfirmBody =
+      'screenplay.production.batchTableConfirmBody';
+  static const productionBatchTableNoPending =
+      'screenplay.production.batchTableNoPending';
+  static const productionBatchTableEnqueued =
+      'screenplay.production.batchTableEnqueued';
+  static const productionBatchTableEnqueuedWithFailed =
+      'screenplay.production.batchTableEnqueuedWithFailed';
+  static const productionBatchTableUndo =
+      'screenplay.production.batchTableUndo';
+  static const productionBatchTableUndoDone =
+      'screenplay.production.batchTableUndoDone';
+  static const productionBatchTableStatusPending =
+      'screenplay.production.batchTableStatusPending';
+  static const productionBatchTableStatusQueued =
+      'screenplay.production.batchTableStatusQueued';
+  static const productionBatchTableStatusDone =
+      'screenplay.production.batchTableStatusDone';
+  static const productionBatchTableStatusFailed =
+      'screenplay.production.batchTableStatusFailed';
+  static const productionBatchTableNoPrompt =
+      'screenplay.production.batchTableNoPrompt';
+  static const productionBatchTablePromptPlaceholder =
+      'screenplay.production.batchTablePromptPlaceholder';
+  static const productionBatchTableRetry =
+      'screenplay.production.batchTableRetry';
+  static const productionStoryboardSync =
+      'screenplay.production.storyboardSync';
+  static const productionStoryboardSyncStale =
+      'screenplay.production.storyboardSyncStale';
+  static const productionStoryboardSyncDone =
+      'screenplay.production.storyboardSyncDone';
+  static const productionStoryboardStaleBadge =
+      'screenplay.production.storyboardStaleBadge';
+  static const productionStoryboardStaleCount =
+      'screenplay.production.storyboardStaleCount';
+  static const productionStoryboardCanvasStats =
+      'screenplay.production.storyboardCanvasStats';
+  static const productionAdoptToStoryboard =
+      'screenplay.production.adoptToStoryboard';
+  static const productionAdoptAndRegenerateNext =
+      'screenplay.production.adoptAndRegenerateNext';
+  static const productionAdoptDone = 'screenplay.production.adoptDone';
+  static const productionAdoptRegenerateDone =
+      'screenplay.production.adoptRegenerateDone';
+  static const productionRevertAdoption =
+      'screenplay.production.revertAdoption';
+  static const productionRevertAdoptionDone =
+      'screenplay.production.revertAdoptionDone';
+  static const productionRevertAdoptionNone =
+      'screenplay.production.revertAdoptionNone';
+  static const productionScriptHandoff =
+      'screenplay.production.scriptHandoff';
+  static const productionScriptHandoffDone =
+      'screenplay.production.scriptHandoffDone';
+  static const storyboardContinuitySection =
+      'screenplay.storyboard.continuitySection';
+  static const storyboardContinuityVisual =
+      'screenplay.storyboard.continuityVisual';
+  static const storyboardContinuityAction =
+      'screenplay.storyboard.continuityAction';
+  static const storyboardContinuityDialogue =
+      'screenplay.storyboard.continuityDialogue';
+  static const storyboardContinuityStaleBadge =
+      'screenplay.storyboard.continuityStaleBadge';
+  static const storyboardClipIn = 'screenplay.storyboard.clipIn';
+  static const storyboardClipOut = 'screenplay.storyboard.clipOut';
+  static const storyboardClipRangeHint = 'screenplay.storyboard.clipRangeHint';
+  static const storyboardDialogueReview = 'screenplay.storyboard.dialogueReview';
+  static const storyboardDialogueReviewTitle =
+      'screenplay.storyboard.dialogueReviewTitle';
+  static const storyboardDialogueReviewSummary =
+      'screenplay.storyboard.dialogueReviewSummary';
+  static const storyboardDialogueReviewOk =
+      'screenplay.storyboard.dialogueReviewOk';
+  static const storyboardDialogueReviewLocate =
+      'screenplay.storyboard.dialogueReviewLocate';
+  static const storyboardDialogueIssueMissing =
+      'screenplay.storyboard.dialogueIssueMissing';
+  static const storyboardDialogueIssueExtra =
+      'screenplay.storyboard.dialogueIssueExtra';
+  static const storyboardDialogueIssueDuplicate =
+      'screenplay.storyboard.dialogueIssueDuplicate';
+  static const storyboardDialogueIssueOrder =
+      'screenplay.storyboard.dialogueIssueOrder';
+  static const storyboardDialogueIssueCharacter =
+      'screenplay.storyboard.dialogueIssueCharacter';
+  static const storyboardDialogueIssueMissingMessage =
+      'screenplay.storyboard.dialogueIssueMissingMessage';
+  static const storyboardDialogueIssueExtraMessage =
+      'screenplay.storyboard.dialogueIssueExtraMessage';
+  static const storyboardDialogueIssueDuplicateMessage =
+      'screenplay.storyboard.dialogueIssueDuplicateMessage';
+  static const storyboardDialogueIssueOrderMessage =
+      'screenplay.storyboard.dialogueIssueOrderMessage';
+  static const storyboardDialogueIssueCharacterMessage =
+      'screenplay.storyboard.dialogueIssueCharacterMessage';
+  static const storyboardDirectorRehearsal =
+      'screenplay.storyboard.directorRehearsal';
+  static const storyboardDirectorPresetBindPrevious =
+      'screenplay.storyboard.directorPresetBindPrevious';
+  static const storyboardDirectorPresetTailFrame =
+      'screenplay.storyboard.directorPresetTailFrame';
+  static const storyboardDirectorPresetSingle =
+      'screenplay.storyboard.directorPresetSingle';
+  static const storyboardDirectorRehearsalPrompt =
+      'screenplay.storyboard.directorRehearsalPrompt';
+  static const storyboardDirectorRehearsalContinuity =
+      'screenplay.storyboard.directorRehearsalContinuity';
+  static const storyboardDirectorRehearsalFirstFrame =
+      'screenplay.storyboard.directorRehearsalFirstFrame';
+  static const storyboardDirectorRehearsalInputs =
+      'screenplay.storyboard.directorRehearsalInputs';
+  static const storyboardDirectorRehearsalNone =
+      'screenplay.storyboard.directorRehearsalNone';
+  static const storyboardDirectorRehearsalNote =
+      'screenplay.storyboard.directorRehearsalNote';
+  static const storyboardDirectorApplyPrompt =
+      'screenplay.storyboard.directorApplyPrompt';
+  static const storyboardDirectorGenerateClip =
+      'screenplay.storyboard.directorGenerateClip';
+  static const storyboardDirectorPromptApplied =
+      'screenplay.storyboard.directorPromptApplied';
+  static const storyboardDirectorRehearsalClipRange =
+      'screenplay.storyboard.directorRehearsalClipRange';
+  static const productionEpisodeExport =
+      'screenplay.production.episodeExport';
+  static const productionEpisodeExportPickDir =
+      'screenplay.production.episodeExportPickDir';
+  static const productionEpisodeExportExporting =
+      'screenplay.production.episodeExportExporting';
+  static const productionEpisodeExportSaved =
+      'screenplay.production.episodeExportSaved';
+  static const productionEpisodeExportSavedMissing =
+      'screenplay.production.episodeExportSavedMissing';
+  static const productionEpisodeExportExists =
+      'screenplay.production.episodeExportExists';
+  static const productionEpisodeExportFailed =
+      'screenplay.production.episodeExportFailed';
 }

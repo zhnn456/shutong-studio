@@ -64,6 +64,7 @@ import 'shared/providers/settings_providers.dart';
 import 'shared/services/ai/prompt_template.dart';
 import 'shared/services/ai/model_capability_sync.dart';
 import 'shared/services/app_initialization.dart';
+import 'shared/services/agent_rule_pack_service.dart';
 import 'shared/services/crash_reporting/crash_sentinel.dart';
 import 'shared/services/device_id_service.dart';
 import 'shared/services/license_service.dart';
@@ -283,6 +284,8 @@ Future<void> _initializeAppData() async {
     'Model capabilities',
     ModelCapabilitySync.loadCacheThenRefresh,
   );
+  // 规则库热更：每天最多查一次，失败静默；不能挡用户进软件。
+  unawaited(checkRulePackUpdateOnStartup());
 
   _log.checkpoint('App initialization tasks START');
   final database = AppDatabase();

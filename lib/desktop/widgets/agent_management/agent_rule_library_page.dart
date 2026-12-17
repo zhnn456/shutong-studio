@@ -54,20 +54,35 @@ Future<int?> showAgentRuleLibraryPage({
   );
 }
 
-class AgentRuleLibraryPage extends HookConsumerWidget {
-  const AgentRuleLibraryPage({
+/// 规则库视图：三栏浏览（分类 / 规则包 / 包内条文）与跨包勾选导入。
+///
+/// 既可独立成页（[AgentRuleLibraryPage]），也可直接嵌进「规则体系」页做
+/// 第二个标签（[onImported] 非空时不关闭页面，只把导入条数回调给宿主）。
+class AgentRuleLibraryView extends HookConsumerWidget {
+  const AgentRuleLibraryView({
     super.key,
     required this.databasePath,
     required this.novelId,
+    this.onImported,
+    this.showUpdateBar = true,
+    this.initialCategory,
   });
 
   final String databasePath;
   final String novelId;
 
+  /// 导入成功后的回调；为空表示独立页面模式，直接关闭并返回条数。
+  final ValueChanged<int>? onImported;
+
+  /// 是否在顶部渲染「版本 + 检查更新」条；宿主已有同类控件时可关掉。
+  final bool showUpdateBar;
+
+  /// 打开时默认选中的分类（剧本作品落到「短剧」，小说留空看全部）。
+  final String? initialCategory;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = RevericTheme.colorsOf(context);
-    final headerGestureExclusionKey = useMemoized(GlobalKey.new, const []);
 
     final reloadTick = useState(0);
     final packsFuture = useMemoized(
@@ -95,7 +110,7 @@ class AgentRuleLibraryPage extends HookConsumerWidget {
     final existingNames = {for (final rule in currentRules) rule.name};
 
     final search = useDebouncedSearch();
-    final category = useState<String?>(null);
+    final category = useState<String?>(initialCategory);
     final packId = useState<String?>(null);
     final selection = useState<Map<String, Set<String>>>(const {});
     final importing = useState(false);
@@ -107,9 +122,9 @@ class AgentRuleLibraryPage extends HookConsumerWidget {
         )
         .where((pack) => pack.matchesQuery(search.query))
         .toList(growable: false);
-    final selectedPack = packs
-        .where((pack) => pack.id == packId.value)
-        .firstOrNull;
+    final selectedPack =
+        packs.where((pack) => pack.id == packId.value).firstOrNull ??
+        visiblePacks.firstOrNull;
 
     int selectedTotal() =>
         selection.value.values.fold(0, (sum, names) => sum + names.length);
@@ -164,7 +179,13 @@ class AgentRuleLibraryPage extends HookConsumerWidget {
         );
         if (context.mounted) {
           importing.value = false;
-          Navigator.of(context).pop(imported);
+          final host = onImported;
+          if (host != null) {
+            selection.value = const {};
+            host(imported);
+          } else {
+            Navigator.of(context).pop(imported);
+          }
         }
       } catch (error, stackTrace) {
         _log.error(
@@ -229,6 +250,170 @@ class AgentRuleLibraryPage extends HookConsumerWidget {
         ? ''
         : '${context.t(LocaleKeys.agentRulePackVersion, namedArgs: {'version': '${statusValue.version}', 'packs': '${statusValue.packCount}', 'rules': '${statusValue.ruleCount}'})} · ${context.t(statusValue.isHotUpdate ? LocaleKeys.agentRulePackSourceHot : LocaleKeys.agentRulePackSourceBundled)}';
 
+    final columns =
+        packsSnapshot.connectionState != ConnectionState.done &&
+            packs.isEmpty
+        ? const Expanded(child: HomeManagementLoadingState())
+        : Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: 232,
+                  child: _LibraryCategoryColumn(
+                    packs: packs,
+                    counts: categories,
+                    selected: category.value,
+                    onSelect: (value) {
+                      category.value = value;
+                      final first = packs
+                          .where(
+                            (pack) => value == null || pack.category == value,
+                          )
+                          .firstOrNull;
+                      packId.value = first?.id;
+                      search.controller.clear();
+                    },
+                  ),
+                ),
+                _VerticalRule(color: colors.border),
+                SizedBox(
+                  width: 392,
+                  child: _LibraryPackColumn(
+                    packs: visiblePacks,
+                    allPacks: packs,
+                    categoryLabel: category.value,
+                    search: search,
+                    selectedPackId: selectedPack?.id,
+                    importedCountOf: (pack) => pack.rules
+                        .where((rule) => existingNames.contains(rule.name))
+                        .length,
+                    onSelect: (id) {
+                      packId.value = id;
+                    },
+                  ),
+                ),
+                _VerticalRule(color: colors.border),
+                Expanded(
+                  child: _LibraryDetailColumn(
+                    packs: packs,
+                    pack: selectedPack,
+                    existingNames: existingNames,
+                    selection: selection.value,
+                    total: selectedTotal(),
+                    importing: importing.value,
+                    onToggle: toggle,
+                    onSelectAll: (pack) {
+                      final free = [
+                        for (final rule in pack.rules)
+                          if (!existingNames.contains(rule.name)) rule.name,
+                      ];
+                      final next = Map<String, Set<String>>.from(
+                        selection.value,
+                      );
+                      final current = next[pack.id];
+                      if (current != null && free.every(current.contains)) {
+                        next.remove(pack.id);
+                      } else {
+                        next[pack.id] = free.toSet();
+                      }
+                      selection.value = next;
+                    },
+                    onClear: () => selection.value = const {},
+                    onImport: () => unawaited(importSelected()),
+                  ),
+                ),
+              ],
+            ),
+          );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (showUpdateBar)
+          _LibraryUpdateBar(
+            versionLabel: versionLabel,
+            checking: checking.value,
+            onCheck: () => unawaited(checkUpdates()),
+          ),
+        columns,
+      ],
+    );
+  }
+}
+
+/// 规则库顶部状态条：库版本与来源 + 手动检查更新。
+class _LibraryUpdateBar extends StatelessWidget {
+  const _LibraryUpdateBar({
+    required this.versionLabel,
+    required this.checking,
+    required this.onCheck,
+  });
+
+  final String versionLabel;
+  final bool checking;
+  final VoidCallback onCheck;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = RevericTheme.colorsOf(context);
+    final typo = RevericTheme.typographyOf(context);
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        RevericSpacing.x2l,
+        RevericSpacing.sm,
+        RevericSpacing.lg,
+        RevericSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.border)),
+      ),
+      child: Row(
+        children: [
+          if (versionLabel.isNotEmpty)
+            Flexible(
+              child: Text(
+                versionLabel,
+                style: typo.uiTiny.copyWith(color: colors.textSubtle),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          const Spacer(),
+          TextButton.icon(
+            onPressed: checking ? null : onCheck,
+            icon: const RevericIcon(RevericIcons.arrow_clockwise, size: 14),
+            label: Text(
+              context.t(
+                checking
+                    ? LocaleKeys.agentRulePackChecking
+                    : LocaleKeys.agentRulePackCheckUpdate,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 独立成页的规则库：宿主页只负责外壳，视图复用 [AgentRuleLibraryView]。
+class AgentRuleLibraryPage extends HookConsumerWidget {
+  const AgentRuleLibraryPage({
+    super.key,
+    required this.databasePath,
+    required this.novelId,
+  });
+
+  final String databasePath;
+  final String novelId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = RevericTheme.colorsOf(context);
+    final headerGestureExclusionKey = useMemoized(GlobalKey.new, const []);
+
     return Material(
       color: colors.canvas,
       child: HomeManagementScaffold(
@@ -236,106 +421,10 @@ class AgentRuleLibraryPage extends HookConsumerWidget {
         icon: RevericIcons.rule_outlined,
         titleKey: LocaleKeys.agentRulePackLibrary,
         onBack: () => Navigator.of(context).pop(),
-        secondaryAction: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (versionLabel.isNotEmpty)
-              Text(
-                versionLabel,
-                style: RevericTheme.typographyOf(
-                  context,
-                ).uiTiny.copyWith(color: colors.textSubtle),
-              ),
-            const SizedBox(width: RevericSpacing.sm),
-            TextButton.icon(
-              onPressed: checking.value
-                  ? null
-                  : () => unawaited(checkUpdates()),
-              icon: const RevericIcon(RevericIcons.arrow_clockwise, size: 14),
-              label: Text(
-                context.t(
-                  checking.value
-                      ? LocaleKeys.agentRulePackChecking
-                      : LocaleKeys.agentRulePackCheckUpdate,
-                ),
-              ),
-            ),
-          ],
+        child: AgentRuleLibraryView(
+          databasePath: databasePath,
+          novelId: novelId,
         ),
-        child:
-            packsSnapshot.connectionState != ConnectionState.done &&
-                packs.isEmpty
-            ? const HomeManagementLoadingState()
-            : Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    width: 232,
-                    child: _LibraryCategoryColumn(
-                      packs: packs,
-                      counts: categories,
-                      selected: category.value,
-                      onSelect: (value) {
-                        category.value = value;
-                        final first = packs
-                            .where(
-                              (pack) => value == null || pack.category == value,
-                            )
-                            .firstOrNull;
-                        packId.value = first?.id;
-                        search.controller.clear();
-                      },
-                    ),
-                  ),
-                  _VerticalRule(color: colors.border),
-                  SizedBox(
-                    width: 392,
-                    child: _LibraryPackColumn(
-                      packs: visiblePacks,
-                      allPacks: packs,
-                      categoryLabel: category.value,
-                      search: search,
-                      selectedPackId: packId.value,
-                      importedCountOf: (pack) => pack.rules
-                          .where((rule) => existingNames.contains(rule.name))
-                          .length,
-                      onSelect: (id) {
-                        packId.value = id;
-                      },
-                    ),
-                  ),
-                  _VerticalRule(color: colors.border),
-                  Expanded(
-                    child: _LibraryDetailColumn(
-                      packs: packs,
-                      pack: selectedPack,
-                      existingNames: existingNames,
-                      selection: selection.value,
-                      total: selectedTotal(),
-                      importing: importing.value,
-                      onToggle: toggle,
-                      onSelectAll: (pack) {
-                        final free = [
-                          for (final rule in pack.rules)
-                            if (!existingNames.contains(rule.name)) rule.name,
-                        ];
-                        final next = Map<String, Set<String>>.from(
-                          selection.value,
-                        );
-                        final current = next[pack.id];
-                        if (current != null && free.every(current.contains)) {
-                          next.remove(pack.id);
-                        } else {
-                          next[pack.id] = free.toSet();
-                        }
-                        selection.value = next;
-                      },
-                      onClear: () => selection.value = const {},
-                      onImport: () => unawaited(importSelected()),
-                    ),
-                  ),
-                ],
-              ),
       ),
     );
   }

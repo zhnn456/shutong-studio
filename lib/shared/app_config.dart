@@ -1,4 +1,4 @@
-// 职责: 应用级别编译期常量（版本号、功能开关、产品线、匿名上报地址、反馈渠道、匿名诊断公共头）
+﻿// 职责: 应用级别编译期常量（版本号、功能开关、产品线、匿名上报地址、反馈渠道、匿名诊断公共头）
 // 关联文件:
 //   lib/shared/providers/trace_providers.dart
 //   lib/shared/providers/anonymous_reporting_providers.dart
@@ -10,7 +10,7 @@
 /// 应用版本号。
 /// 与 pubspec.yaml 的 version 字段保持同步，由 release.sh 一同更新。
 /// 供需要同步获取版本号的场景使用（如匿名上报），避免 PackageInfo 异步调用。
-const appVersion = '0.6.37';
+const appVersion = '0.6.38';
 
 /// 匿名诊断接收地址，包含完整路径；请求不追加业务 API 后缀。
 /// 为空表示本构建不接匿名诊断：不上报，也不展示 opt-in 入口。
@@ -30,7 +30,7 @@ const revericPluginMarketplaceIndexUrl =
 /// 规则库热更清单地址：清单与各数据文件同目录，版本号递增即可热更。
 /// 为空表示只使用安装包内置规则库，不发网络请求。
 const revericRulePackManifestUrl =
-    'https://raw.githubusercontent.com/zhnn456/shutong-studio/main/rule_packs/manifest.json';
+    'https://debiaoai.com/shutong/rule_packs/manifest.json';
 
 /// AGPLv3 第 7 条附加条款要求修改版保留的作者署名，与 NOTICES 保持一致，不做本地化。
 const revericAttribution = 'Based on Reveric by looplj.';

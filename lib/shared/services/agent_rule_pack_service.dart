@@ -18,6 +18,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/services.dart' show AssetBundle, rootBundle;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app_config.dart';
 import '../database/novel_content_database.dart';
@@ -250,6 +251,37 @@ Future<AgentRulePackUpdateResult> refreshAgentRulePacks({
       }
     }
     owned?.close(force: true);
+  }
+}
+
+/// 启动时的静默热更检查：同一自然日最多查一次，失败静默，不影响启动。
+///
+/// 命中更新后丢弃进程内缓存，下一次进入规则页读到的就是新库；已导入到作品里的
+/// 规则是复制出来的快照，这里只换「库房」，不改用户正在用的条目。
+Future<void> checkRulePackUpdateOnStartup() async {
+  const key = 'rule_packs.last_check_day';
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final today = DateTime.now().toIso8601String().substring(0, 10);
+    if (prefs.getString(key) == today) {
+      return;
+    }
+    final result = await refreshAgentRulePacks();
+    if (result.isFailed) {
+      _log.warning('rule pack startup check failed: ${result.message}');
+      return;
+    }
+    await prefs.setString(key, today);
+    if (result.outcome == AgentRulePackUpdateOutcome.updated) {
+      await loadAgentRulePacks(refresh: true);
+      _log.checkpoint('rule packs hot updated to v${result.version}');
+    }
+  } catch (error, stackTrace) {
+    _log.error(
+      'rule pack startup check crashed, continuing',
+      error: error,
+      stackTrace: stackTrace,
+    );
   }
 }
 
