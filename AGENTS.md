@@ -33,6 +33,20 @@
 
 多步骤、长耗时或高风险任务在阶段边界简要汇报已完成、已验证和剩余工作；简单任务不需要制造中间 checkpoint。
 
+## 打包与发版铁律（回答"包在哪/打成什么包"前必须先读）
+
+1. **版本号只有一处真源**：`pubspec.yaml` 的 `version:`（当前 `0.6.41+1`）。汇报版本前先读它；禁止凭印象或自行加版本号（如凭空说 0.6.42）。
+2. **唯一打包入口**：`pwsh -NoProfile -File tools\release.ps1 -Version X.Y.Z -Notes docs\release-notes\vX.Y.Z.md`。禁止用「手敲 `flutter build windows --release` + 临时 installer 步骤」替代发版流程。
+3. **不产出 msi**：Windows 安装包由 Inno Setup 生成 **`setup.exe`**。仓库里没有 msi 产物，也不要向用户建议打 msi。
+4. **唯一交付目录**：`D:\shutong studio\release\windows\<版本>\`。每次发版必须产出且只认这三个文件：
+   - `shutong-ai-writing-<版本>-windows-setup.exe`
+   - `shutong-ai-writing-<版本>-windows-portable.zip`
+   - `SHA256SUMS.txt`
+   发布成功后同目录追加 `update.json`。
+5. **`build\windows\x64\runner\Release\` 是编译中间目录，不是交付物**。其中的 `reveric.exe` 既不能单独拷走运行，也不能作为"最新安装包"回答用户；不得把该路径当作交付路径。
+6. **"做好了"= 已发布并核验**：提交到 `zhnn456/shutong-studio` → 打包 → 上传服务器 → 核验 `https://debiaoai.com/shutong/update.json` 的 `version` 与 `assets.windows.url`（HTTP 200）。只编译不发布，只能叫"本地构建完成，未发布"。
+7. **用户可见的更新说明只讲用户能得到什么**，不写授权码、防破解、内部技术修复细节。
+
 ## 外部文档查询
 
 - 仅用户明确指定 `find-docs` 时，才使用该技能及 Context7；不自动触发或直接调用 `ctx7` 绕过限制。
