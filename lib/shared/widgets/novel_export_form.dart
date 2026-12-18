@@ -45,6 +45,7 @@ enum _NovelExportFields<T> implements FieldSchema {
   scopes<Set<NovelExportScope>>(),
   chapterNumberFormat<NovelExportChapterNumberFormat>(),
   chapterTitleAlignment<NovelExportChapterTitleAlignment>(),
+  fileFormat<NovelExportFormat>(),
   outputDirectory<String>();
 
   const _NovelExportFields({this.validators});
@@ -87,6 +88,8 @@ class NovelExportForm extends HookConsumerWidget {
             NovelExportChapterNumberFormat.chinese,
         _NovelExportFields.chapterTitleAlignment:
             NovelExportChapterTitleAlignment.center,
+        // 正文默认仍是 TXT，EPUB 需要用户在「正文格式」里显式选择。
+        _NovelExportFields.fileFormat: NovelExportFormat.txt,
         _NovelExportFields.outputDirectory: '',
       },
       keys: [novel.id],
@@ -138,6 +141,9 @@ class NovelExportForm extends HookConsumerWidget {
               _NovelExportFields.chapterTitleAlignment,
             ) ??
             NovelExportChapterTitleAlignment.center,
+        format:
+            form.getValue<NovelExportFormat>(_NovelExportFields.fileFormat) ??
+            NovelExportFormat.txt,
       );
       final outputDirectory =
           form.getValue<String>(_NovelExportFields.outputDirectory)?.trim() ??
@@ -394,6 +400,12 @@ class NovelExportForm extends HookConsumerWidget {
                 ),
               ),
               const SizedBox(height: RevericSpacing.md),
+              // 先选文件格式（TXT / EPUB），再调该格式下的排版细节。
+              KeyedSubtree(
+                key: const ValueKey('novel-export-file-format'),
+                child: _buildFileFormatField(context),
+              ),
+              const SizedBox(height: RevericSpacing.md),
               LayoutBuilder(
                 builder: (context, constraints) {
                   final fields = [
@@ -427,6 +439,31 @@ class NovelExportForm extends HookConsumerWidget {
               ),
             ],
           ],
+        );
+      },
+    );
+  }
+
+  Widget _buildFileFormatField(BuildContext context) {
+    return HookedFormField<_NovelExportFields, NovelExportFormat>(
+      fieldHook: _NovelExportFields.fileFormat,
+      notifyOnChange: true,
+      builder: (value, onChanged, _) {
+        return RevericSelect<NovelExportFormat>(
+          label: context.t(LocaleKeys.libraryExportFileFormat),
+          leadingIcon: RevericIcons.book_open,
+          value: value ?? NovelExportFormat.txt,
+          items: [
+            RevericSelectItem(
+              value: NovelExportFormat.txt,
+              label: context.t(LocaleKeys.libraryExportFormatTxt),
+            ),
+            RevericSelectItem(
+              value: NovelExportFormat.epub,
+              label: context.t(LocaleKeys.libraryExportFormatEpub),
+            ),
+          ],
+          onChanged: (format) => onChanged?.call(format),
         );
       },
     );

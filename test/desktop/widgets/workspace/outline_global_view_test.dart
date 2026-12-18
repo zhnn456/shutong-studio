@@ -95,6 +95,44 @@ void main() {
       closeTo(_topOf(tester, 'global-beat-2-0'), 0.5),
     );
   });
+  testWidgets('plain outline documents are listed instead of empty state', (
+    tester,
+  ) async {
+    // 总纲常被写成几篇没有节拍的长文；这类文档必须能在总纲页读到、点开，
+    // 不能被 beats.isNotEmpty 过滤成空白页。
+    String? opened;
+    await tester.pumpWidget(
+      _wrapTimeline(
+        SizedBox(
+          width: 1200,
+          height: 800,
+          child: AllOutlinesArchitectureView(
+            outlines: [
+              _outline(
+                title: '全书总纲',
+                content: '四卷一百一十二章，十二案。',
+              ),
+              _outline(
+                title: '反派出行进表',
+                content: '第 21 章作梗，第 55 章合法胜利一。',
+              ),
+            ],
+            onOpenOutline: (documentId) => opened = documentId,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('全书总纲'), findsOneWidget);
+    expect(find.text('反派出行进表'), findsOneWidget);
+    expect(find.textContaining('四卷一百一十二章'), findsOneWidget);
+
+    await tester.tap(find.text('全书总纲'));
+    await tester.pumpAndSettle();
+    expect(opened, '全书总纲');
+  });
 }
 
 double _topOf(WidgetTester tester, String key) {
@@ -127,13 +165,15 @@ Widget _wrapTimeline(Widget child) {
 
 OutlineDraft _outline({
   required String title,
-  required List<OutlineBeatDraft> beats,
+  List<OutlineBeatDraft> beats = const <OutlineBeatDraft>[],
+  String content = '',
   int startChapterNum = 1,
 }) {
   final now = DateTime(2026);
   return OutlineDraft(
     documentId: title,
     title: title,
+    content: content,
     startChapterNum: startChapterNum,
     beats: beats,
     createdAt: now,

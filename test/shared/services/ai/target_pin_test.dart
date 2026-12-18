@@ -1,10 +1,8 @@
 // 职责: 验证发送时固定的 ToolTargetPin 在切页面后仍驱动工具解析到原集/原段，并拒绝不匹配的显式目标。
 import 'dart:io';
 
-import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:reveric/shared/agent/agent_tool_dispatcher.dart';
 import 'package:reveric/shared/database/app_database.dart' as app;
 import 'package:reveric/shared/database/novel_content_database.dart';
 import 'package:reveric/shared/models/agent_target_pin.dart';
@@ -19,7 +17,6 @@ import 'package:reveric/shared/services/production/canvas_service.dart';
 import 'package:reveric/shared/services/production/ffmpeg_runner.dart';
 import 'package:reveric/shared/services/production/library_service.dart';
 import 'package:reveric/shared/services/production/media_service.dart';
-import 'package:reveric/shared/services/production/storyboard_canvas_sync.dart';
 import 'package:reveric/shared/services/screenplay_service.dart';
 import 'package:reveric/shared/services/storyboard/service.dart';
 import 'package:reveric/shared/services/working_overlay.dart';

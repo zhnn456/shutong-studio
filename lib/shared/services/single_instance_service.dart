@@ -1,4 +1,4 @@
-// 职责: 单实例服务 — 通过文件锁确保仅运行一个应用实例，并为后启动实例提供唤起主窗口的 IPC 通道
+// 职责: 单实例服务 — 通过 OS 文件锁确保仅运行一个应用实例，强杀残留锁可自愈接管，并为后启动实例提供唤起主窗口的 IPC 通道
 // 关联文件:
 //   lib/main.dart
 //   lib/shared/services/system_tray_service.dart
@@ -51,30 +51,74 @@ class SingleInstanceService {
   static String get portFilePath => _portFilePath;
 
   @visibleForTesting
+  static String get lockFilePath => _lockFilePath;
+
+  @visibleForTesting
   static int? get activePort => _activationServer?.port;
 
-  static bool tryLock() {
+  static bool tryLock() => _acquireLock(verboseFailure: true);
+
+  /// 激活转发失败后的自愈：抢锁失败但唤起不到任何窗口时，锁可能只是强杀后
+  /// 尚未释放干净的残留（句柄关闭延迟等）。在短窗口内重试抢锁：
+  /// 抢到即判定残留，接管并正常启动；始终抢不到才是真有活实例。
+  static Future<bool> retryLockAfterActivationFailure({
+    Duration timeout = const Duration(seconds: 2),
+    Duration interval = const Duration(milliseconds: 200),
+  }) async {
+    final deadline = DateTime.now().add(timeout);
+    while (true) {
+      if (_acquireLock(verboseFailure: false)) {
+        _log.checkpoint('stale instance lock taken over pid=$pid');
+        return true;
+      }
+      if (!DateTime.now().isBefore(deadline)) {
+        return false;
+      }
+      await Future<void>.delayed(interval);
+    }
+  }
+
+  static bool _acquireLock({required bool verboseFailure}) {
+    RandomAccessFile? handle;
     try {
+      // 以追加模式打开：抢锁失败时不能截断上一任持有者写入的 PID 诊断内容。
       final file = File(_lockFilePath);
-      _lockFile = file.openSync(mode: FileMode.write);
-      _lockFile!.lockSync(FileLock.exclusive);
+      handle = file.openSync(mode: FileMode.append);
+      // OS 级独占锁（Windows LockFileEx / POSIX flock）：持有进程无论正常退出
+      // 还是被强杀，内核都会随句柄关闭自动释放锁。因此“锁文件存在但能抢到”
+      // 必然是崩溃残留，可安全接管，无需 PID 探活。
+      handle.lockSync(FileLock.exclusive);
+      _writeOwnerInfo(handle);
+      // 只在成功后接管静态引用；失败路径绝不清空已持有的旧句柄，
+      // 否则旧锁会随引用丢失而永远无法释放。
+      _lockFile = handle;
+      handle = null;
       _lockError = null;
       _log.checkpoint('instance lock acquired pid=$pid');
       return true;
     } catch (e) {
       _lockError = e;
-      final lockFile = _lockFile;
-      _lockFile = null;
       try {
-        lockFile?.closeSync();
+        handle?.closeSync();
       } catch (closeError) {
         _log.warning(
           'Failed to close lock after acquisition failure: $closeError',
         );
       }
-      _log.error('Failed to acquire lock', error: e);
+      if (verboseFailure) {
+        _log.error('Failed to acquire lock', error: e);
+      }
       return false;
     }
+  }
+
+  /// 把当前持有者 PID 写入锁文件并立即落盘：强杀后文件残留时，
+  /// 下一次启动（锁已空闲）可据此判断上一次死掉的进程是谁。
+  static void _writeOwnerInfo(RandomAccessFile handle) {
+    handle.truncateSync(0);
+    handle.setPositionSync(0);
+    handle.writeStringSync('pid=$pid\n');
+    handle.flushSync();
   }
 
   /// 第一实例：启动激活监听。之后启动的实例抢锁失败时会连接该端口，

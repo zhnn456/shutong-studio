@@ -315,6 +315,7 @@ class NovelEditorPage extends HookConsumerWidget {
     // 顶部工具栏和 DesktopWindowFrame 的标题栏拖拽层重叠；
     // 将它注册为排除区域，避免双击 Save 等按钮时触发窗口最大化/还原。
     final workspaceHeaderToolbarKey = useMemoized(() => GlobalKey(), []);
+    final workspaceHeaderLeadingKey = useMemoized(() => GlobalKey(), []);
     // 聊天头部操作按钮同样压在标题栏拖拽层上，单独注册排除区域。
     final expandedChatHeaderActionsKey = useMemoized(() => GlobalKey(), []);
     final coverMenuTrigger = useState(0);
@@ -4270,6 +4271,7 @@ class NovelEditorPage extends HookConsumerWidget {
           child: DesktopWindowFrame(
             titleBarGestureExclusionKeys: [
               workspaceHeaderToolbarKey,
+              workspaceHeaderLeadingKey,
               expandedChatHeaderActionsKey,
             ],
             child: Builder(
@@ -4635,6 +4637,7 @@ class NovelEditorPage extends HookConsumerWidget {
                       ? CollapsedSidebar.contentLeadingInset
                       : 0.0,
                   headerGestureExclusionKey: workspaceHeaderToolbarKey,
+                  headerLeadingExclusionKey: workspaceHeaderLeadingKey,
                   headerTrailingInset: mainHeaderTrailingInset,
                   // 离开编辑页的返回只保留一个入口：
                   // 展开 + 有中栏 → LeftSidebar；rail-only（概览）→ 本 header；

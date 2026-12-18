@@ -47,32 +47,100 @@ const double _readableBarHeight = 26.0;
 const double _minPixelsPerChapter = 6.0;
 const double _maxPixelsPerChapter = 40.0;
 
+/// 全局大纲视图 — 总纲入口页。顶部提供「同步到板块」操作条（由 panel 注入回调）：
+/// 节拍→章节（本地幂等）、总纲→人物 / 伏笔（AI 批量，复用各板块既有进度弹窗）。
 class AllOutlinesArchitectureView extends StatelessWidget {
-  const AllOutlinesArchitectureView({super.key, required this.outlines});
+  const AllOutlinesArchitectureView({
+    super.key,
+    required this.outlines,
+    this.onOpenOutline,
+    this.onSyncChapters,
+    this.onSyncCharacters,
+    this.onSyncForeshadowings,
+  });
 
   final List<OutlineDraft> outlines;
 
+  /// 点开一篇总纲文档（进编辑器）。
+  final void Function(String documentId)? onOpenOutline;
+
+  /// 按节拍补建缺失章节，返回新建章数。
+  final Future<int> Function()? onSyncChapters;
+  final VoidCallback? onSyncCharacters;
+  final VoidCallback? onSyncForeshadowings;
+
   @override
   Widget build(BuildContext context) {
-    final visibleOutlines = outlines
+    final beatOutlines = outlines
         .where((outline) {
           return outline.beats.isNotEmpty;
         })
         .toList(growable: false);
 
-    if (visibleOutlines.isEmpty) {
-      return const _GlobalOutlinesEmptyState();
+    // 没分节拍的文档不能丢：作者常把总纲写成一两篇长文（全书总纲、反派出行进表…），
+    // 过滤掉会让「总纲」入口变成空白页，等于把总纲藏起来。这类大纲降级为文档卡片列出。
+    final plainOutlines = outlines
+        .where((outline) => outline.beats.isEmpty)
+        .where(
+          (outline) =>
+              outline.title.trim().isNotEmpty ||
+              outline.content.trim().isNotEmpty,
+        )
+        .toList(growable: false);
+
+    // 同步操作条只要任一回调可用就始终渲染：即使总纲是扁平文档、没有结构化节拍，
+    // 人物 / 伏笔仍可依据总纲正文由 AI 生成，章节同步则在无节拍时给出"无需补齐"提示。
+    final Widget? syncBar =
+        (onSyncChapters != null ||
+                onSyncCharacters != null ||
+                onSyncForeshadowings != null)
+        ? _OutlineSyncBar(
+            onSyncChapters: onSyncChapters,
+            onSyncCharacters: onSyncCharacters,
+            onSyncForeshadowings: onSyncForeshadowings,
+          )
+        : null;
+
+    if (beatOutlines.isEmpty) {
+      return Column(
+        children: [
+          if (syncBar != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                RevericSpacing.x4l,
+                RevericSpacing.x4l,
+                RevericSpacing.x4l,
+                0,
+              ),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1288),
+                  child: syncBar,
+                ),
+              ),
+            ),
+          Expanded(
+            child: plainOutlines.isEmpty
+                ? const _GlobalOutlinesEmptyState()
+                : _PlainOutlineDocumentList(
+                    outlines: plainOutlines,
+                    onOpen: onOpenOutline,
+                  ),
+          ),
+        ],
+      );
     }
 
-    final maxChapters = _maxGlobalChapterCount(visibleOutlines);
-    final pixelsPerChapter = _resolvePixelsPerChapter(visibleOutlines);
+    final maxChapters = _maxGlobalChapterCount(beatOutlines);
+    final pixelsPerChapter = _resolvePixelsPerChapter(beatOutlines);
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 840;
         final expand =
             constraints.maxWidth >= _globalSideBySideBreakpoint ||
-            visibleOutlines.length == 1;
+            beatOutlines.length == 1;
         final horizontalPadding = compact
             ? RevericSpacing.x2l
             : RevericSpacing.x4l;
@@ -93,15 +161,27 @@ class AllOutlinesArchitectureView extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const _GlobalOutlinesIntro(),
+                  if (syncBar != null) ...[
+                    const SizedBox(height: RevericSpacing.x3l),
+                    syncBar,
+                  ],
                   const SizedBox(height: RevericSpacing.x4l),
-                  _GlobalOutlinesSummary(outlines: visibleOutlines),
+                  _GlobalOutlinesSummary(outlines: beatOutlines),
                   const SizedBox(height: RevericSpacing.x5l),
                   _GlobalComparisonBoard(
-                    outlines: visibleOutlines,
+                    outlines: beatOutlines,
                     maxChapters: maxChapters,
                     pixelsPerChapter: pixelsPerChapter,
                     expand: expand,
                   ),
+                  if (plainOutlines.isNotEmpty) ...[
+                    const SizedBox(height: RevericSpacing.x5l),
+                    _PlainOutlineDocumentList(
+                      outlines: plainOutlines,
+                      onOpen: onOpenOutline,
+                      embedded: true,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -576,6 +656,129 @@ class _GlobalOutlinesEmptyState extends StatelessWidget {
   }
 }
 
+/// 未分节拍的总纲文档列表 — 先把总纲写成几篇长文的作者，也要能在总纲页读到。
+class _PlainOutlineDocumentList extends StatelessWidget {
+  const _PlainOutlineDocumentList({
+    required this.outlines,
+    this.onOpen,
+    this.embedded = false,
+  });
+
+  final List<OutlineDraft> outlines;
+  final void Function(String documentId)? onOpen;
+
+  /// true 表示嵌在架构视图底部，不再自己套滚动容器。
+  final bool embedded;
+
+  @override
+  Widget build(BuildContext context) {
+    final column = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!embedded) ...[
+          const _GlobalOutlinesIntro(),
+          const SizedBox(height: RevericSpacing.x4l),
+        ],
+        _header(context),
+        const SizedBox(height: RevericSpacing.x2l),
+        for (final outline in outlines)
+          Padding(
+            padding: const EdgeInsets.only(bottom: RevericSpacing.x2l),
+            child: _card(context, outline),
+          ),
+      ],
+    );
+    if (embedded) return column;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        RevericSpacing.x4l,
+        RevericSpacing.x4l,
+        RevericSpacing.x4l,
+        RevericSpacing.x5l,
+      ),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1288),
+          child: column,
+        ),
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context) {
+    final colors = RevericTheme.colorsOf(context);
+    final typo = RevericTheme.typographyOf(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          context.t(LocaleKeys.workspaceOutlinePlainDocsTitle),
+          style: typo.uiSemibold.copyWith(color: colors.textPrimary),
+        ),
+        const SizedBox(height: RevericSpacing.xs),
+        Text(
+          context.t(LocaleKeys.workspaceOutlinePlainDocsHint),
+          style: typo.uiSmall.copyWith(color: colors.textMuted),
+        ),
+      ],
+    );
+  }
+
+  Widget _card(BuildContext context, OutlineDraft outline) {
+    final colors = RevericTheme.colorsOf(context);
+    final typo = RevericTheme.typographyOf(context);
+    final title = outline.title.trim();
+    final content = outline.content.trim();
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(RevericRadius.x2l),
+        border: Border.all(color: colors.borderSubtle),
+      ),
+      child: InkWell(
+        onTap: onOpen == null ? null : () => onOpen!(outline.documentId),
+        borderRadius: BorderRadius.circular(RevericRadius.x2l),
+        child: Padding(
+          padding: const EdgeInsets.all(RevericSpacing.x3l),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title.isEmpty
+                          ? context.t(LocaleKeys.workspaceOutlinePlainDocsUntitled)
+                          : title,
+                      style: typo.uiSemibold.copyWith(color: colors.textPrimary),
+                    ),
+                  ),
+                  if (onOpen != null)
+                    RevericIcon(
+                      RevericIcons.chevron_right,
+                      size: 16,
+                      color: colors.textSubtle,
+                    ),
+                ],
+              ),
+              if (content.isNotEmpty) ...[
+                const SizedBox(height: RevericSpacing.sm),
+                Text(
+                  content,
+                  maxLines: 12,
+                  overflow: TextOverflow.ellipsis,
+                  style: typo.ui.copyWith(color: colors.textMuted, height: 1.6),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _GlobalBeatSpan {
   const _GlobalBeatSpan({
     required this.beat,
@@ -710,4 +913,106 @@ Color _beatVolumeColor(BuildContext context, int index) {
     colors.warningText,
   ];
   return palette[index % palette.length];
+}
+
+/// 总纲「同步到板块」操作条：章节同步为本地幂等补建；人物 / 伏笔走 AI 批量。
+class _OutlineSyncBar extends StatefulWidget {
+  const _OutlineSyncBar({
+    this.onSyncChapters,
+    this.onSyncCharacters,
+    this.onSyncForeshadowings,
+  });
+
+  final Future<int> Function()? onSyncChapters;
+  final VoidCallback? onSyncCharacters;
+  final VoidCallback? onSyncForeshadowings;
+
+  @override
+  State<_OutlineSyncBar> createState() => _OutlineSyncBarState();
+}
+
+class _OutlineSyncBarState extends State<_OutlineSyncBar> {
+  bool _syncingChapters = false;
+
+  Future<void> _syncChapters() async {
+    if (_syncingChapters) return;
+    setState(() => _syncingChapters = true);
+    int? created;
+    var failed = false;
+    try {
+      created = await widget.onSyncChapters?.call();
+    } catch (_) {
+      failed = true;
+    }
+    if (!mounted) return;
+    setState(() => _syncingChapters = false);
+    final String message;
+    if (failed) {
+      message = context.t(LocaleKeys.workspaceOutlineSyncChaptersFailed);
+    } else if ((created ?? 0) > 0) {
+      message = context.t(
+        LocaleKeys.workspaceOutlineBuildChaptersDone,
+        namedArgs: {'count': '$created'},
+      );
+    } else {
+      message = context.t(LocaleKeys.workspaceOutlineSyncChaptersNoop);
+    }
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = RevericTheme.colorsOf(context);
+    final typo = RevericTheme.typographyOf(context);
+    return Container(
+      padding: const EdgeInsets.all(RevericSpacing.x3l),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(RevericRadius.x2l),
+        border: Border.all(color: colors.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: RevericSpacing.md,
+            runSpacing: RevericSpacing.md,
+            children: [
+              if (widget.onSyncChapters != null)
+                OutlinedButton.icon(
+                  onPressed: _syncingChapters ? null : _syncChapters,
+                  icon: _syncingChapters
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.menu_book_rounded, size: 16),
+                  label: Text(context.t(LocaleKeys.workspaceOutlineSyncChapters)),
+                ),
+              if (widget.onSyncCharacters != null)
+                OutlinedButton.icon(
+                  onPressed: () => widget.onSyncCharacters?.call(),
+                  icon: const Icon(Icons.people_alt_outlined, size: 16),
+                  label: Text(context.t(LocaleKeys.workspaceOutlineSyncCharacters)),
+                ),
+              if (widget.onSyncForeshadowings != null)
+                OutlinedButton.icon(
+                  onPressed: () => widget.onSyncForeshadowings?.call(),
+                  icon: const Icon(Icons.flag_outlined, size: 16),
+                  label: Text(
+                    context.t(LocaleKeys.workspaceOutlineSyncForeshadowings),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: RevericSpacing.sm),
+          Text(
+            context.t(LocaleKeys.workspaceOutlineSyncHint),
+            style: typo.uiSmall.copyWith(color: colors.textMuted),
+          ),
+        ],
+      ),
+    );
+  }
 }

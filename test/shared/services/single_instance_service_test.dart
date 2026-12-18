@@ -1,4 +1,4 @@
-// 职责: 单实例激活 IPC 回归测试 — 确保后启动实例能唤起已运行实例的主窗口
+// 职责: 单实例激活 IPC 与残留锁自愈回归测试 — 确保唤起主窗口可用，且强杀残留锁能被新实例接管
 // 关联文件:
 //   lib/shared/services/single_instance_service.dart
 
@@ -31,6 +31,10 @@ void main() {
       final portFile = File(SingleInstanceService.portFilePath);
       if (portFile.existsSync()) {
         portFile.deleteSync();
+      }
+      final lockFile = File(SingleInstanceService.lockFilePath);
+      if (lockFile.existsSync()) {
+        lockFile.deleteSync();
       }
     });
 
@@ -448,6 +452,68 @@ void main() {
         timeout: const Duration(milliseconds: 300),
       );
       expect(delivered, InstanceActivationResult.failed);
+    });
+
+    test('a stale lock file with no holder is taken over on startup', () {
+      // 模拟强杀残留：磁盘上有锁文件，但持有它的进程已死、OS 锁已释放。
+      File(SingleInstanceService.lockFilePath)
+        ..createSync(recursive: true)
+        ..writeAsStringSync('pid=999999\n');
+
+      // 新实例能直接抢到锁正常启动，而不是进入失败兜底。
+      expect(SingleInstanceService.tryLock(), isTrue);
+    });
+
+    test(
+      'a second acquisition fails while the lock handle is unreleased',
+      () async {
+        expect(SingleInstanceService.tryLock(), isTrue);
+        // 持锁句柄未释放时，第二个服务实例既抢不到锁，也接管不了。
+        expect(SingleInstanceService.tryLock(), isFalse);
+        final takeover = await SingleInstanceService
+            .retryLockAfterActivationFailure(
+              timeout: const Duration(milliseconds: 300),
+              interval: const Duration(milliseconds: 50),
+            );
+        expect(takeover, isFalse);
+        // 抢锁失败不能把已持有的锁句柄丢掉：释放后应能再次获取。
+        await SingleInstanceService.unlock();
+        expect(SingleInstanceService.tryLock(), isTrue);
+      },
+    );
+
+    test(
+      'retry after activation failure takes over a stale lock and republishes the port',
+      () async {
+        // 残留场景：锁文件在、无人持有，sidecar 还指向崩溃实例的旧端口。
+        File(SingleInstanceService.lockFilePath)
+          ..createSync(recursive: true)
+          ..writeAsStringSync('pid=999999\n');
+        File(SingleInstanceService.portFilePath).writeAsStringSync('54321');
+
+        expect(
+          await SingleInstanceService.retryLockAfterActivationFailure(
+            timeout: const Duration(milliseconds: 300),
+          ),
+          isTrue,
+        );
+        await startServer();
+        expect(
+          File(SingleInstanceService.portFilePath).readAsStringSync(),
+          '${SingleInstanceService.activePort}',
+        );
+        expect(reporter.failures, isEmpty);
+      },
+    );
+
+    test('the lock file records the owner pid for post-crash diagnosis', () async {
+      expect(SingleInstanceService.tryLock(), isTrue);
+      // 独占锁持有期间其它句柄读不到内容，退出释放后再验证。
+      await SingleInstanceService.unlock();
+      expect(
+        File(SingleInstanceService.lockFilePath).readAsStringSync().trim(),
+        'pid=$pid',
+      );
     });
   });
 }

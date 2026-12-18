@@ -1010,6 +1010,40 @@ class NovelContentService {
     }
   }
 
+  /// 批量补齐章纲专用写入：只覆盖 outline 一列。
+  ///
+  /// 不走 [updateChapterContentPartial]：那条链路会连带跑自动沉淀与全书字数同步，
+  /// 而批量补章纲只是给空纲填空，正文字数与沉淀状态都不该被触发。
+  Future<void> updateChapterOutlineOnly({
+    required String chapterId,
+    required String outline,
+  }) async {
+    try {
+      final updated =
+          await (_database.update(_database.chapters)..where(
+                (table) =>
+                    table.id.equals(chapterId) &
+                    table.deletedAt.equals(notDeletedSentinel),
+              ))
+              .write(
+                ChaptersCompanion(
+                  outline: Value(outline),
+                  updatedAt: Value(DateTime.now()),
+                ),
+              );
+      if (updated == 0) {
+        throw StateError('Chapter not found: $chapterId');
+      }
+    } catch (error, stackTrace) {
+      _log.error(
+        '[DB] chapter_nodes UPDATE outline failed, id=$chapterId',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
+  }
+
   Future<void> deleteChapter(String chapterId) async {
     final existing = await getChapterById(chapterId);
     if (existing == null) {

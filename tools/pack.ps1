@@ -1,4 +1,4 @@
-# 职责: 一条命令打出与源码版本一致的 Windows 安装包、便携包和校验文件。
+﻿# 职责: 一条命令打出与源码版本一致的 Windows 安装包、便携包和校验文件。
 # 关联文件:
 #   pubspec.yaml（版本来源）
 #   lib/shared/app_config.dart（关于页显示的版本常量）
@@ -60,7 +60,8 @@ Set-Content $configPath -Value $config -Encoding utf8 -NoNewline
 # 3. 从仓库内模板生成当前版本的 Inno 脚本，输出目录和文件名不再带 latest。
 if (-not (Test-Path $templateIss)) { throw "找不到 Inno 模板：$templateIss" }
 if (-not (Test-Path $iconFile)) { throw "找不到安装包图标：$iconFile" }
-$iss = Get-Content $templateIss -Raw
+# 模板无 BOM，PS5 的 Get-Content 会按本地 GBK 误读中文，必须显式 UTF-8 读取。
+$iss = [IO.File]::ReadAllText($templateIss, [Text.UTF8Encoding]::new($false))
 $iss = $iss.Replace('{{APP_VERSION}}', $Version)
 $iss = $iss.Replace('{{OUTPUT_DIR}}', $versionDir)
 $iss = $iss.Replace('{{OUTPUT_BASE_FILENAME}}', "shutong-ai-writing-$Version-windows-setup")

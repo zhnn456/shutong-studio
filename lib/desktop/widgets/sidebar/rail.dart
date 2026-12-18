@@ -28,10 +28,12 @@ sealed class _RailTarget {
 }
 
 /// 内容型 section：中栏展示自己的列表，仅在 panel 处于内容模式时高亮。
+/// [viewAllOutlines] 为 true 时直达「总纲」全局大纲视图（而非单条大纲编辑页）。
 final class _RailContentTarget extends _RailTarget {
-  const _RailContentTarget(this.section);
+  const _RailContentTarget(this.section, {this.viewAllOutlines = false});
 
   final NovelWorkspaceSection section;
+  final bool viewAllOutlines;
 }
 
 /// 系统型 section：内容直接在 Main，高亮只看当前 selection。
@@ -97,7 +99,7 @@ class _RailGroup {
 /// Rail 导航表 — 新增/调整入口在此改表，不要回到手写 `_buildRailIcon`。
 /// 图标不得在表内重复：折叠态只剩图标时重复图标无法区分。
 ///
-/// 顺序按"写一本书的先后"排：概览 → 世界观与设定 → 创作（章节/角色/伏笔/素材）
+/// 顺序按"写一本书的先后"排：概览 → 世界观与设定 → 创作（总纲/章节/角色/伏笔/素材）
 /// → 工具（关系图/进度/画布/封面）→ AI → 灵感。
 /// 小说与剧本共用首页 / 世界观 / 工具 / AI / 灵感五组，只有创作组分叉
 /// （[_writingGroupNovel] 与 [_writingGroupScreenplay]），由
@@ -145,6 +147,14 @@ const _RailGroup _systemGroup = _RailGroup(
 const _RailGroup _writingGroupNovel = _RailGroup(
   headerKey: LocaleKeys.workspaceSidebarGroupWriting,
   entries: <_RailEntry>[
+    _RailEntry(
+      icon: _iconListNumbers,
+      labelKey: LocaleKeys.workspaceSidebarMasterOutline,
+      target: _RailContentTarget(
+        NovelWorkspaceSection.outlines,
+        viewAllOutlines: true,
+      ),
+    ),
     _RailEntry(
       icon: _iconBookOpen,
       labelKey: LocaleKeys.workspaceChapters,
@@ -352,8 +362,8 @@ extension _LeftSidebarRail on _LeftSidebarState {
 
   void _activateRailTarget(_RailTarget target) {
     switch (target) {
-      case _RailContentTarget(:final section):
-        _activateContentSection(section);
+      case _RailContentTarget(:final section, :final viewAllOutlines):
+        _activateContentSection(section, viewAll: viewAllOutlines);
       case _RailSystemTarget(:final section):
         _activateSystemSection(section);
       case _RailCompendiumTarget():

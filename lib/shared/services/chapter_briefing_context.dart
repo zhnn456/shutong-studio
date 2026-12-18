@@ -16,7 +16,6 @@
 //   .agents/rules/i18n.md（对外文案走 LocaleKeys；本文件的正文是给模型吃的资料，不翻译）
 import '../database/app_database.dart';
 import '../database/novel_content_database.dart';
-import '../models/chapter.dart';
 import '../models/novel_workspace.dart';
 import 'ai_exclusion.dart';
 import 'novel_goal.dart';
@@ -33,6 +32,7 @@ const int _descriptionBudget = 400;
 const int _characterItemCap = 700;
 const int _loreItemCap = 500;
 const int _foreshadowItemCap = 260;
+const int _materialItemCap = 420;
 
 /// 「写本章」时构造一条可随消息发送的上下文引用。
 ///
@@ -47,6 +47,7 @@ AiContextReference buildChapterBriefingReference({
   required List<Document> lore,
   required List<Foreshadowing> foreshadowings,
   required String label,
+  List<Document> materials = const <Document>[],
   NovelGoal? goal,
   String? styleSample,
   StyleAiProfile? styleProfile,
@@ -63,6 +64,7 @@ AiContextReference buildChapterBriefingReference({
       characters: characters,
       lore: lore,
       foreshadowings: foreshadowings,
+      materials: materials,
       goal: goal,
       styleSample: styleSample,
       styleProfile: styleProfile,
@@ -114,6 +116,7 @@ AiContextReference buildPlanChaptersBriefingReference({
   required List<Document> lore,
   required List<Foreshadowing> foreshadowings,
   required String label,
+  List<Document> materials = const <Document>[],
   NovelGoal? goal,
   String? styleSample,
   StyleAiProfile? styleProfile,
@@ -197,6 +200,19 @@ AiContextReference buildPlanChaptersBriefingReference({
     buffer.writeln();
   }
 
+  final materialTitles = materials
+      .where((entry) => !entry.isFolder)
+      .where((entry) => !isExcludedFromAi(entry.tags.split(',')))
+      .map((entry) => entry.title.trim())
+      .where((title) => title.isNotEmpty)
+      .toList();
+  if (materialTitles.isNotEmpty) {
+    buffer
+      ..writeln('## 素材库（排章时可把适合作为场景由头的素材点名进章纲）')
+      ..writeln(materialTitles.take(20).join('、'))
+      ..writeln();
+  }
+
   final open = _openForeshadowings(foreshadowings);
   if (open.isNotEmpty) {
     buffer.writeln('## 未回收伏笔（排章时要在后续章节给回收窗口）');
@@ -238,6 +254,7 @@ String buildChapterBriefing({
   required List<CharacterProfile> characters,
   required List<Document> lore,
   required List<Foreshadowing> foreshadowings,
+  List<Document> materials = const <Document>[],
   NovelGoal? goal,
   String? styleSample,
   StyleAiProfile? styleProfile,
@@ -331,8 +348,7 @@ String buildChapterBriefing({
   if (loreEntries.isNotEmpty) {
     buffer.writeln('## 世界观设定（与正文冲突时以此为准）');
     for (final entry in loreEntries) {
-      buffer
-        ..writeln('- ${entry.title}：${_clip(entry.content, _loreItemCap)}');
+      buffer.writeln('- ${entry.title}：${_clip(entry.content, _loreItemCap)}');
     }
     buffer.writeln();
   }
@@ -344,6 +360,19 @@ String buildChapterBriefing({
       ..writeln('## 世界观手册要点（作者手填，冲突时以此为准）')
       ..writeln(_clip(manual, _loreItemCap * 3))
       ..writeln();
+  }
+
+  // ── 优先级 5.5：素材卡片（作者攒下的桥段、器物、风物细节）────
+  // 素材此前只存在于素材页，模型从来看不见，攒了等于没攒。
+  final materialEntries = _materialsForChapter(outline, materials);
+  if (materialEntries.isNotEmpty) {
+    buffer.writeln('## 素材卡片（可化用进场景，不要照抄原句）');
+    for (final entry in materialEntries) {
+      buffer.writeln(
+        '- ${entry.title}：${_clip(entry.content, _materialItemCap)}',
+      );
+    }
+    buffer.writeln();
   }
 
   // ── 优先级 6：未收伏笔 ────────────────────────────────────
@@ -434,6 +463,26 @@ List<Document> _loreForChapter(String outline, List<Document> lore) {
     if (!matched.contains(entry)) matched.add(entry);
   }
   return matched.take(8).toList();
+}
+
+/// 素材卡片按标题命中章纲优先，其次按顺序（最多 6 条，跳过文件夹与标了「不进AI」的）。
+List<Document> _materialsForChapter(String outline, List<Document> materials) {
+  if (materials.isEmpty) return const [];
+  final pool = materials
+      .where((entry) => !entry.isFolder)
+      .where((entry) => !isExcludedFromAi(entry.tags.split(',')))
+      .toList();
+  final matched = <Document>[];
+  for (final entry in pool) {
+    final title = entry.title.trim();
+    if (title.isEmpty) continue;
+    if (outline.contains(title)) matched.add(entry);
+  }
+  for (final entry in pool) {
+    if (matched.length >= 6) break;
+    if (!matched.contains(entry)) matched.add(entry);
+  }
+  return matched.take(6).toList();
 }
 
 List<Foreshadowing> _openForeshadowings(List<Foreshadowing> items) {

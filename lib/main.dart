@@ -176,9 +176,18 @@ Future<void> _startApplication() async {
           // 第一实例冷启动时会自行显示窗口，第二实例不弹错误也不初始化业务状态。
           exit(0);
         case InstanceActivationResult.failed:
-          // 只显示独立故障窗口，不挂载 ProviderScope、不打开数据库，也不释放旧实例的锁。
-          await showActivationFailureApp();
-          return;
+          // 唤起失败不代表锁被活实例持有：强杀后的残留锁若未及时释放，
+          // 这里会永远唤起不到任何窗口。先重试抢锁，抢到即判定残留，
+          // 接管后直接正常启动，不再进入 600x360 的僵尸失败窗口。
+          if (!await SingleInstanceService.retryLockAfterActivationFailure()) {
+            // 仍抢不到才确认存在活实例但无法确认唤起成功；
+            // 只显示独立故障窗口，不挂载 ProviderScope、不打开数据库，也不释放旧实例的锁。
+            await showActivationFailureApp();
+            return;
+          }
+          _log.info(
+            'Activation failed but the instance lock was stale; took over.',
+          );
       }
     }
     await SingleInstanceService.startActivationServer();

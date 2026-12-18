@@ -548,7 +548,7 @@ final List<AiProvider> aiProviderBuiltinDefaults = [
     enabled: false,
     apiKey: '',
     baseUrl: 'https://api.deepseek.com/v1',
-    models: ['deepseek-v4-flash', 'deepseek-v4-pro'],
+    models: ['deepseek-flash', 'deepseek-v4-pro'],
     imageModels: const [],
     embeddingModels: const [],
     temperature: 0.7,
@@ -919,7 +919,8 @@ extension AiProviderX on AiProvider {
 
   String get fixedBaseUrl => aiProviderFixedBaseUrl(typeEnum);
 
-  String get effectiveApiKey => apiKey;
+  /// 统一去空白：粘贴 Key 常带首尾空格/换行，直接发送会得到 401。
+  String get effectiveApiKey => apiKey.trim();
 
   List<String> get availableModels =>
       supportsModelKind(AiModelKind.chat) ? _normalizeModels(models) : const [];

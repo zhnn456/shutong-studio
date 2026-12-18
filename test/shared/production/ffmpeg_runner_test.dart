@@ -9,7 +9,6 @@ import 'package:ffmpeg_kit_flutter_new/abstract_session.dart';
 import 'package:ffmpeg_kit_flutter_new/return_code.dart';
 import 'package:ffmpeg_kit_flutter_new/log.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:reveric/shared/models/production/media.dart';
 import 'package:reveric/shared/services/production/ffmpeg_runner.dart';
 
 class _Session implements AbstractSession {

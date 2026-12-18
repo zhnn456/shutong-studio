@@ -14,8 +14,8 @@ void main() {
   final changelog = jsonEncode({
     'releases': [
       {
-        'version': '0.6.38',
-        'date': '2026-12-17',
+        'version': appVersion,
+        'date': '2026-12-18',
         'title': {'zh': '新版标题'},
         'items': [
           {'zh': '新版要点 A'},
@@ -74,7 +74,7 @@ void main() {
     expect(snapshot.isMultiVersion, isTrue);
     expect(
       snapshot.releases.map((release) => release.version),
-      ['0.6.38', '0.6.37'],
+      [appVersion, '0.6.37'],
     );
     expect(snapshot.releases.first.items.first['zh'], '新版要点 A');
   });

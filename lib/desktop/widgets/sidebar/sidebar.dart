@@ -504,7 +504,10 @@ class _LeftSidebarState extends ConsumerState<LeftSidebar> {
     widget.onSelect(WorkspaceSelection(section: section));
   }
 
-  void _activateContentSection(NovelWorkspaceSection section) {
+  void _activateContentSection(
+    NovelWorkspaceSection section, {
+    bool viewAll = false,
+  }) {
     setState(() {
       _panelMode = _PanelMode.content;
       _lastContentSection = section;
@@ -513,12 +516,14 @@ class _LeftSidebarState extends ConsumerState<LeftSidebar> {
       }
       _activeAgentItem = null;
     });
+    // 同板块内切换保留 itemId；「总纲」入口直达全局大纲视图，清掉选中项。
     widget.onSelect(
       WorkspaceSelection(
         section: section,
-        itemId: widget.selection.section == section
-            ? widget.selection.itemId
-            : null,
+        itemId: viewAll || widget.selection.section != section
+            ? null
+            : widget.selection.itemId,
+        isViewingAllOutlines: viewAll,
       ),
     );
   }

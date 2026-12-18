@@ -71,21 +71,21 @@ void main() {
         updatedAt: now,
         deletedAt: DateTime.fromMillisecondsSinceEpoch(0),
       );
+      final library = MediaLibraryService(db, media, directory);
       try {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
               playbackServiceProvider.overrideWithValue(playback),
-              mediaLibraryServiceProvider.overrideWithValue(
-                MediaLibraryService(db, media, directory),
-              ),
+              mediaLibraryServiceProvider.overrideWithValue(library),
             ],
             child: directorTestApp(
               Builder(
                 builder: (context) => TextButton(
                   onPressed: () => showDialog<void>(
                     context: context,
-                    builder: (_) => MediaPreviewDialog(asset: asset),
+                    builder: (_) =>
+                        MediaPreviewDialog(asset: asset, pathResolver: library),
                   ),
                   child: const Text('open'),
                 ),

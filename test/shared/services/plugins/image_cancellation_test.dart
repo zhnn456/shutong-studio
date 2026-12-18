@@ -121,7 +121,7 @@ void main() {
           saveProvider: database.aiProviderDao.upsert,
         );
         final jobs = _ReceiptGate(
-          gate: phase == 'receipt',
+          holdsReceipt: phase == 'receipt',
           database: database,
           images: buildImageLibraryService(database),
           pluginHost: host,
@@ -288,7 +288,7 @@ void main() {
 
 class _ReceiptGate extends ImageTaskService {
   _ReceiptGate({
-    required this.gate,
+    required this.holdsReceipt,
     required super.database,
     required super.images,
     required super.invoke,
@@ -297,13 +297,13 @@ class _ReceiptGate extends ImageTaskService {
     required super.recoverSources,
     super.pluginHost,
   });
-  bool gate;
+  bool holdsReceipt;
   final received = Completer<ProviderSubmitted>();
   final release = Completer<void>();
   @override
   Future<void> recordSubmission(String id, ProviderSubmitted result) async {
-    if (gate) {
-      gate = false;
+    if (holdsReceipt) {
+      holdsReceipt = false;
       received.complete(result);
       await release.future;
     }

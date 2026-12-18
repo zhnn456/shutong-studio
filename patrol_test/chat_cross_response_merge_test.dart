@@ -323,6 +323,7 @@ final _fakeProvider = AiProvider(
   models: [_fakeModelOption.model],
   imageModels: const [],
   audioModels: const [],
+  asrModels: const [],
   videoModels: const [],
   embeddingModels: const [],
   temperature: 0.7,

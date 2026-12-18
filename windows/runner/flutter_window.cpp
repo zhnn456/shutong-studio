@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <set>
@@ -15,6 +16,14 @@
 #include "utils.h"
 
 namespace {
+
+// 启动白屏自愈的重合成节奏（毫秒）。
+// 第一次 300ms 覆盖「窗口刚 Show、合成器还没把首帧贴上去」的常见竞态；
+// 第二次 800ms 兜底慢的 GPU 驱动 / DWM 路径。跑完即撤定时器，不常驻。
+constexpr UINT_PTR kStartupRecomposeTimerId = 0x5245;
+constexpr UINT kStartupRecomposeDelaysMs[] = {300, 800};
+constexpr std::size_t kStartupRecomposeDelayCount =
+    sizeof(kStartupRecomposeDelaysMs) / sizeof(kStartupRecomposeDelaysMs[0]);
 
 int CALLBACK CollectFontFamily(
     const LOGFONTW* log_font,
@@ -330,6 +339,10 @@ bool FlutterWindow::OnCreate() {
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
+    // 首帧已经光栅化，但 Windows 上偶发「窗口确实显示了、这一帧却没被合成上屏」，
+    // 表现为整屏白色不渲染，最小化再恢复即恢复正常（那对操作会强制重算窗口框架
+    // 并重绘）。这里在 Show 之后补两次同样的重合成，把这个时序竞态自愈掉。
+    this->ArmStartupRecompose();
   });
 
   // Flutter can complete the first frame before the "show window" callback is
@@ -341,12 +354,83 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  // 窗口销毁前撤销自愈定时器，避免句柄失效后还有 WM_TIMER 投递进来。
+  const HWND window = GetHandle();
+  if (window) {
+    ::KillTimer(window, kStartupRecomposeTimerId);
+  }
+  startup_recompose_armed_ = false;
+  startup_recompose_step_ = 0;
+
   director_storage_channel_.reset();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
 
   Win32Window::OnDestroy();
+}
+
+// 启动白屏自愈：只在整个进程启动时挂一次，两次补完就撤表。
+void FlutterWindow::ArmStartupRecompose() {
+  if (startup_recompose_armed_) {
+    return;
+  }
+  const HWND window = GetHandle();
+  if (!window) {
+    return;
+  }
+  startup_recompose_armed_ = true;
+  startup_recompose_step_ = 0;
+  // 用 SetTimer + WM_TIMER 而不是新线程：窗口框架重算和重绘必须落在窗口所属的
+  // UI 线程消息循环里，而主消息循环（main.cpp）此时已经在跑。
+  ::SetTimer(window, kStartupRecomposeTimerId, kStartupRecomposeDelaysMs[0],
+             nullptr);
+}
+
+void FlutterWindow::HandleStartupRecomposeTimer(HWND window) {
+  const std::size_t step = static_cast<std::size_t>(
+      startup_recompose_step_ < 0 ? 0 : startup_recompose_step_);
+  startup_recompose_step_ = static_cast<int>(step + 1);
+
+  if (window && ::IsWindow(window)) {
+    ForceRecompose(window);
+  }
+
+  if (step + 1 < kStartupRecomposeDelayCount && window &&
+      ::IsWindow(window)) {
+    // 剩余延时从「上一次触发」起算，不是从 Show 起算，第二次实际更靠后。
+    ::SetTimer(window, kStartupRecomposeTimerId,
+               kStartupRecomposeDelaysMs[step + 1], nullptr);
+    return;
+  }
+  if (window) {
+    ::KillTimer(window, kStartupRecomposeTimerId);
+  }
+  startup_recompose_armed_ = false;
+}
+
+// 等价于「最小化再恢复」里真正起作用的那部分，但不改变窗口的位置、尺寸和层级。
+void FlutterWindow::ForceRecompose(HWND window) {
+  // SWP_FRAMECHANGED 让系统重发 WM_NCCALCSIZE 重算窗口框架；位置/尺寸/Z 序都带
+  // NO* 标志，因此客户区尺寸不变（window_manager 的隐藏标题栏分支也是幂等的）。
+  // SWP_NOACTIVATE 避免用户在启动这几秒切走后又被抢回焦点。
+  ::SetWindowPos(window, nullptr, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED |
+                     SWP_NOACTIVATE);
+  // 窗口类的 hbrBackground 为 NULL，擦除不会画出白底，只是把区域标记为无效。
+  ::InvalidateRect(window, nullptr, TRUE);
+
+  // Flutter 内容在引擎创建的子窗口里，父窗口失效不会连带它重绘，必须单独弄脏；
+  // 再让引擎补一帧，确保无效区域被真正重新提交而不是只擦成空背景。
+  if (flutter_controller_ && flutter_controller_->view()) {
+    const HWND content = flutter_controller_->view()->GetNativeWindow();
+    if (content && ::IsWindow(content)) {
+      ::InvalidateRect(content, nullptr, TRUE);
+    }
+  }
+  if (flutter_controller_) {
+    flutter_controller_->ForceRedraw();
+  }
 }
 
 LRESULT
@@ -366,6 +450,13 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   } else if (message == WM_DESTROY) {
     crash_handler::RecordExitRequested("window");
   }
+  // 启动白屏自愈定时器：自有定时器，先于引擎和插件处理，避免被顶层窗口过程
+  // 代理提前吞掉导致补帧不执行。
+  if (message == WM_TIMER && wparam == kStartupRecomposeTimerId) {
+    HandleStartupRecomposeTimer(hwnd);
+    return 0;
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

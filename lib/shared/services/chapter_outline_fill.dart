@@ -1,0 +1,292 @@
+// 职责: 批量补齐章纲 — 挑出没有章纲的章节，逐章直调 AI 生成六项结构章纲并只写回 outline 列。
+// 关联文件:
+//   lib/shared/services/chapter_briefing_context.dart（复用同一份写前简报，保证章纲与正文口径一致）
+//   lib/shared/services/novel_content.dart（updateChapterOutlineOnly 单列写回）
+//   lib/desktop/widgets/workspace/novel_workspace_panel.dart（章节页「AI 补齐章纲」入口）
+//   lib/shared/widgets/ai_batch_progress_dialog.dart（进度与取消）
+//   test/shared/services/chapter_outline_fill_test.dart
+// 遵循的 Rules:
+//   .agents/rules/ai-calling.md（一次性结构化输出走 detached 调用，不建会话、不写文件）
+//   .agents/rules/error-handling.md（批量任务收集失败项，不因单章失败中断整批）
+
+import 'dart:async';
+
+import '../agent/agent_tool_dispatcher.dart';
+import '../database/app_database.dart';
+import '../database/novel_content_database.dart';
+import '../models/ai_chat_models.dart';
+import '../utils/json_repair.dart';
+import 'ai/chat.dart';
+import 'chapter_briefing_context.dart';
+import 'novel_content.dart';
+import 'novel_goal.dart';
+import 'novel_style_ai_profile.dart';
+
+/// 章纲批量补齐的单章失败记录。
+class ChapterOutlineFailure {
+  const ChapterOutlineFailure({
+    required this.chapterId,
+    required this.title,
+    required this.error,
+  });
+
+  final String chapterId;
+  final String title;
+  final String error;
+}
+
+/// 章纲批量补齐结果。
+///
+/// [aborted] 为真表示用户中途停止：已经写库的章节计入 [filled]，
+/// [pending] 是还没来得及处理的章数（既不算成功也不算失败）。
+class ChapterOutlineFillResult {
+  const ChapterOutlineFillResult({
+    required this.filled,
+    required this.failed,
+    required this.aborted,
+    required this.pending,
+  });
+
+  final int filled;
+  final List<ChapterOutlineFailure> failed;
+  final bool aborted;
+  final int pending;
+
+  bool get allSucceeded => failed.isEmpty && !aborted;
+}
+
+/// 章纲六项的项名，顺序与系统提示一致。
+const List<String> chapterOutlineSections = <String>[
+  '本章目的',
+  '出场人物',
+  '冲突与阻力',
+  '关键转折',
+  '章末钩子',
+  '信息不对称',
+];
+
+/// 系统提示：章纲的写作规矩。
+///
+/// 与逐章「生成章纲」的 agent 入口保持同一套六项结构，差别只在这里不落文件、
+/// 由代码直接写库，所以要求模型只回 JSON。
+const String chapterOutlineFillSystemPrompt = '''你是一位资深网文书籍的结构编辑，负责为已经排好的章节补写「章纲」。
+用户会给出这本书的写前简报（作品简介、创作目标、文风约束、章节序列、人物档案、世界观设定、素材卡片、未收伏笔），以及本次要写的目标章节。
+
+硬性要求：
+1. 只能用简报里已经登记的人物、地点、规则与伏笔；不得新增未登记的设定，也不得改掉已有设定。
+2. 必须衔接前后章：上一章结尾留下的状态要接住，本章结尾要为下一章留出可走的出路，不要把后一章的事提前做完。
+3. 章纲固定六项，每项单独一行，项名与顺序不得改动，条目内用「·」分点：
+   本章目的 / 出场人物 / 冲突与阻力 / 关键转折 / 章末钩子 / 信息不对称
+4. 本章目的只主打一个目标或一个悬念；出场人物要写清各自此刻的位置、情绪与掌握的信息。
+5. 「信息不对称」必须写明：谁不知道什么、谁比谁知道得多、读者比角色多知道或少知道什么。
+6. 只写纲，不要写成散文或正文片段，整段控制在 320 字以内。
+
+输出格式：只输出一个 JSON 对象，不要解释、不要代码围栏。
+{"outline":"本章目的：…\\n出场人物：…\\n冲突与阻力：…\\n关键转折：…\\n章末钩子：…\\n信息不对称：…"}''';
+
+/// 为缺失章纲的章节批量生成章纲并写库。
+///
+/// [chapters] 传全书章节树（含卷节点）：卷只用于定位上下文，实际处理对象是
+/// `isChapter` 为真且章纲为空的章节，按传入顺序处理。
+///
+/// 每章一次 detached 调用、独立写库：单章失败只记入
+/// [ChapterOutlineFillResult.failed]，不中断整批。[cancellation] 触发后在当章结束处停下。
+Future<ChapterOutlineFillResult> fillMissingChapterOutlines({
+  required AiClient aiClient,
+  required NovelContentService contentService,
+  required Novel novel,
+  required List<Chapter> chapters,
+  required List<CharacterProfile> characters,
+  required List<Document> lore,
+  required List<Foreshadowing> foreshadowings,
+  List<Document> materials = const <Document>[],
+  NovelGoal? goal,
+  String? styleSample,
+  StyleAiProfile? styleProfile,
+  void Function(int done, int total)? onProgress,
+  AgentCancellationToken? cancellation,
+  Duration timeout = const Duration(minutes: 3),
+}) async {
+  final targets = chapters
+      .where((chapter) => chapter.isChapter)
+      .where((chapter) => chapter.outline.trim().isEmpty)
+      .toList();
+  final total = targets.length;
+  onProgress?.call(0, total);
+
+  var filled = 0;
+  var handled = 0;
+  final failed = <ChapterOutlineFailure>[];
+
+  for (final chapter in targets) {
+    if (cancellation?.isCancellationRequested ?? false) {
+      break;
+    }
+    final title = chapter.displayTitle;
+    try {
+      final briefing = buildChapterBriefing(
+        novel: novel,
+        chapter: chapter,
+        chapters: chapters,
+        characters: characters,
+        lore: lore,
+        foreshadowings: foreshadowings,
+        materials: materials,
+        goal: goal,
+        styleSample: styleSample,
+        styleProfile: styleProfile,
+      );
+      final response = await aiClient.chatCompletionDetachedResponse(
+        <AiMessage>[
+          AiMessage.system(
+            id: 'outline_fill_system',
+            content: chapterOutlineFillSystemPrompt,
+          ),
+          AiMessage.user(
+            id: 'outline_fill_${chapter.id}',
+            content: buildChapterOutlinePrompt(
+              chapter: chapter,
+              chapters: chapters,
+              briefing: briefing,
+            ),
+          ),
+        ],
+        timeout: timeout,
+        cancellation: cancellation,
+      );
+      final outline = parseChapterOutlineResponse(response.text);
+      await contentService.updateChapterOutlineOnly(
+        chapterId: chapter.id,
+        outline: outline,
+      );
+      filled += 1;
+    } catch (error) {
+      failed.add(
+        ChapterOutlineFailure(
+          chapterId: chapter.id,
+          title: title,
+          error: describeOutlineError(error),
+        ),
+      );
+    }
+    handled += 1;
+    onProgress?.call(handled, total);
+  }
+
+  final aborted =
+      (cancellation?.isCancellationRequested ?? false) && handled < total;
+  return ChapterOutlineFillResult(
+    filled: filled,
+    failed: failed,
+    aborted: aborted,
+    pending: aborted ? total - handled : 0,
+  );
+}
+
+/// 把目标章节与写前简报拼成用户消息。
+///
+/// 章纲为空时简报里的「本章」段几乎没信息，所以再显式点一次标题、序号与所属卷，
+/// 避免模型写到别的章节上去。
+String buildChapterOutlinePrompt({
+  required Chapter chapter,
+  required List<Chapter> chapters,
+  required String briefing,
+}) {
+  final buffer = StringBuffer()
+    ..writeln('## 目标章节')
+    ..writeln('章节：${chapter.displayTitle}')
+    ..writeln('章节 id：${chapter.id}');
+  final parentId = chapter.parentId;
+  if (parentId != null) {
+    for (final node in chapters) {
+      if (node.id == parentId) {
+        buffer.writeln('所属分卷：${node.displayTitle}');
+        break;
+      }
+    }
+  }
+  final chapterNum = chapter.chapterNum;
+  if (chapterNum != null) {
+    buffer.writeln('全书序号：第 $chapterNum 章');
+  }
+  buffer
+    ..writeln()
+    ..writeln('## 写前简报')
+    ..writeln(briefing)
+    ..writeln()
+    ..writeln('只为上面这一章输出章纲 JSON，不要涉及其它章节，不要输出解释。');
+  return buffer.toString();
+}
+
+/// 解析模型返回的章纲文本。
+///
+/// 首选 JSON 对象（`outline` 或中文键 `章纲`）；模型没按格式回来时退回
+/// 「剥掉代码围栏后的纯文本」——只要文本确实像章纲（命中两项以上固定项名，
+/// 或长度足够）就接受，避免整批因为格式抖动全部失败。
+String parseChapterOutlineResponse(String raw) {
+  final text = raw.trim();
+  if (text.isEmpty) {
+    throw const FormatException('模型未返回内容');
+  }
+  final decoded = tryExtractJson(text);
+  if (decoded is Map) {
+    final value = decoded['outline'] ?? decoded['章纲'];
+    if (value is String && value.trim().isNotEmpty) {
+      return normalizeOutlineText(value);
+    }
+    if (value is Map && value.isNotEmpty) {
+      final joined = value.entries
+          .map((entry) => '${entry.key}：${entry.value}')
+          .join('\n');
+      if (joined.trim().isNotEmpty) {
+        return normalizeOutlineText(joined);
+      }
+    }
+  }
+  final plain = _stripCodeFence(text);
+  final sectionHits = chapterOutlineSections.where(plain.contains).length;
+  if (sectionHits >= 2 || plain.length >= 60) {
+    return normalizeOutlineText(plain);
+  }
+  throw const FormatException('模型返回的内容无法解析为章纲');
+}
+
+/// 规整章纲文本：去围栏、逐行去尾部空白、去掉首尾空行。
+String normalizeOutlineText(String value) {
+  final stripped = _stripCodeFence(value.trim());
+  final lines = stripped
+      .split(RegExp(r'\r\n|\r|\n'))
+      .map((line) => line.trimRight())
+      .toList();
+  while (lines.isNotEmpty && lines.first.trim().isEmpty) {
+    lines.removeAt(0);
+  }
+  while (lines.isNotEmpty && lines.last.trim().isEmpty) {
+    lines.removeLast();
+  }
+  return lines.join('\n').trim();
+}
+
+String _stripCodeFence(String value) {
+  var text = value.trim();
+  if (!text.startsWith('```')) {
+    return text;
+  }
+  text = text.replaceFirst(RegExp(r'^```[a-zA-Z]*\n?'), '');
+  final end = text.lastIndexOf('```');
+  if (end >= 0) {
+    text = text.substring(0, end);
+  }
+  return text.trim();
+}
+
+/// 失败原因写成作者看得懂的话；底层异常细节由调用方的日志承载。
+String describeOutlineError(Object error) {
+  if (error is FormatException) {
+    return error.message;
+  }
+  if (error is TimeoutException) {
+    return '请求超时';
+  }
+  return error.toString();
+}

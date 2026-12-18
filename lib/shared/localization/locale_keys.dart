@@ -3185,9 +3185,12 @@ abstract final class LocaleKeys {
       'library.export_chapter_title_alignment';
   static const libraryExportBodyFormat = 'library.export_body_format';
   static const libraryExportFailed = 'library.export_failed';
+  static const libraryExportFileFormat = 'library.export_file_format';
   static const libraryExportFolder = 'library.export_folder';
   static const libraryExportFolderPlaceholder =
       'library.export_folder_placeholder';
+  static const libraryExportFormatEpub = 'library.export_format_epub';
+  static const libraryExportFormatTxt = 'library.export_format_txt';
   static const libraryExportMobileFolderHint =
       'library.export_mobile_folder_hint';
   static const libraryExportNoContentDatabase =
@@ -6270,6 +6273,12 @@ abstract final class LocaleKeys {
       'workspace.outline_global_empty_hint';
   static const workspaceOutlineGlobalHint = 'workspace.outline_global_hint';
   static const workspaceOutlineGlobalTitle = 'workspace.outline_global_title';
+  static const workspaceOutlinePlainDocsHint =
+      'workspace.outline_plain_docs_hint';
+  static const workspaceOutlinePlainDocsTitle =
+      'workspace.outline_plain_docs_title';
+  static const workspaceOutlinePlainDocsUntitled =
+      'workspace.outline_plain_docs_untitled';
   static const workspaceOutlineBeatChapterCountDecrease =
       'workspace.outline_beat_chapter_count_decrease';
   static const workspaceOutlineBeatChapterCountIncrease =
@@ -6682,6 +6691,19 @@ abstract final class LocaleKeys {
   static const workspaceStoryProgressEditHint =
       'workspace.story_progress_edit_hint';
   static const workspaceSidebarOutline = 'workspace.sidebar_outline';
+  static const workspaceSidebarMasterOutline =
+      'workspace.sidebar_master_outline';
+  static const workspaceOutlineSyncChapters =
+      'workspace.outline_sync_chapters';
+  static const workspaceOutlineSyncCharacters =
+      'workspace.outline_sync_characters';
+  static const workspaceOutlineSyncForeshadowings =
+      'workspace.outline_sync_foreshadowings';
+  static const workspaceOutlineSyncHint = 'workspace.outline_sync_hint';
+  static const workspaceOutlineSyncChaptersNoop =
+      'workspace.outline_sync_chapters_noop';
+  static const workspaceOutlineSyncChaptersFailed =
+      'workspace.outline_sync_chapters_failed';
   static const workspaceSidebarForeshadowing =
       'workspace.sidebar_foreshadowing';
   static const workspaceSidebarMap = 'workspace.sidebar_map';
@@ -7870,4 +7892,24 @@ abstract final class LocaleKeys {
       'screenplay.production.episodeExportExists';
   static const productionEpisodeExportFailed =
       'screenplay.production.episodeExportFailed';
+  // 创作环节 AI 批量生成（补齐章纲 / 角色 / 伏笔 / 素材）
+  static const aiBatchFillOutlines = 'workspace.ai_batch_fill_outlines';
+  static const aiBatchGenerateCharacters =
+      'workspace.ai_batch_generate_characters';
+  static const aiBatchGenerateForeshadowings =
+      'workspace.ai_batch_generate_foreshadowings';
+  static const aiBatchGenerateMaterials =
+      'workspace.ai_batch_generate_materials';
+  static const aiBatchRunningHint = 'workspace.ai_batch_running_hint';
+  static const aiBatchCancel = 'workspace.ai_batch_cancel';
+  static const aiBatchCancelling = 'workspace.ai_batch_cancelling';
+  static const aiBatchNoAiService = 'workspace.ai_batch_no_ai_service';
+  static const aiBatchNoPendingChapters =
+      'workspace.ai_batch_no_pending_chapters';
+  static const aiBatchResultSummary = 'workspace.ai_batch_result_summary';
+  static const aiBatchDoneFailedSummary =
+      'workspace.ai_batch_done_failed_summary';
+  static const aiBatchAbortedSummary = 'workspace.ai_batch_aborted_summary';
+  static const aiBatchFailedDetail = 'workspace.ai_batch_failed_detail';
+  static const aiBatchFailedMore = 'workspace.ai_batch_failed_more';
 }

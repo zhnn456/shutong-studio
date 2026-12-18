@@ -6,8 +6,10 @@
 //   lib/shared/widgets/novel_export_form.dart
 //   test/shared/services/novel_export_test.dart
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:archive/archive_io.dart';
 import 'package:path/path.dart' as p;
@@ -47,6 +49,9 @@ enum NovelExportChapterNumberFormat { chinese, number }
 enum NovelExportChapterTitleAlignment { left, center, right }
 
 enum NovelExportScope { outlines, chapter_outlines, settings, materials, body }
+
+/// 正文导出格式：TXT 纯文本合并文件，或 EPUB 3 电子书单文件。
+enum NovelExportFormat { txt, epub }
 
 enum NovelExportSettingSection {
   worldbuilding,
@@ -121,12 +126,16 @@ class NovelExportOptions {
     required this.chapterNumberFormat,
     required this.chapterTitleAlignment,
     required this.labels,
+    this.format = NovelExportFormat.txt,
     this.scopes = const <NovelExportScope>{NovelExportScope.body},
   });
 
   final NovelExportChapterNumberFormat chapterNumberFormat;
   final NovelExportChapterTitleAlignment chapterTitleAlignment;
   final NovelExportLabels labels;
+
+  /// 正文输出格式，只对「正文」导出范围生效。
+  final NovelExportFormat format;
   final Set<NovelExportScope> scopes;
 
   bool includes(NovelExportScope scope) => scopes.contains(scope);
@@ -149,16 +158,29 @@ class NovelExportBundleFile {
   final String content;
 }
 
+/// 导出包里的二进制文件（EPUB 自身已是压缩包，不能当作文本写出）。
+class NovelExportBundleBinaryFile {
+  const NovelExportBundleBinaryFile({
+    required this.relativePath,
+    required this.bytes,
+  });
+
+  final String relativePath;
+  final Uint8List bytes;
+}
+
 class NovelExportBundle {
   const NovelExportBundle({
     required this.directoryName,
     required this.directories,
     required this.files,
+    this.binaries = const <NovelExportBundleBinaryFile>[],
   });
 
   final String directoryName;
   final List<String> directories;
   final List<NovelExportBundleFile> files;
+  final List<NovelExportBundleBinaryFile> binaries;
 }
 
 class NovelExportException implements Exception {
@@ -387,6 +409,330 @@ class NovelExportService {
     );
   }
 
+  // ---------- EPUB 3 ----------
+  // 结构按 EPUB 3 最小集拼装：mimetype（首位且不压缩）+ META-INF/container.xml
+  // + OEBPS/{content.opf,nav.xhtml,style.css,chapter-N.xhtml}。
+  static const _epubLanguage = 'zh';
+  static const _epubMimetypeValue = 'application/epub+zip';
+  static const _epubContentDir = 'OEBPS';
+  static const _epubPackagePath = '$_epubContentDir/content.opf';
+  static const _epubNavPath = '$_epubContentDir/nav.xhtml';
+  static const _epubStylePath = '$_epubContentDir/style.css';
+
+  static final _epubUuidPattern = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
+  /// 生成 EPUB 3 字节流：章节与 TXT 导出取自同一份数据，卷只作为目录分组。
+  static Uint8List formatEpub({
+    required Novel novel,
+    required List<Chapter> chapters,
+    required NovelExportOptions options,
+  }) => _buildEpubBytes(
+    novel: novel,
+    content: _NovelExportContent(chapters: chapters),
+    options: options,
+  );
+
+  static Uint8List _buildEpubBytes({
+    required Novel novel,
+    required _NovelExportContent content,
+    required NovelExportOptions options,
+  }) {
+    final bookTitle = _fallbackTitle(novel.title, options.labels.untitled);
+    final documents = <_EpubDocument>[];
+    final navEntries = <_EpubNavEntry>[];
+    List<_EpubNavEntry>? volumeChildren;
+
+    for (final chapter in content.chapters) {
+      if (chapter.isVolume) {
+        final volumeTitle = chapter.title?.trim() ?? '';
+        if (volumeTitle.isEmpty) {
+          continue;
+        }
+        volumeChildren = <_EpubNavEntry>[];
+        navEntries.add(
+          _EpubNavEntry(title: volumeTitle, children: volumeChildren),
+        );
+        continue;
+      }
+      if (!chapter.isChapter) {
+        continue;
+      }
+
+      final heading = _chapterHeading(chapter, options.chapterNumberFormat);
+      final number = documents.length + 1;
+      final fileName = 'chapter-$number.xhtml';
+      documents.add(
+        _EpubDocument(
+          id: 'chapter-$number',
+          fileName: fileName,
+          title: heading,
+          paragraphs: _epubParagraphs(chapter.content),
+        ),
+      );
+      (volumeChildren ?? navEntries).add(
+        _EpubNavEntry(title: heading, href: fileName),
+      );
+    }
+
+    if (documents.isEmpty) {
+      // 空作品也要出合法包：spine 至少需要一个线性文档，放一个书名占位页。
+      documents.add(
+        _EpubDocument(
+          id: 'chapter-1',
+          fileName: 'chapter-1.xhtml',
+          title: bookTitle,
+          paragraphs: const <String>[],
+        ),
+      );
+    }
+
+    final archive = Archive();
+    // mimetype 必须排在第一个条目且以 store（method 0）写入，
+    // ZipEncoder 按 Archive 的插入顺序写出，因此这里先加它。
+    final mimetypeBytes = utf8.encode(_epubMimetypeValue);
+    archive.add(
+      ArchiveFile.noCompress(
+        'mimetype',
+        mimetypeBytes.length,
+        mimetypeBytes,
+      ),
+    );
+    archive.add(
+      ArchiveFile.string('META-INF/container.xml', _epubContainerXml()),
+    );
+    archive.add(
+      ArchiveFile.string(
+        _epubPackagePath,
+        _epubPackageXml(
+          novel: novel,
+          bookTitle: bookTitle,
+          documents: documents,
+          options: options,
+        ),
+      ),
+    );
+    archive.add(
+      ArchiveFile.string(
+        _epubNavPath,
+        _epubNavXml(bookTitle: bookTitle, entries: navEntries),
+      ),
+    );
+    archive.add(
+      ArchiveFile.string(
+        _epubStylePath,
+        _epubStyleCss(options.chapterTitleAlignment),
+      ),
+    );
+    for (final document in documents) {
+      archive.add(
+        ArchiveFile.string(
+          '$_epubContentDir/${document.fileName}',
+          _epubChapterXhtml(document),
+        ),
+      );
+    }
+
+    return ZipEncoder().encodeBytes(archive);
+  }
+
+  /// 正文按换行分段：每个非空行成为一个 <p>，段内不保留裸换行。
+  static List<String> _epubParagraphs(String content) => content
+      .split(RegExp(r'\r?\n'))
+      .map((line) => line.trim())
+      .where((line) => line.isNotEmpty)
+      .toList(growable: false);
+
+  static String _epubContainerXml() =>
+      '<?xml version="1.0" encoding="utf-8"?>\n'
+      '<container version="1.0" '
+      'xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+      '<rootfiles>'
+      '<rootfile full-path="$_epubPackagePath" '
+      'media-type="application/oebps-package+xml"/>'
+      '</rootfiles>'
+      '</container>';
+
+  static String _epubPackageXml({
+    required Novel novel,
+    required String bookTitle,
+    required List<_EpubDocument> documents,
+    required NovelExportOptions options,
+  }) {
+    final creator = _fallbackTitle(novel.authorName, options.labels.untitled);
+    final buffer = StringBuffer()
+      ..writeln('<?xml version="1.0" encoding="utf-8"?>')
+      ..writeln(
+        '<package xmlns="http://www.idpf.org/2007/opf" version="3.0" '
+        'unique-identifier="pub-identifier" xml:lang="$_epubLanguage">',
+      )
+      ..writeln('<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">')
+      ..writeln(
+        '<dc:identifier id="pub-identifier">'
+        '${_escapeXml(_epubIdentifier(novel))}'
+        '</dc:identifier>',
+      )
+      ..writeln('<dc:title>${_escapeXml(bookTitle)}</dc:title>')
+      ..writeln('<dc:creator>${_escapeXml(creator)}</dc:creator>')
+      ..writeln('<dc:language>$_epubLanguage</dc:language>')
+      ..writeln(
+        '<meta property="dcterms:modified">'
+        '${_epubTimestamp(novel.updatedAt)}'
+        '</meta>',
+      )
+      ..writeln('</metadata>')
+      ..writeln('<manifest>')
+      ..writeln(
+        '<item id="nav" href="nav.xhtml" '
+        'media-type="application/xhtml+xml" properties="nav"/>',
+      )
+      ..writeln(
+        '<item id="style" href="style.css" media-type="text/css"/>',
+      );
+    for (final document in documents) {
+      buffer.writeln(
+        '<item id="${_escapeXmlAttribute(document.id)}" '
+        'href="${_escapeXmlAttribute(document.fileName)}" '
+        'media-type="application/xhtml+xml"/>',
+      );
+    }
+    buffer
+      ..writeln('</manifest>')
+      ..writeln('<spine>')
+      // nav 进 spine 但标 linear="no"，只读目录的阅读器也能取到它。
+      ..writeln('<itemref idref="nav" linear="no"/>');
+    for (final document in documents) {
+      buffer.writeln('<itemref idref="${_escapeXmlAttribute(document.id)}"/>');
+    }
+    buffer
+      ..writeln('</spine>')
+      ..writeln('</package>');
+    return buffer.toString();
+  }
+
+  static String _epubNavXml({
+    required String bookTitle,
+    required List<_EpubNavEntry> entries,
+  }) {
+    final buffer = StringBuffer()
+      ..writeln('<?xml version="1.0" encoding="utf-8"?>')
+      ..writeln('<!DOCTYPE html>')
+      ..writeln(_epubHtmlOpenTag)
+      ..writeln('<head>')
+      ..writeln('<meta charset="utf-8"/>')
+      ..writeln('<title>${_escapeXml(bookTitle)}</title>')
+      ..writeln('</head>')
+      ..writeln('<body>')
+      ..writeln('<nav epub:type="toc" id="toc">')
+      // EPUB 内部文案随中文正文固定为中文，不跟随界面语言。
+      ..writeln('<h1>目录</h1>')
+      ..writeln(_epubNavList(entries))
+      ..writeln('</nav>')
+      ..writeln('</body>')
+      ..writeln('</html>');
+    return buffer.toString();
+  }
+
+  /// 卷渲染为无链接的分组标题，章渲染为指向自身 xhtml 的链接。
+  static String _epubNavList(List<_EpubNavEntry> entries) {
+    if (entries.isEmpty) {
+      return '<ol></ol>';
+    }
+    final buffer = StringBuffer('<ol>');
+    for (final entry in entries) {
+      buffer.write('<li>');
+      final href = entry.href;
+      if (href == null) {
+        buffer.write('<span class="volume">${_escapeXml(entry.title)}</span>');
+      } else {
+        buffer.write(
+          '<a href="${_escapeXmlAttribute(href)}">'
+          '${_escapeXml(entry.title)}</a>',
+        );
+      }
+      if (entry.children.isNotEmpty) {
+        buffer.write(_epubNavList(entry.children));
+      }
+      buffer.write('</li>');
+    }
+    buffer.write('</ol>');
+    return buffer.toString();
+  }
+
+  static String _epubChapterXhtml(_EpubDocument document) {
+    final buffer = StringBuffer()
+      ..writeln('<?xml version="1.0" encoding="utf-8"?>')
+      ..writeln('<!DOCTYPE html>')
+      ..writeln(_epubHtmlOpenTag)
+      ..writeln('<head>')
+      ..writeln('<meta charset="utf-8"/>')
+      ..writeln('<title>${_escapeXml(document.title)}</title>')
+      ..writeln('<link rel="stylesheet" type="text/css" href="style.css"/>')
+      ..writeln('</head>')
+      ..writeln('<body>')
+      ..writeln('<section epub:type="chapter" class="chapter">')
+      ..writeln('<h1>${_escapeXml(document.title)}</h1>');
+    for (final paragraph in document.paragraphs) {
+      buffer.writeln('<p>${_escapeXml(paragraph)}</p>');
+    }
+    buffer
+      ..writeln('</section>')
+      ..writeln('</body>')
+      ..writeln('</html>');
+    return buffer.toString();
+  }
+
+  /// 样式从简：只把界面里的标题对齐映射到 CSS。
+  static String _epubStyleCss(NovelExportChapterTitleAlignment alignment) {
+    final titleAlign = switch (alignment) {
+      NovelExportChapterTitleAlignment.left => 'left',
+      NovelExportChapterTitleAlignment.center => 'center',
+      NovelExportChapterTitleAlignment.right => 'right',
+    };
+    return '@charset "utf-8";\n'
+        'body { margin: 1.2em 1em; line-height: 1.8; }\n'
+        'h1 { text-align: $titleAlign; margin: 0 0 1.2em; }\n'
+        'nav h1 { text-align: center; }\n'
+        'span.volume { font-weight: bold; }\n'
+        'p { margin: 0 0 0.8em; text-indent: 2em; }\n';
+  }
+
+  static const _epubHtmlOpenTag =
+      '<html xmlns="http://www.w3.org/1999/xhtml" '
+      'xmlns:epub="http://www.idpf.org/2007/ops" '
+      'lang="$_epubLanguage" xml:lang="$_epubLanguage">';
+
+  /// 书籍标识优先复用作品 id，重复导出同一作品时不会被阅读器当成两本书。
+  static String _epubIdentifier(Novel novel) {
+    final id = novel.id.trim();
+    if (_epubUuidPattern.hasMatch(id)) {
+      return 'urn:uuid:${id.toLowerCase()}';
+    }
+    final seed = id.isNotEmpty ? id : novel.title.trim();
+    return 'urn:reveric:${seed.isEmpty ? 'novel' : seed}';
+  }
+
+  /// EPUB 3 必填的 dcterms:modified，取作品更新时间保证导出结果可复现。
+  static String _epubTimestamp(DateTime value) {
+    final utc = value.toUtc();
+    String pad(int number) => number.toString().padLeft(2, '0');
+    final year = utc.year.toString().padLeft(4, '0');
+    return '$year-${pad(utc.month)}-${pad(utc.day)}'
+        'T${pad(utc.hour)}:${pad(utc.minute)}:${pad(utc.second)}Z';
+  }
+
+  /// XML 文本转义：正文与标题里的 & < > 必须先处理 &。
+  static String _escapeXml(String value) => value
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;');
+
+  /// 属性值转义：在文本转义之外再处理引号。
+  static String _escapeXmlAttribute(String value) => _escapeXml(value)
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&apos;');
+
   static NovelExportBundle _formatBundle({
     required Novel novel,
     required _NovelExportContent content,
@@ -399,12 +745,25 @@ class NovelExportService {
         novel.contentKind == contentKindScreenplay) {
       _addScreenplayBodyFiles(builder, novel, content, options.labels);
     } else if (options.includes(NovelExportScope.body)) {
-      final body = _formatTxt(novel: novel, content: content, options: options);
-      builder.addTextFile(
-        const <String>[],
-        options.labels.section(NovelExportScope.body),
-        body.content,
-      );
+      if (options.format == NovelExportFormat.epub) {
+        // 正文导出为书名命名的单个 EPUB，非法字符沿用 TXT 同一套路径清理。
+        builder.addBinaryFile(
+          const <String>[],
+          '${_safePathSegment(novel.title)}.epub',
+          _buildEpubBytes(novel: novel, content: content, options: options),
+        );
+      } else {
+        final body = _formatTxt(
+          novel: novel,
+          content: content,
+          options: options,
+        );
+        builder.addTextFile(
+          const <String>[],
+          options.labels.section(NovelExportScope.body),
+          body.content,
+        );
+      }
     }
     if (options.includes(NovelExportScope.outlines) &&
         novel.contentKind == contentKindScreenplay) {
@@ -1128,6 +1487,13 @@ Future<void> _writeBundleDirectory(
     await file.parent.create(recursive: true);
     await file.writeAsString(entry.content, flush: true);
   }
+  for (final entry in bundle.binaries) {
+    final file = File(
+      p.joinAll([exportDirectory.path, ...entry.relativePath.split('/')]),
+    );
+    await file.parent.create(recursive: true);
+    await file.writeAsBytes(entry.bytes, flush: true);
+  }
 }
 
 Future<void> _writeBundleZip({
@@ -1235,6 +1601,7 @@ class _NovelExportBundleBuilder {
   final Set<String> _directories = <String>{};
   final List<NovelExportBundleFile> _files = [];
   final Set<String> _usedPaths = {};
+  final List<NovelExportBundleBinaryFile> _binaries = [];
 
   void addDirectory(List<String> segments) {
     final sanitized = segments
@@ -1274,11 +1641,47 @@ class _NovelExportBundleBuilder {
     }
   }
 
+  /// 写入二进制条目（EPUB）；文件名由调用方做过非法字符处理，这里只负责去重。
+  void addBinaryFile(
+    List<String> directorySegments,
+    String fileName,
+    Uint8List bytes,
+  ) {
+    final directories = directorySegments
+        .map(NovelExportService._safePathSegment)
+        .toList(growable: false);
+    addDirectory(directories);
+    const extension = '.epub';
+    final hasExtension = fileName.endsWith(extension);
+    final baseName = hasExtension
+        ? fileName.substring(0, fileName.length - extension.length)
+        : fileName;
+    final suffix = hasExtension ? extension : '';
+    var duplicate = 1;
+    while (true) {
+      final resolvedName = duplicate == 1
+          ? '$baseName$suffix'
+          : '$baseName ($duplicate)$suffix';
+      final relativePath = [...directories, resolvedName].join('/');
+      if (_usedPaths.add(relativePath.toLowerCase())) {
+        _binaries.add(
+          NovelExportBundleBinaryFile(
+            relativePath: relativePath,
+            bytes: bytes,
+          ),
+        );
+        return;
+      }
+      duplicate++;
+    }
+  }
+
   NovelExportBundle build() {
     return NovelExportBundle(
       directoryName: directoryName,
       directories: List<String>.unmodifiable(_directories),
       files: List<NovelExportBundleFile>.unmodifiable(_files),
+      binaries: List<NovelExportBundleBinaryFile>.unmodifiable(_binaries),
     );
   }
 }
@@ -1326,4 +1729,32 @@ class _ScreenplayExportEpisode {
   final Map<String, List<String>> cast;
   final List<ScreenplayElement> elements;
   final List<ScreenplaySceneRecord> scenes;
+}
+
+/// EPUB 里的章节文档：一章一份 xhtml，标题与分段正文在生成时算好。
+class _EpubDocument {
+  const _EpubDocument({
+    required this.id,
+    required this.fileName,
+    required this.title,
+    required this.paragraphs,
+  });
+
+  final String id;
+  final String fileName;
+  final String title;
+  final List<String> paragraphs;
+}
+
+/// EPUB 目录条目：卷只作分组（无 href），章指向自己的 xhtml。
+class _EpubNavEntry {
+  const _EpubNavEntry({
+    required this.title,
+    this.href,
+    this.children = const <_EpubNavEntry>[],
+  });
+
+  final String title;
+  final String? href;
+  final List<_EpubNavEntry> children;
 }

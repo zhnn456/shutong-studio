@@ -5,7 +5,6 @@
 //   lib/shared/models/canvas_operation.dart
 //   lib/shared/services/ai/tools_canvas.dart
 import 'dart:convert';
-import 'dart:ui';
 
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
@@ -13,7 +12,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reveric/shared/app_config.dart';
 import 'package:reveric/shared/database/app_database.dart' as main_db;
 import 'package:reveric/shared/database/novel_content_database.dart';
-import 'package:reveric/shared/models/canvas_layout.dart';
 import 'package:reveric/shared/models/canvas_operation.dart';
 import 'package:reveric/shared/services/ai/tools.dart';
 import 'package:reveric/shared/services/canvas_operation_protocol.dart';
@@ -131,7 +129,9 @@ void main() {
   });
 
   test('edit lease blocks other actors until expiry or release', () async {
-    final t0 = DateTime(2026, 12, 17, 10);
+    // 基准时间必须贴着真实时钟：save 内部的租约校验走的是 DateTime.now()，
+    // 写死历史时刻会让租约在运行时已过期，用例失去拦截断言。
+    final t0 = DateTime.now();
     final lease = await protocol.acquireLease(
       canvasId,
       'ai:a',

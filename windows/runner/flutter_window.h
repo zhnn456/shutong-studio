@@ -25,6 +25,15 @@ class FlutterWindow : public Win32Window {
                          LPARAM const lparam) noexcept override;
 
  private:
+  // 启动白屏自愈：首帧 Show() 之后按固定节奏强制窗口重新合成。
+  // 见 flutter_window.cpp 中 ArmStartupRecompose 的说明。
+  void ArmStartupRecompose();
+  void HandleStartupRecomposeTimer(HWND window);
+  void ForceRecompose(HWND window);
+
+  bool startup_recompose_armed_ = false;
+  int startup_recompose_step_ = 0;
+
   // The project to run.
   flutter::DartProject project_;
 

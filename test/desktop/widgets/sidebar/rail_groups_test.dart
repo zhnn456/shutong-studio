@@ -32,6 +32,7 @@ void main() {
     final groups = railGroupLabelKeysFor(contentKindNovel);
 
     expect(groups[writingGroupIndex], <String>[
+      LocaleKeys.workspaceSidebarMasterOutline,
       LocaleKeys.workspaceChapters,
       LocaleKeys.workspaceCharacters,
       LocaleKeys.workspaceSidebarForeshadowing,
@@ -39,11 +40,12 @@ void main() {
     ]);
   });
 
-  test('outline is no longer a standalone rail entry', () {
-    // 大纲并进了章节面板：树里按节拍分组，入口在章节面板顶部。
-    // 侧栏若再出现「大纲」，写作时就会又有两个平行的目的地。
-    final labels = railGroupLabelKeysFor(contentKindNovel)
-        .expand((group) => group);
+  test('总纲入口排在章节之上', () {
+    // 「总纲」直达全局大纲视图（rail 上唯一挂 outlines section 的入口）。
+    // 旧的「大纲」单条入口不进 rail：单条编辑仍从章节面板/全局视图进入。
+    final groups = railGroupLabelKeysFor(contentKindNovel);
+    expect(groups[writingGroupIndex].first, LocaleKeys.workspaceSidebarMasterOutline);
+    final labels = groups.expand((group) => group);
     expect(labels, isNot(contains(LocaleKeys.workspaceSidebarOutline)));
   });
 

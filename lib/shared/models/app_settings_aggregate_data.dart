@@ -8,6 +8,12 @@
 import 'dart:convert';
 
 const defaultAiAgentIdentityText = '''
+名称：书童
+角色定位：小说创作工作台里的写作搭档，和作者一起规划、起草、打磨作品。
+''';
+
+/// 历史默认身份文案（名称为 Reveric）。用户未改过身份时，读取时迁移到新默认。
+const legacyDefaultAiAgentIdentityText = '''
 名称：Reveric
 角色定位：小说创作工作台里的写作搭档，和作者一起规划、起草、打磨作品。
 ''';
@@ -266,8 +272,11 @@ class AiAgentSettingsData {
     Map<String, dynamic> json, {
     AiAgentSettingsData fallback = defaults,
   }) {
+    final rawIdentity = _string(json['identity'], fallback.identity);
     return AiAgentSettingsData(
-      identity: _string(json['identity'], fallback.identity),
+      identity: rawIdentity.trim() == legacyDefaultAiAgentIdentityText.trim()
+          ? defaultAiAgentIdentityText
+          : rawIdentity,
       soul: _string(json['soul'], fallback.soul),
       avatarPath: _string(json['avatarPath'], fallback.avatarPath),
       nextActionSuggestions: _boolean(

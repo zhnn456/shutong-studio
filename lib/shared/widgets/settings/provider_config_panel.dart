@@ -250,11 +250,13 @@ class ProviderConfigForm extends HookWidget {
 
     final apiKeyController = _useProviderText(
       config.apiKey,
-      (value) => saveChange((current) => current.copyWith(apiKey: value)),
+      (value) =>
+          saveChange((current) => current.copyWith(apiKey: value.trim())),
     );
     final baseUrlController = _useProviderText(
       config.isTypeSupported ? config.effectiveBaseUrl : config.baseUrl,
-      (value) => saveChange((current) => current.copyWith(baseUrl: value)),
+      (value) =>
+          saveChange((current) => current.copyWith(baseUrl: value.trim())),
     );
     final nameController = _useProviderText(
       config.name,

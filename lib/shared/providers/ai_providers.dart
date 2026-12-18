@@ -2215,18 +2215,24 @@ AiClient? aiService(Ref ref, String? sessionId) {
       databasePath: novelContentPath,
     ),
   );
-  final config =
-      writerConfig ??
-      (writerOption == null
-          ? null
-          : ref.watch(
-              currentAiConfigProvider(
-                providerId: writerOption.providerId,
-                model: writerOption.model,
-              ),
-            ));
+  // 写作角色已绑定时，供应商配置必须按角色指向的 provider 解析，
+  // 否则会拼出「会话供应商 + 角色模型名」的跨供应商组合，
+  // 网关按 400 supported API model names 拒绝。
+  //
+  // 但角色指向的供应商可能被删除或停用：这时回落到会话配置（provider 与 model
+  // 自洽），并把模型名一并换回会话的，避免「角色已失效 ⇒ AI 整个不可用」。
+  final roleConfig = writerOption == null
+      ? null
+      : ref.watch(
+          currentAiConfigProvider(
+            providerId: writerOption.providerId,
+            model: writerOption.model,
+          ),
+        );
+  final useRoleConfig = roleConfig != null && roleConfig.isValid;
+  final config = useRoleConfig ? roleConfig : writerConfig;
   if (config == null || !config.isValid) return null;
-  final chatModel = writerOption?.model ?? sessionConfig.model;
+  final chatModel = useRoleConfig ? writerOption?.model : sessionConfig.model;
   if (chatModel == null) return null;
   final contentService =
       novelContentPath == null ||
@@ -2334,18 +2340,24 @@ Future<AiClient?> aiServiceAsync(Ref ref, String? sessionId) async {
       databasePath: novelContentPath,
     ),
   );
-  final config =
-      writerConfig ??
-      (writerOption == null
-          ? null
-          : ref.watch(
-              currentAiConfigProvider(
-                providerId: writerOption.providerId,
-                model: writerOption.model,
-              ),
-            ));
+  // 写作角色已绑定时，供应商配置必须按角色指向的 provider 解析，
+  // 否则会拼出「会话供应商 + 角色模型名」的跨供应商组合，
+  // 网关按 400 supported API model names 拒绝。
+  //
+  // 但角色指向的供应商可能被删除或停用：这时回落到会话配置（provider 与 model
+  // 自洽），并把模型名一并换回会话的，避免「角色已失效 ⇒ AI 整个不可用」。
+  final roleConfig = writerOption == null
+      ? null
+      : ref.watch(
+          currentAiConfigProvider(
+            providerId: writerOption.providerId,
+            model: writerOption.model,
+          ),
+        );
+  final useRoleConfig = roleConfig != null && roleConfig.isValid;
+  final config = useRoleConfig ? roleConfig : writerConfig;
   if (config == null || !config.isValid) return null;
-  final chatModel = writerOption?.model ?? sessionConfig.model;
+  final chatModel = useRoleConfig ? writerOption?.model : sessionConfig.model;
   if (chatModel == null) return null;
   final contentService =
       novelContentPath == null ||

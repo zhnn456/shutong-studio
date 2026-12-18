@@ -354,6 +354,7 @@ AiProvider _providerFor(AiModelOption option) {
     models: [option.model],
     imageModels: const [],
     audioModels: const [],
+    asrModels: const [],
     videoModels: const [],
     embeddingModels: const [],
     temperature: 0.7,

@@ -68,6 +68,10 @@ import '../../../shared/localization/app_localization.dart';
 import '../../../shared/services/ai/chat.dart';
 import '../../../shared/services/chapter_format_all.dart';
 import '../../../shared/services/chapter_briefing_context.dart';
+import '../../../shared/services/chapter_outline_fill.dart';
+import '../../../shared/services/novel_content.dart';
+import '../../../shared/services/novel_library_generation.dart';
+import '../../../shared/agent/agent_tool_dispatcher.dart';
 import '../../../shared/services/working_overlay.dart';
 import '../../../shared/services/name_generator_service.dart';
 import '../../../shared/localization/locale_keys.dart';
@@ -86,6 +90,7 @@ import '../../../shared/widgets/chapter_copy_replace_panel.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/foreshadowing/position_links.dart';
 import '../../../shared/widgets/format_all_progress_dialog.dart';
+import '../../../shared/widgets/ai_batch_progress_dialog.dart';
 import '../../../shared/widgets/frame_safe_text_editing_value_builder.dart';
 import '../../../shared/widgets/text_find_replace_scope.dart';
 import 'chapter_editor.dart';
@@ -119,6 +124,10 @@ import 'workspace_item_editor.dart';
 import 'world_manual_panel.dart';
 
 final _log = AppLogger.forModule('NovelWorkspacePanel');
+
+/// 工作区头部面包屑至少保留的可视宽度：右侧工具栏（AI 批量 / AI 创作 / 编辑工具）
+/// 再宽也只能占用剩余空间，不能把返回箭头和面包屑挤成 0 宽。
+const double _kHeaderBreadcrumbMinWidth = 180;
 
 class NovelWorkspacePanel extends ConsumerWidget {
   const NovelWorkspacePanel({
@@ -171,6 +180,7 @@ class NovelWorkspacePanel extends ConsumerWidget {
     this.createFieldError,
     this.entryTitleFieldError,
     this.headerGestureExclusionKey,
+    this.headerLeadingExclusionKey,
     this.headerLeadingInset = 0,
     this.headerTrailingInset = 0,
     this.onBack,
@@ -261,6 +271,7 @@ class NovelWorkspacePanel extends ConsumerWidget {
   final String? createFieldError;
   final String? entryTitleFieldError;
   final GlobalKey? headerGestureExclusionKey;
+  final GlobalKey? headerLeadingExclusionKey;
   final double headerLeadingInset;
   final double headerTrailingInset;
   final VoidCallback? onBack;
@@ -420,152 +431,206 @@ class NovelWorkspacePanel extends ConsumerWidget {
         left: RevericSpacing.x2l + headerLeadingInset,
         right: RevericSpacing.x2l + headerTrailingInset,
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            child: Row(
-              children: [
-                if (onBack != null) ...[
-                  Tooltip(
-                    message: MaterialLocalizations.of(
-                      context,
-                    ).backButtonTooltip,
-                    child: InkWell(
-                      onTap: onBack,
-                      borderRadius: BorderRadius.circular(RevericRadius.small),
-                      hoverColor: colors.hover,
-                      child: Padding(
-                        padding: const EdgeInsets.all(RevericSpacing.xs),
-                        child: RevericIcon(
-                          RevericIcons.chevron_left,
-                          size: 18,
-                          color: colors.accent,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: RevericSpacing.sm),
-                ],
-                _breadcrumb(context, novel.title),
-                _separator(context),
-                _breadcrumb(
-                  context,
-                  sectionLabel,
-                  active: selection.itemId == null && subpage == null,
-                ),
-                if (subpage != null) ...[
-                  _separator(context),
-                  Flexible(
-                    child: _breadcrumb(context, subpage.label, active: true),
-                  ),
-                ],
-                if (isCompendium && selection.itemId != null) ...[
-                  _separator(context),
-                  _breadcrumb(
-                    context,
-                    _labelForSection(context, selection.section),
-                  ),
-                ],
-                if (selection.itemId != null &&
-                    _selectedItemLabel(
-                          context,
-                          selectedCanvasName: selectedCanvasName,
-                        ) !=
-                        sectionLabel) ...[
-                  _separator(context),
-                  Flexible(
-                    child: _breadcrumb(
-                      context,
-                      _selectedItemLabel(
-                        context,
-                        selectedCanvasName: selectedCanvasName,
-                      ),
-                      active: true,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          // 页面级 AI 创作按钮：仅在世界观/角色/大纲/章节四个内容页且非创建态时显示，
-          // 不依赖具体 itemId，点击后通过 onRunShortcutAction 预置 AI 对话。
-          // 同一个 GlobalKey 不能同时挂在同一 Row 的两个子树上（debug 会报
-          // Duplicate keys），所以 AI 按钮与工具栏共用一个手势排除区包装。
-          if (_showsPageLevelAiCreate() ||
-              canShowActions ||
-              sourceNovel?.contentDatabasePath != null) ...[
-            SizedBox(
-              width: _showsPageLevelAiCreate()
-                  ? RevericSpacing.md
-                  : RevericSpacing.x2l,
-            ),
-            // 这个 key 会被 DesktopWindowFrame 用来排除标题栏拖拽命中；
-            // 否则双击 Save/History/Preview 等按钮可能同时触发窗口缩放。
-            KeyedSubtree(
-              key: headerGestureExclusionKey,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (_showsPageLevelAiCreate()) ...[
-                    RevericIconButton(
-                      icon: RevericIcons.auto_awesome_outlined,
-                      tooltip: context.t(LocaleKeys.workspaceAiCreate),
-                      onPressed: onRunShortcutAction == null
-                          ? null
-                          : () {
-                              final id = _pageLevelAiActionId();
-                              final action = pageLevelAiShortcutActions
-                                  .firstWhere((a) => a.id == id);
-                              onRunShortcutAction!(action);
-                            },
-                    ),
-                    if (canShowActions ||
-                        sourceNovel?.contentDatabasePath != null)
-                      const SizedBox(width: RevericSpacing.x2l),
-                  ],
-                  if (canShowActions)
-                    _buildEditorToolbar(
-                      context,
-                      isSaving: isSavingEntry,
-                      onSave: switch (selection.section) {
-                        NovelWorkspaceSection.chapters => onSaveChapter,
-                        NovelWorkspaceSection.canvas => () => _saveCanvas(
-                          context,
-                          ref,
-                        ),
-                        _ => onSaveEntry,
-                      },
-                      onDiscardCreateDraft: onDiscardCreateDraft,
-                      selectedCanvasLocked: false,
-                    )
-                  else if (sourceNovel?.contentDatabasePath != null)
-                    IconButton(
-                      tooltip: context.t(LocaleKeys.screenplayViewSource),
-                      icon: RevericIcon(
-                        RevericIcons.book_open,
-                        size: 18,
-                        color: colors.textMuted,
-                      ),
-                      onPressed: () {
-                        unawaited(
-                          readingWindowSession.openNovel(
-                            sourceNovel!,
-                            theme: DetachedWindowTheme.fromSettings(
-                              ref
-                                  .read(appSettingsNotifierProvider)
-                                  .asData
-                                  ?.value,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // 右侧工具栏不设宽度上限时，会在窄面板里吃掉整条标题栏，把左侧
+          // Expanded 挤成 0 宽，面包屑文字叠在按钮底下既误点又读不出层级。
+          // 这里给面包屑保留最小可视宽度，右侧超出的部分裁掉：ClipRect 一并
+          // 裁掉命中区，被裁掉的按钮不会藏在面包屑下面等着被误点。
+          final availableWidth = constraints.maxWidth;
+          final trailingGap =
+              _showsPageLevelAiCreate() || _aiBatchLabelKey() != null
+              ? RevericSpacing.md
+              : RevericSpacing.x2l;
+          final trailingBudget = availableWidth.isFinite
+              ? availableWidth - _kHeaderBreadcrumbMinWidth - trailingGap
+              : double.infinity;
+          final trailingMaxWidth = trailingBudget > 0 ? trailingBudget : 0.0;
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                // 返回箭头/面包屑同样处在 48px 标题栏带内，必须注册进
+                // DesktopWindowFrame 的手势排除区，否则点击被拖拽层吞掉。
+                child: KeyedSubtree(
+                  key: headerLeadingExclusionKey,
+                  child: Row(
+                    children: [
+                      if (onBack != null) ...[
+                        Tooltip(
+                          message: MaterialLocalizations.of(
+                            context,
+                          ).backButtonTooltip,
+                          child: InkWell(
+                            onTap: onBack,
+                            borderRadius: BorderRadius.circular(
+                              RevericRadius.small,
+                            ),
+                            hoverColor: colors.hover,
+                            child: Padding(
+                              padding: const EdgeInsets.all(RevericSpacing.xs),
+                              child: RevericIcon(
+                                RevericIcons.chevron_left,
+                                size: 18,
+                                color: colors.accent,
+                              ),
                             ),
                           ),
-                        );
-                      },
-                    ),
-                ],
+                        ),
+                        const SizedBox(width: RevericSpacing.sm),
+                      ],
+                      // 长书名允许 ellipsis 截断，不把面包屑顶到工具栏下面。
+                      Flexible(child: _breadcrumb(context, novel.title)),
+                      _separator(context),
+                      Flexible(
+                        child: _breadcrumb(
+                          context,
+                          sectionLabel,
+                          active: selection.itemId == null && subpage == null,
+                        ),
+                      ),
+                      if (subpage != null) ...[
+                        _separator(context),
+                        Flexible(
+                          child: _breadcrumb(
+                            context,
+                            subpage.label,
+                            active: true,
+                          ),
+                        ),
+                      ],
+                      if (isCompendium && selection.itemId != null) ...[
+                        _separator(context),
+                        Flexible(
+                          child: _breadcrumb(
+                            context,
+                            _labelForSection(context, selection.section),
+                          ),
+                        ),
+                      ],
+                      if (selection.itemId != null &&
+                          _selectedItemLabel(
+                                context,
+                                selectedCanvasName: selectedCanvasName,
+                              ) !=
+                              sectionLabel) ...[
+                        _separator(context),
+                        Flexible(
+                          child: _breadcrumb(
+                            context,
+                            _selectedItemLabel(
+                              context,
+                              selectedCanvasName: selectedCanvasName,
+                            ),
+                            active: true,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ],
-        ],
+              // 页面级 AI 创作按钮：仅在世界观/角色/大纲/章节四个内容页且非创建态时显示，
+              // 不依赖具体 itemId，点击后通过 onRunShortcutAction 预置 AI 对话。
+              // 同一个 GlobalKey 不能同时挂在同一 Row 的两个子树上（debug 会报
+              // Duplicate keys），所以 AI 按钮与工具栏共用一个手势排除区包装。
+              if (_showsPageLevelAiCreate() ||
+                  _aiBatchLabelKey() != null ||
+                  canShowActions ||
+                  sourceNovel?.contentDatabasePath != null) ...[
+                SizedBox(width: trailingGap),
+                // 这个 key 会被 DesktopWindowFrame 用来排除标题栏拖拽命中；
+                // 否则双击 Save/History/Preview 等按钮可能同时触发窗口缩放。
+                // ConstrainedBox 限宽 + ClipRect 裁切：工具栏再宽也压不到左侧面包屑上。
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: trailingMaxWidth),
+                  child: ClipRect(
+                    child: KeyedSubtree(
+                      key: headerGestureExclusionKey,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // AI 批量直调：章纲补齐 / 角色阵容 / 伏笔台账 / 素材卡片。
+                          // 不走 agent 会话，进度弹窗里可取消。
+                          if (_aiBatchLabelKey() case final batchLabel
+                              when batchLabel != null) ...[
+                            RevericIconButton(
+                              icon: RevericIcons.auto_fix_high_outlined,
+                              tooltip: context.t(batchLabel),
+                              // 保持可点：服务未就绪时在处理器内 toast 提示，
+                              // 避免 disabled 状态下点击完全无反馈。
+                              onPressed: () {
+                                unawaited(
+                                  _runAiBatchGeneration(context, ref),
+                                );
+                              },
+                            ),
+                            const SizedBox(width: RevericSpacing.md),
+                          ],
+                          if (_showsPageLevelAiCreate()) ...[
+                            RevericIconButton(
+                              icon: RevericIcons.auto_awesome_outlined,
+                              tooltip: context.t(LocaleKeys.workspaceAiCreate),
+                              onPressed: onRunShortcutAction == null
+                                  ? null
+                                  : () {
+                                      final id = _pageLevelAiActionId();
+                                      final action = pageLevelAiShortcutActions
+                                          .firstWhere((a) => a.id == id);
+                                      onRunShortcutAction!(action);
+                                    },
+                            ),
+                            if (canShowActions ||
+                                sourceNovel?.contentDatabasePath != null)
+                              const SizedBox(width: RevericSpacing.x2l),
+                          ],
+                          if (canShowActions)
+                            _buildEditorToolbar(
+                              context,
+                              isSaving: isSavingEntry,
+                              onSave: switch (selection.section) {
+                                NovelWorkspaceSection.chapters =>
+                                  onSaveChapter,
+                                NovelWorkspaceSection.canvas =>
+                                  () => _saveCanvas(context, ref),
+                                _ => onSaveEntry,
+                              },
+                              onDiscardCreateDraft: onDiscardCreateDraft,
+                              selectedCanvasLocked: false,
+                            )
+                          else if (sourceNovel?.contentDatabasePath != null)
+                            IconButton(
+                              tooltip: context.t(
+                                LocaleKeys.screenplayViewSource,
+                              ),
+                              icon: RevericIcon(
+                                RevericIcons.book_open,
+                                size: 18,
+                                color: colors.textMuted,
+                              ),
+                              onPressed: () {
+                                unawaited(
+                                  readingWindowSession.openNovel(
+                                    sourceNovel!,
+                                    theme: DetachedWindowTheme.fromSettings(
+                                      ref
+                                          .read(appSettingsNotifierProvider)
+                                          .asData
+                                          ?.value,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -762,7 +827,26 @@ class NovelWorkspacePanel extends ConsumerWidget {
       case NovelWorkspaceSection.outlines:
         if (selection.itemId == null) {
           return selection.isViewingAllOutlines
-              ? AllOutlinesArchitectureView(outlines: outlineEntries)
+              ? AllOutlinesArchitectureView(
+                  outlines: outlineEntries,
+                  onOpenOutline: (documentId) => onSelectionChanged(
+                    WorkspaceSelection(
+                      section: NovelWorkspaceSection.outlines,
+                      itemId: documentId,
+                    ),
+                  ),
+                  onSyncChapters: _allOutlineBeatsChapterBuilder(ref),
+                  onSyncCharacters: () => _runAiBatchGeneration(
+                    context,
+                    ref,
+                    targetSection: NovelWorkspaceSection.characters,
+                  ),
+                  onSyncForeshadowings: () => _runAiBatchGeneration(
+                    context,
+                    ref,
+                    targetSection: NovelWorkspaceSection.foreshadowings,
+                  ),
+                )
               : OutlinesLandingState(
                   onViewAll: () => onSelectionChanged(
                     const WorkspaceSelection(
@@ -873,6 +957,7 @@ class NovelWorkspacePanel extends ConsumerWidget {
       characters: characterProfiles,
       lore: worldbuildingEntries,
       foreshadowings: foreshadowings,
+      materials: materialEntries,
       label: context.t(LocaleKeys.flowBriefingLabel),
       goal: goal,
       styleSample: styleSample,
@@ -962,6 +1047,7 @@ class NovelWorkspacePanel extends ConsumerWidget {
       characters: characterProfiles,
       lore: worldbuildingEntries,
       foreshadowings: foreshadowings,
+      materials: materialEntries,
       label: context.t(LocaleKeys.flowBriefingLabel),
       goal: goal,
       styleSample: styleSample,
@@ -1426,6 +1512,7 @@ class NovelWorkspacePanel extends ConsumerWidget {
         characters: characterProfiles,
         lore: worldbuildingEntries,
         foreshadowings: foreshadowings,
+        materials: materialEntries,
         label: context.t(LocaleKeys.flowBriefingLabel),
         goal: goal,
         styleSample: styleSample,
@@ -1532,6 +1619,7 @@ class NovelWorkspacePanel extends ConsumerWidget {
       characters: characterProfiles,
       lore: worldbuildingEntries,
       foreshadowings: foreshadowings,
+      materials: materialEntries,
       label: context.t(LocaleKeys.flowBriefingLabel),
       goal: goal,
       styleSample: styleSample,
@@ -1658,6 +1746,35 @@ class NovelWorkspacePanel extends ConsumerWidget {
     final beats = <OutlineBeatDraft>[
       for (final beat in draft.beats)
         if (!beat.isNew && beat.chapterCount > 0) beat,
+    ];
+    if (beats.isEmpty) return null;
+    return () async {
+      final service = ref.read(
+        workContentServiceProvider((path: path, novelId: novel.id)),
+      );
+      var created = 0;
+      for (final beat in beats) {
+        final ids = await service.ensureChaptersForBeat(
+          beatId: beat.id,
+          beatTitle: beat.title,
+          chapterCount: beat.chapterCount,
+          beatContent: beat.content,
+        );
+        created += ids.length;
+      }
+      return created;
+    };
+  }
+
+  /// 总纲「同步章节」：把所有大纲的全部已保存节拍落进章节库（纯本地、幂等），
+  /// 返回新建章数。与单大纲的 [_beatChapterBuilder] 同一套 ensure 语义。
+  Future<int> Function()? _allOutlineBeatsChapterBuilder(WidgetRef ref) {
+    final path = databasePath;
+    if (path == null) return null;
+    final beats = <OutlineBeatDraft>[
+      for (final outline in outlineEntries)
+        for (final beat in outline.beats)
+          if (!beat.isNew && beat.chapterCount > 0) beat,
     ];
     if (beats.isEmpty) return null;
     return () async {
@@ -2249,6 +2366,274 @@ class NovelWorkspacePanel extends ConsumerWidget {
     };
   }
 
+  // ---------------------------------------------------------------------------
+  // AI 批量直调（补齐章纲 / 角色阵容 / 伏笔台账 / 素材卡片）
+  //
+  // 与页面级 sparkle 按钮的区别：那个走 agent 会话、由模型自己调工具写库；
+  // 这里直调模型拿严格 JSON，由代码写库，不占用对话，也不依赖模型记得调工具。
+  // ---------------------------------------------------------------------------
+
+  /// 哪些页面显示「AI 批量生成」入口；null 表示该页没有。
+  String? _aiBatchLabelKey() {
+    if (selection.isCreating) {
+      return null;
+    }
+    return _aiBatchLabelKeyForSection(selection.section);
+  }
+
+  /// section → AI 批量动作标签。总纲页的「同步」入口跨板块调用时也用它取标题。
+  String? _aiBatchLabelKeyForSection(NovelWorkspaceSection section) {
+    return switch (section) {
+      NovelWorkspaceSection.chapters => LocaleKeys.aiBatchFillOutlines,
+      NovelWorkspaceSection.characters => LocaleKeys.aiBatchGenerateCharacters,
+      NovelWorkspaceSection.foreshadowings =>
+        LocaleKeys.aiBatchGenerateForeshadowings,
+      NovelWorkspaceSection.materials => LocaleKeys.aiBatchGenerateMaterials,
+      _ => null,
+    };
+  }
+
+  void _showAiBatchToast(
+    BuildContext context,
+    String message, {
+    int? maxLines,
+  }) {
+    if (!context.mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          message,
+          maxLines: maxLines,
+          overflow: maxLines == null
+              ? TextOverflow.clip
+              : TextOverflow.ellipsis,
+        ),
+        duration: const Duration(seconds: 4),
+      ),
+    );
+  }
+
+  /// 批次结束后的辅助 toast：完整结果留在进度弹窗的结果态里，
+  /// 这里只给一行摘要 + 最多两行聚合去重后的失败概要，控制在 3 行以内。
+  void _showAiBatchResult(BuildContext context, AiBatchOutcome outcome) {
+    final lines = <String>[];
+    if (outcome.error != null) {
+      lines.add(describeGenerationError(outcome.error!));
+    } else if (outcome.aborted) {
+      lines.add(
+        context.t(
+          LocaleKeys.aiBatchAbortedSummary,
+          namedArgs: {'done': '${outcome.done}'},
+        ),
+      );
+    } else {
+      lines.add(
+        context.t(
+          LocaleKeys.aiBatchResultSummary,
+          namedArgs: {
+            'done': '${outcome.done}',
+            'total': '${outcome.total}',
+            'failed': '${outcome.failures.length}',
+          },
+        ),
+      );
+    }
+    // 逐条拼明细会把同一条错误连贴数遍，这里按错误文本聚合后最多再占两行。
+    for (final detail in summarizeAiBatchFailures(
+      context,
+      outcome.failures,
+      maxLines: 2,
+    )) {
+      if (lines.length >= 3) {
+        break;
+      }
+      lines.add(detail);
+    }
+    _showAiBatchToast(context, lines.join('\n'), maxLines: 3);
+  }
+
+  /// [targetSection] 由总纲页「同步」入口传入，跨板块执行既有 AI 批量；
+  /// 不传则按当前选中板块执行。
+  Future<void> _runAiBatchGeneration(
+    BuildContext context,
+    WidgetRef ref, {
+    NovelWorkspaceSection? targetSection,
+  }) async {
+    // 整体兜底：unawaited 的 Future 抛错不会有任何界面反馈，这里必须接住。
+    try {
+      final path = databasePath;
+      final aiClient = nameAssistantAiService;
+      final section = targetSection ?? selection.section;
+      _log.info(
+        '[AiBatch] request section=${section.name} '
+        'aiReady=${aiClient != null} dbReady=${path != null}',
+      );
+      if (path == null || aiClient == null) {
+        _showAiBatchToast(context, context.t(LocaleKeys.aiBatchNoAiService));
+        return;
+      }
+      final labelKey = targetSection == null
+          ? _aiBatchLabelKey()
+          : _aiBatchLabelKeyForSection(section);
+      if (labelKey == null) {
+        return;
+      }
+      if (section == NovelWorkspaceSection.chapters) {
+        final pending = chapters
+            .where((chapter) => chapter.isChapter && chapter.outline.trim().isEmpty)
+            .length;
+        _log.info('[AiBatch] chapters total=${chapters.length} pending=$pending');
+        if (pending == 0) {
+          _showAiBatchToast(
+            context,
+            context.t(LocaleKeys.aiBatchNoPendingChapters),
+          );
+          return;
+        }
+      }
+      final contentService = ref.read(
+        workContentServiceProvider((path: path, novelId: novel.id)),
+      );
+      // goal / 文风要在弹模态之前读好——WidgetRef 跨 await 后可能已失效。
+      final goal = await readNovelGoal(ref.read(appDatabaseProvider), novel.id);
+      final styleSample = await ref.read(novelStyleProvider(novel.id).future);
+      final styleProfile = await ref.read(
+        novelStyleProfileProvider(novel.id).future,
+      );
+      if (!context.mounted) {
+        _log.warning('[AiBatch] context unmounted before progress dialog');
+        return;
+      }
+      final outcome = await showAiBatchProgressDialog(
+      context,
+      title: context.t(labelKey),
+      run: (onProgress, cancellation) => _executeAiBatchGeneration(
+        section: section,
+        contentService: contentService,
+        aiClient: aiClient,
+        onProgress: onProgress,
+        cancellation: cancellation,
+        goal: goal,
+        styleSample: styleSample,
+        styleProfile: styleProfile,
+      ),
+      );
+      if (!context.mounted) {
+        _log.warning('[AiBatch] context unmounted after batch finished');
+        return;
+      }
+      _showAiBatchResult(context, outcome);
+    } catch (error, stackTrace) {
+      _log.error(
+        '[AiBatch] launch failed: $error',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (context.mounted) {
+        _showAiBatchToast(context, describeGenerationError(error));
+      }
+    }
+  }
+
+  Future<AiBatchOutcome> _executeAiBatchGeneration({
+    required NovelWorkspaceSection section,
+    required NovelContentService contentService,
+    required AiClient aiClient,
+    required void Function(int done, int total) onProgress,
+    required AgentCancellationToken cancellation,
+    required NovelGoal? goal,
+    required String? styleSample,
+    required StyleAiProfile? styleProfile,
+  }) async {
+    switch (section) {
+      case NovelWorkspaceSection.chapters:
+        final result = await fillMissingChapterOutlines(
+          aiClient: aiClient,
+          contentService: contentService,
+          novel: novel,
+          chapters: chapters,
+          characters: characterProfiles,
+          lore: worldbuildingEntries,
+          foreshadowings: foreshadowings,
+          materials: materialEntries,
+          goal: goal,
+          styleSample: styleSample,
+          styleProfile: styleProfile,
+          onProgress: onProgress,
+          cancellation: cancellation,
+        );
+        return AiBatchOutcome(
+          done: result.filled,
+          total: result.filled + result.failed.length + result.pending,
+          failures: result.failed
+              .map((failure) => '${failure.title}：${failure.error}')
+              .toList(),
+          aborted: result.aborted,
+        );
+      case NovelWorkspaceSection.characters:
+        final result = await generateCharacterRoster(
+          aiClient: aiClient,
+          contentService: contentService,
+          novel: novel,
+          chapters: chapters,
+          existing: characterProfiles,
+          lore: worldbuildingEntries,
+          outlines: outlineEntries,
+          goal: goal,
+          cancellation: cancellation,
+        );
+        return AiBatchOutcome(
+          done: result.created,
+          total: result.created + result.failures.length,
+          failures: result.failures,
+        );
+      case NovelWorkspaceSection.foreshadowings:
+        final result = await generateForeshadowingPlan(
+          aiClient: aiClient,
+          contentService: contentService,
+          novel: novel,
+          chapters: chapters,
+          existing: characterProfiles,
+          existingForeshadowings: foreshadowings,
+          lore: worldbuildingEntries,
+          outlines: outlineEntries,
+          goal: goal,
+          cancellation: cancellation,
+        );
+        return AiBatchOutcome(
+          done: result.created,
+          total: result.created + result.failures.length,
+          failures: result.failures,
+        );
+      case NovelWorkspaceSection.materials:
+        final result = await generateMaterialCards(
+          aiClient: aiClient,
+          documentsService: contentService.documentsService,
+          novel: novel,
+          chapters: chapters,
+          characters: characterProfiles,
+          lore: worldbuildingEntries,
+          existingMaterials: materialEntries,
+          outlines: outlineEntries,
+          goal: goal,
+          cancellation: cancellation,
+        );
+        return AiBatchOutcome(
+          done: result.created,
+          total: result.created + result.failures.length,
+          failures: result.failures,
+        );
+      default:
+        return const AiBatchOutcome(
+          done: 0,
+          total: 0,
+          error: 'unsupported section for AI batch generation',
+        );
+    }
+  }
+
   Widget _buildStatusBar(
     BuildContext context, {
     required bool appBackgroundActive,
@@ -2355,6 +2740,9 @@ class NovelWorkspacePanel extends ConsumerWidget {
       style: (active ? typo.uiMedium : typo.ui).copyWith(
         color: active ? colors.textPrimary : colors.textMuted,
       ),
+      // 面包屑挤在 48px 标题栏带里，必须单行 ellipsis 截断，
+      // 否则窄面板下文字会溢出到右侧工具栏底下造成误点。
+      maxLines: 1,
       overflow: TextOverflow.ellipsis,
     );
   }

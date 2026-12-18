@@ -108,7 +108,8 @@ class _ResumeMain extends ConsumerWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _ResumeCover(work: work),
+          // 封面卡片和「继续写作」按钮走同一条路：点封面也要进到上次写的那一章。
+          _ResumeCover(work: work, onTap: resumeWriting),
           const SizedBox(width: RevericSpacing.x4l),
           Expanded(
             child: Column(
@@ -261,9 +262,12 @@ class _Excerpt extends StatelessWidget {
 
 /// 有封面用封面；没有就用主色底加书名 —— 这是第一屏的主角，不能是一块空灰。
 class _ResumeCover extends ConsumerWidget {
-  const _ResumeCover({required this.work});
+  const _ResumeCover({required this.work, required this.onTap});
 
   final Novel work;
+
+  /// 点击整张封面进入工作区。
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -271,7 +275,7 @@ class _ResumeCover extends ConsumerWidget {
     final typo = RevericTheme.typographyOf(context);
     final coverPath = watchWorkCoverFile(ref, work);
     final isCanvas = work.contentKind == contentKindCanvas;
-    return ClipRRect(
+    final cover = ClipRRect(
       borderRadius: BorderRadius.circular(RevericRadius.large),
       child: SizedBox(
         width: isCanvas ? RevericSizes.canvasResumeCoverWidth : 140,
@@ -316,6 +320,19 @@ class _ResumeCover extends ConsumerWidget {
             ],
           ),
         ),
+      ),
+    );
+
+    // 之前只有「继续写作」按钮接了跳转，封面本身没有手势 —— 整张封面交给 InkWell。
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(RevericRadius.large),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(RevericRadius.large),
+        hoverColor: colors.hover,
+        child: cover,
       ),
     );
   }
