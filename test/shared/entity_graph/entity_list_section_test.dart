@@ -94,6 +94,7 @@ Widget _wrap(Widget child) {
 CharacterProfile _character({required String id, required String name}) {
   final now = DateTime(2024);
   return CharacterProfile(
+    arcPoints: '',
     id: id,
     name: name,
     role: characterRoleSupporting,

@@ -112,6 +112,7 @@ CharacterProfile _character({
   List<String> tags = const [],
 }) {
   return CharacterProfile(
+    arcPoints: '',
     id: id,
     name: name,
     role: 'supporting',

@@ -87,6 +87,7 @@ CharacterProfile _character({
 }) {
   final now = DateTime.utc(2026, 1, 1);
   return CharacterProfile(
+    arcPoints: '',
     id: id,
     name: name,
     role: 'supporting',

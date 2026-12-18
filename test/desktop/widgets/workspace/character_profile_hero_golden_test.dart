@@ -104,6 +104,7 @@ Widget _editor() {
                   useTextEditingController(),
               CharacterProfileEditFields.currentState:
                   useTextEditingController(),
+              CharacterProfileEditFields.arcPoints: useTextEditingController(),
             },
             focusNodes: {
               CharacterProfileEditFields.name: useFocusNode(),
@@ -116,6 +117,7 @@ Widget _editor() {
               CharacterProfileEditFields.description: useFocusNode(),
               CharacterProfileEditFields.personality: useFocusNode(),
               CharacterProfileEditFields.currentState: useFocusNode(),
+              CharacterProfileEditFields.arcPoints: useFocusNode(),
             },
             aliases: aliases.value,
             tags: managementTags.value,

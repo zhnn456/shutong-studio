@@ -353,6 +353,7 @@ void main() {
     final builder = ChatPromptBuilder();
     final context = builder.buildCharacterContext([
       CharacterProfile(
+        arcPoints: '',
         id: 'character_1',
         name: '陈峰',
         role: characterRoleAntagonist,

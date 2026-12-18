@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 CharacterProfile _character({required String id, required String name}) {
   final now = DateTime(2026, 11, 22);
   return CharacterProfile(
+    arcPoints: '',
     id: id,
     name: name,
     role: characterRoleSupporting,

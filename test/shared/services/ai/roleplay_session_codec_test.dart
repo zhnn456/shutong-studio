@@ -96,6 +96,7 @@ void main() {
     final messages = _throughDatabase(encodeRoleplayMessages(session(), {}));
     final restored = decodeRoleplaySession(_aiSession(), messages, [
       CharacterProfile(
+        arcPoints: '',
         id: 'c_alice',
         name: '阿离',
         role: '剑客',

@@ -208,6 +208,7 @@ Widget _wrap(Widget child) {
 
 CharacterProfile _character({required String id, required String name}) {
   return CharacterProfile(
+    arcPoints: '',
     id: id,
     name: name,
     role: 'supporting',

@@ -319,6 +319,7 @@ void main() {
 CharacterProfile _character() {
   final now = DateTime.fromMillisecondsSinceEpoch(0);
   return CharacterProfile(
+    arcPoints: '',
     id: 'lin',
     name: '林澈',
     role: '',
