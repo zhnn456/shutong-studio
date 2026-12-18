@@ -167,7 +167,7 @@ void main() {
       await db.close();
     });
 
-    test('空库按骨架建卷建章，卷名与章纲都落对', () async {
+    test('空库按骨架建卷建章，卷名对、一句话摘要进 synopsis 而不是章纲', () async {
       final created = await service.ensureChaptersFromSkeleton(const [
         OutlineSkeletonChapter(num: 1, title: '入城', volume: '卷一 闽北', summary: '被扣夜审'),
         OutlineSkeletonChapter(num: 2, volume: '卷一 闽北', summary: '旧印现世'),
@@ -185,7 +185,12 @@ void main() {
       // getTree 是轻量树（不带章纲正文），章纲要单章查。
       final first = await dao.getById(bodies[0].id);
       expect(first!.title, '入城');
-      expect(first.outline, '被扣夜审');
+      expect(
+        first.synopsis,
+        '被扣夜审',
+        reason: '拆章只给一句话，应落 synopsis 供预览',
+      );
+      expect(first.outline, '', reason: '一句话不是章纲，outline 必须留空等成形');
       expect(bodies[0].title, '入城');
       expect(bodies[1].title, isNull, reason: '没给标题的章显示「第 N 章」');
       expect(bodies[2].parentId, volumes[1].id);

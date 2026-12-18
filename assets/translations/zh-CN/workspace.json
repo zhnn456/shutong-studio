@@ -165,6 +165,8 @@
   "workspace.outline_split_done": "已按总纲建好 {count} 章",
   "workspace.outline_split_no_content": "总纲里还没有正文，先写点东西再拆章。",
   "workspace.outline_split_failed": "拆章没成功：{error}",
+  "workspace.outline_split_plan_outlines": "建完后立刻按总纲写足每章章纲（六项、150 字以上，可随时停止）",
+  "workspace.outline_split_forming": "按总纲写章纲",
   "workspace.outline_beat_count_value": "{count} 个节拍",
   "workspace.chapter_beat_assign": "归到节拍",
   "workspace.chapter_beat_clear": "移出节拍",

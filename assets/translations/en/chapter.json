@@ -13,6 +13,8 @@
   "chapter.settle_this_prompt": "Settle this chapter: {label}.\nRead only this chapter's text and extract character state changes, new foreshadowings, paid-off foreshadowings, setting additions and unresolved threads. List additions/changes first, then call the tools to write them into character profiles, foreshadowings, lore entries and story snapshots. Do not modify the text and do not create duplicates; list any item you could not save and why.",
   "chapter.write_need_outline": "This chapter has no outline yet",
   "chapter.write_need_outline_body": "Add a chapter outline first (goal, characters, conflict, closing hook) so the draft can stay consistent with the story bible and the previous chapter. Add it now?",
+  "chapter.write_outline_thin": "This outline isn't formed yet",
+  "chapter.write_outline_thin_body": "It is only {chars} characters — still the one-line summary left by chapter splitting. A usable outline needs 150+ characters across six sections (goal / cast / conflict / turn / hook / information gap). You can expand it first, or write anyway.",
   "chapter.write_go_outline": "Go to outline",
   "chapter.write_anyway": "Write anyway",
   "chapter.settle_list_prompt": "Produce a settle list for this chapter: {label}.\nRead only this chapter's body; list additions/changes in five categories: character state changes / newly planted foreshadowings / paid-off foreshadowings / lore additions / unresolved clues.\nOne item per line, in exactly this format: - category | subject | what to write.\nThis turn only list the items; do not call any write tool, do not modify character profiles, foreshadowings or lore. Finish with one line stating how many items there are and telling the author to press Confirm import.",

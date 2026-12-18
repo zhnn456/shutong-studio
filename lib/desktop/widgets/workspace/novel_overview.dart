@@ -36,6 +36,7 @@ import '../../../shared/models/content_status.dart';
 import '../../../shared/models/novel_workspace.dart';
 import '../../../shared/models/outline.dart';
 import '../../../shared/services/chapter_cast.dart';
+import '../../../shared/services/chapter_outline_quality.dart';
 import '../../../shared/services/novel_goal.dart';
 import '../../../shared/theme/theme.dart';
 import '../../../shared/services/story_skeleton_checker.dart';
@@ -1803,8 +1804,10 @@ class _FlowProgressCard extends StatelessWidget {
                 (chapter) => (chapter.parentId?.trim() ?? '') == currentVolumeId,
               )
               .toList();
+      // 判定与写章闸门、批量补齐共用 isOutlineReady：一句话的章纲也算「没成形」，
+      // 否则概览会显示"章纲齐全"，写的时候却被拦下来。
       final missingOutline = currentVolumeChapters
-          .where((chapter) => chapter.outline.trim().isEmpty)
+          .where(needsOutlineFormation)
           .toList();
       if (missingOutline.isNotEmpty) {
         addRow(

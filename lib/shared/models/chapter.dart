@@ -39,6 +39,10 @@ class Chapter {
   /// 所属大纲节拍（outline_beats.id）。卷内的二级分组，不影响父子关系。
   final String? beatId;
   final String outline;
+
+  /// 拆章时从骨架总纲带下来的一句话摘要，只作预览。
+  /// 章纲（outline）必须是成形后的完整内容，两者不可混用。
+  final String synopsis;
   final String brief;
   final String content;
   final int wordCount;
@@ -72,6 +76,7 @@ class Chapter {
     this.title,
     this.beatId,
     this.outline = '',
+    this.synopsis = '',
     this.brief = '',
     this.content = '',
     this.wordCount = 0,
@@ -161,6 +166,7 @@ class Chapter {
       title: row['title'] as String?,
       beatId: row['beat_id'] as String?,
       outline: (row['outline'] as String?) ?? '',
+      synopsis: (row['synopsis'] as String?) ?? '',
       brief: (row['brief'] as String?) ?? '',
       content: (row['content'] as String?) ?? '',
       wordCount: (row['word_count'] as int?) ?? 0,

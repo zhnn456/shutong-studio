@@ -606,6 +606,13 @@ class Chapters extends Table {
   /// 章节仍然挂在卷下面，节拍是卷内的二级分组标签。
   TextColumn get beatId => text().nullable()();
 
+  /// 拆章骨架带来的一句话定位，只用于章节树/骨架板预览，不算章纲。
+  ///
+  /// 与 outline 分开存是为了让「章纲」有唯一口径：outline 只放完整六项章纲，
+  /// 一句话摘要写进 outline 会被当成"已填写"，导致后面批量补齐永远跳过它。
+  TextColumn get synopsis => text().withDefault(const Constant(''))();
+
+  /// 完整章纲（六项结构，150-220 字）。写前规划，正文发布后也不被覆盖。
   TextColumn get outline => text().withDefault(const Constant(''))();
 
   /// 写后总结，chronicler 发布后写入。outline 保持写前规划，不被覆盖。
@@ -1729,7 +1736,7 @@ class NovelContentDatabase extends _$NovelContentDatabase {
 
   late final chapterDao = ChapterDao(this);
 
-  static const currentSchemaVersion = 7;
+  static const currentSchemaVersion = 8;
 
   @override
   int get schemaVersion => currentSchemaVersion;
@@ -1737,6 +1744,9 @@ class NovelContentDatabase extends _$NovelContentDatabase {
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (migrator, from, to) async {
+      // 章节 synopsis 先补：后面几个分支都会重建 chapters 视图，
+      // 视图的 SELECT 已包含 cn.synopsis，列不存在会直接重建失败。
+      await migrator.addColumnIfMissing(chapters, chapters.synopsis);
       if (from < 2) {
         await migrator.addColumnIfMissing(
           productionClips,
@@ -1830,6 +1840,19 @@ class NovelContentDatabase extends _$NovelContentDatabase {
           characterProfiles.arcPoints,
         );
       }
+      if (from < 8) {
+        // 章纲与一句话摘要分家：老库里被拆章写成一句话的章纲，
+        // 迁到 synopsis 留作预览，outline 清空交给「章纲成形」重写。
+        // 只搬明显过短的（<80 字），用户手写的长章纲原样保留。
+        await customStatement('''
+          UPDATE chapter_nodes
+          SET synopsis = outline, outline = ''
+          WHERE length(trim(outline)) > 0 AND length(trim(outline)) < 80
+        ''');
+        // 视图显式列名，加列后必须重建才能带出 synopsis。
+        await customStatement('DROP VIEW IF EXISTS chapters');
+        await _createTreeView();
+      }
     },
     onCreate: (migrator) async {
       // checkpoint 立即落盘：原生崩溃（sqlite3.dll）会绕过 catch，
@@ -1879,7 +1902,7 @@ class NovelContentDatabase extends _$NovelContentDatabase {
       )
       SELECT
         cn.id, cn.type, cn.parent_id, cn.sibling_order,
-        cn.title, cn.beat_id, cn.outline, cn.brief, cn.content, cn.word_count, cn.stat,
+        cn.title, cn.beat_id, cn.synopsis, cn.outline, cn.brief, cn.content, cn.word_count, cn.stat,
         cn.tension, cn.emotion, cn.events, cn.comments,
         cn.embedding_sync_status, cn.embedding_synced_at,
         cn.embedding_sync_model_id, cn.created_at, cn.updated_at, cn.deleted_at,

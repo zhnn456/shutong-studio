@@ -14,14 +14,27 @@ import '../../../shared/localization/locale_keys.dart';
 import '../../../shared/services/outline_chapter_skeleton.dart';
 import '../../../shared/theme/theme.dart';
 
-/// 打开差异清单；返回 true 表示作者点了「建这 N 章」。
-Future<bool> showOutlineChapterSyncDialog(
+/// 作者在差异清单上做的选择。
+class OutlineChapterSyncChoice {
+  const OutlineChapterSyncChoice({
+    required this.planOutlines,
+  });
+
+  /// 建完章是否立刻按总纲把每章章纲写足（默认勾选）。
+  ///
+  /// 拆章只产出卷/章号/标题与一句 synopsis，章纲必须紧跟这一步成形，
+  /// 否则一本书会沉淀出一百多章"只有一句话"的章纲，后面还得单独补一遍。
+  final bool planOutlines;
+}
+
+/// 打开差异清单；返回 null 表示取消。
+Future<OutlineChapterSyncChoice?> showOutlineChapterSyncDialog(
   BuildContext context, {
   required OutlineSkeletonPlan plan,
   required OutlineSkeletonDiff diff,
   int previewLimit = 14,
-}) async {
-  final confirmed = await showDialog<bool>(
+}) {
+  return showDialog<OutlineChapterSyncChoice>(
     context: context,
     builder: (dialogContext) => _OutlineChapterSyncDialog(
       plan: plan,
@@ -29,10 +42,9 @@ Future<bool> showOutlineChapterSyncDialog(
       previewLimit: previewLimit,
     ),
   );
-  return confirmed ?? false;
 }
 
-class _OutlineChapterSyncDialog extends StatelessWidget {
+class _OutlineChapterSyncDialog extends StatefulWidget {
   const _OutlineChapterSyncDialog({
     required this.plan,
     required this.diff,
@@ -42,6 +54,18 @@ class _OutlineChapterSyncDialog extends StatelessWidget {
   final OutlineSkeletonPlan plan;
   final OutlineSkeletonDiff diff;
   final int previewLimit;
+
+  @override
+  State<_OutlineChapterSyncDialog> createState() =>
+      _OutlineChapterSyncDialogState();
+}
+
+class _OutlineChapterSyncDialogState extends State<_OutlineChapterSyncDialog> {
+  bool _planOutlines = true;
+
+  OutlineSkeletonPlan get plan => widget.plan;
+  OutlineSkeletonDiff get diff => widget.diff;
+  int get previewLimit => widget.previewLimit;
 
   @override
   Widget build(BuildContext context) {
@@ -185,17 +209,48 @@ class _OutlineChapterSyncDialog extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: RevericSpacing.x3l),
+              if (hasCreate)
+                InkWell(
+                  onTap: () => setState(() => _planOutlines = !_planOutlines),
+                  borderRadius: BorderRadius.circular(RevericRadius.medium),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: RevericSpacing.xs,
+                    ),
+                    child: Row(
+                      children: [
+                        Checkbox(
+                          value: _planOutlines,
+                          onChanged: (value) =>
+                              setState(() => _planOutlines = value ?? false),
+                        ),
+                        Expanded(
+                          child: Text(
+                            context.t(LocaleKeys.workspaceOutlineSplitPlanOutlines),
+                            style: typo.uiSmall.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   TextButton(
-                    onPressed: () => Navigator.of(context).pop(false),
+                    onPressed: () => Navigator.of(context).pop(),
                     child: Text(context.t(LocaleKeys.workspaceOutlineSplitCancel)),
                   ),
                   const SizedBox(width: RevericSpacing.sm),
                   FilledButton(
                     onPressed: hasCreate
-                        ? () => Navigator.of(context).pop(true)
+                        ? () => Navigator.of(context).pop(
+                            OutlineChapterSyncChoice(
+                              planOutlines: _planOutlines,
+                            ),
+                          )
                         : null,
                     child: Text(
                       context.t(

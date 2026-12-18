@@ -462,6 +462,7 @@ void main() {
           siblingOrder: 1,
           title: '新标题',
           outline: '',
+          synopsis: '',
           brief: '',
           content: '',
           wordCount: 0,

@@ -30,6 +30,7 @@ CharacterProfile _character({
     personality: '',
     behaviorTags: const [],
     currentState: '',
+    arcPoints: '',
     sortOrder: 0,
     createdAt: now,
     updatedAt: now,

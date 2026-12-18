@@ -19,6 +19,7 @@ import '../models/outline_draft.dart';
 import '../utils/json_repair.dart';
 import 'ai/chat.dart';
 import 'chapter_briefing_context.dart';
+import 'chapter_outline_quality.dart';
 import 'novel_content.dart';
 import 'novel_goal.dart';
 import 'novel_style_ai_profile.dart';
@@ -70,7 +71,7 @@ const List<String> chapterOutlineSections = <String>[
 ///
 /// 与逐章「生成章纲」的 agent 入口保持同一套六项结构，差别只在这里不落文件、
 /// 由代码直接写库，所以要求模型只回 JSON。
-const String chapterOutlineFillSystemPrompt = '''你是一位资深网文书籍的结构编辑，负责为已经排好的章节补写「章纲」。
+const String chapterOutlineFillSystemPrompt = '''你是一位资深网文书籍的结构编辑，负责为已经排好的章节写「章纲」。
 用户会给出这本书的写前简报（作品简介、创作目标、文风约束、章节序列、人物档案、世界观设定、素材卡片、未收伏笔），以及本次要写的目标章节。
 
 硬性要求：
@@ -78,9 +79,11 @@ const String chapterOutlineFillSystemPrompt = '''你是一位资深网文书籍�
 2. 必须衔接前后章：上一章结尾留下的状态要接住，本章结尾要为下一章留出可走的出路，不要把后一章的事提前做完。
 3. 章纲固定六项，每项单独一行，项名与顺序不得改动，条目内用「·」分点：
    本章目的 / 出场人物 / 冲突与阻力 / 关键转折 / 章末钩子 / 信息不对称
-4. 本章目的只主打一个目标或一个悬念；出场人物要写清各自此刻的位置、情绪与掌握的信息。
-5. 「信息不对称」必须写明：谁不知道什么、谁比谁知道得多、读者比角色多知道或少知道什么。
-6. 只写纲，不要写成散文或正文片段，整段控制在 320 字以内。
+4. 每项至少写一句完整的话，整篇不少于 150 字、不超过 260 字；宁可在同一项里多写一个分点，也不要把某一项写成空标题。
+5. 本章目的只主打一个目标或一个悬念；出场人物要写清各自此刻的位置、情绪与掌握的信息。
+6. 「信息不对称」必须写明：谁不知道什么、谁比谁知道得多、读者比角色多知道或少知道什么。
+7. 如果用户给了「这一章现有的摘要/旧章纲」，以它为准扩写：保留它的事件骨架与原意，只补细节、补因果、补人物状态，不要换一个故事。
+8. 只写纲，不要写成散文或正文片段，也不要输出标题以外的解释。
 
 输出格式：只输出一个 JSON 对象，不要解释、不要代码围栏。
 {"outline":"本章目的：…\\n出场人物：…\\n冲突与阻力：…\\n关键转折：…\\n章末钩子：…\\n信息不对称：…"}''';
@@ -111,7 +114,7 @@ Future<ChapterOutlineFillResult> fillMissingChapterOutlines({
 }) async {
   final targets = chapters
       .where((chapter) => chapter.isChapter)
-      .where((chapter) => chapter.outline.trim().isEmpty)
+      .where(needsOutlineFormation)
       .toList();
   final total = targets.length;
   onProgress?.call(0, total);
@@ -216,8 +219,20 @@ String buildChapterOutlinePrompt({
     ..writeln()
     ..writeln('## 写前简报')
     ..writeln(briefing)
-    ..writeln()
-    ..writeln('只为上面这一章输出章纲 JSON，不要涉及其它章节，不要输出解释。');
+    ..writeln();
+  // 这一章可能已经有拆章留下的一句话摘要（synopsis），或一段不够格的旧章纲。
+  // 有就交给模型当原稿：保留事件骨架，补成六项，而不是另起一个故事。
+  final existingOutline = chapter.outline.trim();
+  final existingDraft = existingOutline.isNotEmpty
+      ? existingOutline
+      : chapter.synopsis.trim();
+  if (existingDraft.isNotEmpty) {
+    buffer
+      ..writeln('## 这一章现有的摘要/旧章纲（保留原意扩写，不要换故事）')
+      ..writeln(existingDraft)
+      ..writeln();
+  }
+  buffer.writeln('只为上面这一章输出章纲 JSON，不要涉及其它章节，不要输出解释。');
   return buffer.toString();
 }
 

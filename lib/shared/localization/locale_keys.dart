@@ -1908,6 +1908,8 @@ abstract final class LocaleKeys {
   static const chapterSettleThisPrompt = 'chapter.settle_this_prompt';
   static const chapterWriteNeedOutline = 'chapter.write_need_outline';
   static const chapterWriteNeedOutlineBody = 'chapter.write_need_outline_body';
+  static const chapterWriteOutlineThin = 'chapter.write_outline_thin';
+  static const chapterWriteOutlineThinBody = 'chapter.write_outline_thin_body';
   static const chapterWriteGoOutline = 'chapter.write_go_outline';
   static const chapterWriteAnyway = 'chapter.write_anyway';
   static const chapterSettleThis = 'chapter.settle_this';
@@ -6727,6 +6729,10 @@ abstract final class LocaleKeys {
       'workspace.outline_split_no_content';
   static const workspaceOutlineSplitFailed =
       'workspace.outline_split_failed';
+  static const workspaceOutlineSplitPlanOutlines =
+      'workspace.outline_split_plan_outlines';
+  static const workspaceOutlineSplitForming =
+      'workspace.outline_split_forming';
   static const workspaceSidebarForeshadowing =
       'workspace.sidebar_foreshadowing';
   static const workspaceSidebarMap = 'workspace.sidebar_map';

@@ -28,8 +28,8 @@ class ChapterDao {
   String get _viewQuery => 'SELECT * FROM chapters WHERE 1=1';
 
   String get _treeQuery =>
-      'SELECT id, type, parent_id, sibling_order, title, word_count, stat, '
-      'tension, emotion, '
+      'SELECT id, type, parent_id, sibling_order, title, synopsis, word_count, '
+      'stat, tension, emotion, '
       'embedding_sync_status, embedding_synced_at, embedding_sync_model_id, '
       'created_at, updated_at, deleted_at, '
       'volume_num, chapter_num, volume_chapter_num '
@@ -93,7 +93,8 @@ class ChapterDao {
   }
 
   String get _chapterColumns =>
-      'id, type, parent_id, sibling_order, title, outline, brief, content, '
+      'id, type, parent_id, sibling_order, title, outline, synopsis, brief, '
+      'content, '
       'word_count, stat, tension, emotion, events, comments, '
       'embedding_sync_status, embedding_synced_at, embedding_sync_model_id, '
       'created_at, updated_at, deleted_at';

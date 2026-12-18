@@ -69,6 +69,7 @@ import '../../../shared/services/ai/chat.dart';
 import '../../../shared/services/chapter_format_all.dart';
 import '../../../shared/services/chapter_briefing_context.dart';
 import '../../../shared/services/chapter_outline_fill.dart';
+import '../../../shared/services/chapter_outline_quality.dart';
 import '../../../shared/services/novel_content.dart';
 import '../../../shared/services/novel_library_generation.dart';
 import '../../../shared/services/outline_chapter_skeleton.dart';
@@ -995,11 +996,22 @@ class NovelWorkspacePanel extends ConsumerWidget {
     String? styleSample,
     StyleAiProfile? styleProfile,
   }) async {
-    if (chapter.outline.trim().isEmpty) {
+    if (!isOutlineReady(chapter)) {
+      final outlineState = chapterOutlineStateOf(chapter);
+      final chars = chapterOutlineCharCount(chapter.outline.trim());
       final proceed = await showConfirmDialog(
         context,
-        title: context.t(LocaleKeys.chapterWriteNeedOutline),
-        message: context.t(LocaleKeys.chapterWriteNeedOutlineBody),
+        title: context.t(
+          outlineState == ChapterOutlineState.empty
+              ? LocaleKeys.chapterWriteNeedOutline
+              : LocaleKeys.chapterWriteOutlineThin,
+        ),
+        message: context.t(
+          outlineState == ChapterOutlineState.empty
+              ? LocaleKeys.chapterWriteNeedOutlineBody
+              : LocaleKeys.chapterWriteOutlineThinBody,
+          namedArgs: {'chars': '$chars'},
+        ),
         confirmLabel: context.t(LocaleKeys.chapterWriteAnyway),
         cancelLabel: context.t(LocaleKeys.chapterWriteGoOutline),
       );
@@ -1897,12 +1909,12 @@ class NovelWorkspacePanel extends ConsumerWidget {
         return;
       }
 
-      final confirmed = await showOutlineChapterSyncDialog(
+      final choice = await showOutlineChapterSyncDialog(
         context,
         plan: skeleton,
         diff: diff,
       );
-      if (!confirmed || !context.mounted) return;
+      if (choice == null || !context.mounted) return;
 
       final created = await contentService.ensureChaptersFromSkeleton(
         diff.toCreate,
@@ -1915,6 +1927,50 @@ class NovelWorkspacePanel extends ConsumerWidget {
           namedArgs: {'count': '${created.length}'},
         ),
       );
+
+      // 建完章立刻把章纲写足：拆章只给一句话 synopsis，章纲必须在这一步成形，
+      // 否则又会攒出一批"只有一句话"的章纲，后面还得单独补。
+      if (!choice.planOutlines) return;
+      final latestTree = await ref.read(chapterTreeProvider(path).future);
+      final pendingCount = latestTree.where(needsOutlineFormation).length;
+      if (pendingCount == 0) return;
+      final styleSample = await ref.read(novelStyleProvider(novel.id).future);
+      final styleProfile = await ref.read(
+        novelStyleProfileProvider(novel.id).future,
+      );
+      if (!context.mounted) return;
+      final outcome = await showAiBatchProgressDialog(
+        context,
+        title: context.t(LocaleKeys.workspaceOutlineSplitForming),
+        run: (onProgress, cancellation) async {
+          final result = await fillMissingChapterOutlines(
+            aiClient: aiClient,
+            contentService: contentService,
+            novel: novel,
+            chapters: latestTree,
+            characters: characterProfiles,
+            lore: worldbuildingEntries,
+            foreshadowings: foreshadowings,
+            materials: materialEntries,
+            outlines: outlineEntries,
+            goal: goal,
+            styleSample: styleSample,
+            styleProfile: styleProfile,
+            onProgress: onProgress,
+            cancellation: cancellation,
+          );
+          return AiBatchOutcome(
+            done: result.filled,
+            total: result.filled + result.failed.length + result.pending,
+            failures: result.failed
+                .map((failure) => '${failure.title}：${failure.error}')
+                .toList(),
+            aborted: result.aborted,
+          );
+        },
+      );
+      if (!context.mounted) return;
+      _showAiBatchResult(context, outcome);
     } catch (error, stackTrace) {
       _log.error(
         '[OutlineSplit] failed: $error',
@@ -2619,9 +2675,7 @@ class NovelWorkspacePanel extends ConsumerWidget {
         return;
       }
       if (section == NovelWorkspaceSection.chapters) {
-        final pending = chapters
-            .where((chapter) => chapter.isChapter && chapter.outline.trim().isEmpty)
-            .length;
+        final pending = chapters.where(needsOutlineFormation).length;
         _log.info('[AiBatch] chapters total=${chapters.length} pending=$pending');
         if (pending == 0) {
           _showAiBatchToast(

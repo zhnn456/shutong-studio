@@ -18,6 +18,7 @@ import '../../../shared/database/novel_content_database.dart';
 import '../../../shared/localization/app_localization.dart';
 import '../../../shared/localization/locale_keys.dart';
 import '../../../shared/models/chapter.dart';
+import '../../../shared/services/chapter_outline_quality.dart';
 import '../../../shared/services/novel_goal.dart';
 import '../../../shared/theme/theme.dart';
 import '../../../shared/components/reveric_button.dart';
@@ -336,7 +337,8 @@ class _ChapterList extends StatelessWidget {
             stat == chapterStatReviewed || stat == chapterStatPublished;
         final written =
             chapter.wordCount > 0 || chapter.content.trim().isNotEmpty;
-        final hasOutline = chapter.outline.trim().isNotEmpty;
+        // 与写章闸门同一口径：一句话的章纲不算「有章纲」。
+        final hasOutline = isOutlineReady(chapter);
         final brief = chapter.brief.trim();
         final thinWords = written &&
             perChapterWords > 0 &&
@@ -371,11 +373,16 @@ class _ChapterList extends StatelessWidget {
                     ),
                     const SizedBox(height: RevericSpacing.xxs),
                     Text(
-                      brief.isEmpty
-                          ? (chapter.outline.trim().isEmpty
-                              ? context.t(LocaleKeys.workspaceSkeletonBoardNoBrief)
-                              : chapter.outline.trim())
-                          : brief,
+                      brief.isNotEmpty
+                          ? brief
+                          : (chapter.synopsis.trim().isNotEmpty
+                                ? chapter.synopsis.trim()
+                                : (chapter.outline.trim().isNotEmpty
+                                      ? chapter.outline.trim()
+                                      : context.t(
+                                          LocaleKeys
+                                              .workspaceSkeletonBoardNoBrief,
+                                        ))),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: typo.uiSmall.copyWith(color: colors.textSecondary),

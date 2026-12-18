@@ -165,6 +165,8 @@
   "workspace.outline_split_done": "Created {count} chapters from the outline",
   "workspace.outline_split_no_content": "The outline has no body text yet; write something first.",
   "workspace.outline_split_failed": "Splitting failed: {error}",
+  "workspace.outline_split_plan_outlines": "Right after creating them, write full chapter outlines from the master outline (six sections, 150+ chars, stoppable)",
+  "workspace.outline_split_forming": "Writing chapter outlines",
   "workspace.outline_beat_count_value": "{count} beats",
   "workspace.chapter_beat_assign": "Assign to beat",
   "workspace.chapter_beat_clear": "Remove from beat",

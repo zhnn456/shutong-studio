@@ -60,7 +60,7 @@ void main() {
     await tester.pumpWidget(_wrap(WriteToolCardBody(block: block)));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Published'), findsOneWidget);
+    expect(find.textContaining('Finalized'), findsOneWidget);
   });
 }
 

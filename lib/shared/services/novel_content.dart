@@ -820,7 +820,10 @@ class NovelContentService {
             parentId: Value(parentId),
             siblingOrder: siblingOrder,
             title: Value(title.isEmpty ? null : title),
-            outline: Value(summary),
+            // 骨架的一句话只进 synopsis（树/骨架板预览用）；outline 留给
+            // 「章纲成形」写完整六项，否则一句话会被当成已填而永远不被扩写。
+            synopsis: Value(summary),
+            outline: const Value(''),
             content: const Value(''),
             wordCount: const Value(0),
             createdAt: Value(now),
