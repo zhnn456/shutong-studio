@@ -495,6 +495,13 @@ class CharacterProfiles extends Table {
   /// 人物在最新剧情节点的位置、伤势、物品、能力、情绪、目标与知识边界。
   TextColumn get currentState => text().withDefault(const Constant(''))();
 
+  /// 按章行进表：这个角色在第几章推进到哪一步，一行一个节点。
+  ///
+  /// 为什么单独一列而不是塞进 biography：反派的成长节点是要被写章阶段
+  /// 「按章取用」的硬约束（第 26 章该露破绽、第 55 章该被反用），
+  /// 混在小传里模型读不出来，也没法在人物页按章核对。
+  TextColumn get arcPoints => text().withDefault(const Constant(''))();
+
   /// 角色头像图片资产
   TextColumn get avatarAssetId => text().nullable()();
 
@@ -1722,7 +1729,7 @@ class NovelContentDatabase extends _$NovelContentDatabase {
 
   late final chapterDao = ChapterDao(this);
 
-  static const currentSchemaVersion = 6;
+  static const currentSchemaVersion = 7;
 
   @override
   int get schemaVersion => currentSchemaVersion;
@@ -1814,6 +1821,14 @@ class NovelContentDatabase extends _$NovelContentDatabase {
         // VIEW 用显式列名，加列后不会自动带出新字段，必须重建。
         await customStatement('DROP VIEW IF EXISTS chapters');
         await _createTreeView();
+      }
+      if (from < 7) {
+        // 人物档案新增「按章行进」：老库补空列，不做自动推断，
+        // 由用户确认或由总纲解析写入，避免按章号乱猜。
+        await migrator.addColumnIfMissing(
+          characterProfiles,
+          characterProfiles.arcPoints,
+        );
       }
     },
     onCreate: (migrator) async {

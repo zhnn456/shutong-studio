@@ -114,6 +114,18 @@ class $CharacterProfilesTable extends CharacterProfiles
     requiredDuringInsert: false,
     defaultValue: const Constant(''),
   );
+  static const VerificationMeta _arcPointsMeta = const VerificationMeta(
+    'arcPoints',
+  );
+  @override
+  late final GeneratedColumn<String> arcPoints = GeneratedColumn<String>(
+    'arc_points',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   static const VerificationMeta _avatarAssetIdMeta = const VerificationMeta(
     'avatarAssetId',
   );
@@ -293,6 +305,7 @@ class $CharacterProfilesTable extends CharacterProfiles
     appearance,
     description,
     currentState,
+    arcPoints,
     avatarAssetId,
     photos,
     voices,
@@ -373,6 +386,12 @@ class $CharacterProfilesTable extends CharacterProfiles
           data['current_state']!,
           _currentStateMeta,
         ),
+      );
+    }
+    if (data.containsKey('arc_points')) {
+      context.handle(
+        _arcPointsMeta,
+        arcPoints.isAcceptableOrUnknown(data['arc_points']!, _arcPointsMeta),
       );
     }
     if (data.containsKey('avatar_asset_id')) {
@@ -503,6 +522,10 @@ class $CharacterProfilesTable extends CharacterProfiles
         DriftSqlType.string,
         data['${effectivePrefix}current_state'],
       )!,
+      arcPoints: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}arc_points'],
+      )!,
       avatarAssetId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}avatar_asset_id'],
@@ -616,6 +639,13 @@ class CharacterProfile extends DataClass
   /// 人物在最新剧情节点的位置、伤势、物品、能力、情绪、目标与知识边界。
   final String currentState;
 
+  /// 按章行进表：这个角色在第几章推进到哪一步，一行一个节点。
+  ///
+  /// 为什么单独一列而不是塞进 biography：反派的成长节点是要被写章阶段
+  /// 「按章取用」的硬约束（第 26 章该露破绽、第 55 章该被反用），
+  /// 混在小传里模型读不出来，也没法在人物页按章核对。
+  final String arcPoints;
+
   /// 角色头像图片资产
   final String? avatarAssetId;
 
@@ -660,6 +690,7 @@ class CharacterProfile extends DataClass
     required this.appearance,
     required this.description,
     required this.currentState,
+    required this.arcPoints,
     this.avatarAssetId,
     this.photos,
     this.voices,
@@ -696,6 +727,7 @@ class CharacterProfile extends DataClass
     map['appearance'] = Variable<String>(appearance);
     map['description'] = Variable<String>(description);
     map['current_state'] = Variable<String>(currentState);
+    map['arc_points'] = Variable<String>(arcPoints);
     if (!nullToAbsent || avatarAssetId != null) {
       map['avatar_asset_id'] = Variable<String>(avatarAssetId);
     }
@@ -741,6 +773,7 @@ class CharacterProfile extends DataClass
       appearance: Value(appearance),
       description: Value(description),
       currentState: Value(currentState),
+      arcPoints: Value(arcPoints),
       avatarAssetId: avatarAssetId == null && nullToAbsent
           ? const Value.absent()
           : Value(avatarAssetId),
@@ -782,6 +815,7 @@ class CharacterProfile extends DataClass
       appearance: serializer.fromJson<String>(json['appearance']),
       description: serializer.fromJson<String>(json['description']),
       currentState: serializer.fromJson<String>(json['currentState']),
+      arcPoints: serializer.fromJson<String>(json['arcPoints']),
       avatarAssetId: serializer.fromJson<String?>(json['avatarAssetId']),
       photos: $CharacterProfilesTable.$converterphotosn.fromJson(
         serializer.fromJson<List<Object?>?>(json['photos']),
@@ -820,6 +854,7 @@ class CharacterProfile extends DataClass
       'appearance': serializer.toJson<String>(appearance),
       'description': serializer.toJson<String>(description),
       'currentState': serializer.toJson<String>(currentState),
+      'arcPoints': serializer.toJson<String>(arcPoints),
       'avatarAssetId': serializer.toJson<String?>(avatarAssetId),
       'photos': serializer.toJson<List<Object?>?>(
         $CharacterProfilesTable.$converterphotosn.toJson(photos),
@@ -854,6 +889,7 @@ class CharacterProfile extends DataClass
     String? appearance,
     String? description,
     String? currentState,
+    String? arcPoints,
     Value<String?> avatarAssetId = const Value.absent(),
     Value<List<SubjectPhoto>?> photos = const Value.absent(),
     Value<List<CharacterVoice>?> voices = const Value.absent(),
@@ -879,6 +915,7 @@ class CharacterProfile extends DataClass
     appearance: appearance ?? this.appearance,
     description: description ?? this.description,
     currentState: currentState ?? this.currentState,
+    arcPoints: arcPoints ?? this.arcPoints,
     avatarAssetId: avatarAssetId.present
         ? avatarAssetId.value
         : this.avatarAssetId,
@@ -916,6 +953,7 @@ class CharacterProfile extends DataClass
       currentState: data.currentState.present
           ? data.currentState.value
           : this.currentState,
+      arcPoints: data.arcPoints.present ? data.arcPoints.value : this.arcPoints,
       avatarAssetId: data.avatarAssetId.present
           ? data.avatarAssetId.value
           : this.avatarAssetId,
@@ -956,6 +994,7 @@ class CharacterProfile extends DataClass
           ..write('appearance: $appearance, ')
           ..write('description: $description, ')
           ..write('currentState: $currentState, ')
+          ..write('arcPoints: $arcPoints, ')
           ..write('avatarAssetId: $avatarAssetId, ')
           ..write('photos: $photos, ')
           ..write('voices: $voices, ')
@@ -986,6 +1025,7 @@ class CharacterProfile extends DataClass
     appearance,
     description,
     currentState,
+    arcPoints,
     avatarAssetId,
     photos,
     voices,
@@ -1015,6 +1055,7 @@ class CharacterProfile extends DataClass
           other.appearance == this.appearance &&
           other.description == this.description &&
           other.currentState == this.currentState &&
+          other.arcPoints == this.arcPoints &&
           other.avatarAssetId == this.avatarAssetId &&
           other.photos == this.photos &&
           other.voices == this.voices &&
@@ -1042,6 +1083,7 @@ class CharacterProfilesCompanion extends UpdateCompanion<CharacterProfile> {
   final Value<String> appearance;
   final Value<String> description;
   final Value<String> currentState;
+  final Value<String> arcPoints;
   final Value<String?> avatarAssetId;
   final Value<List<SubjectPhoto>?> photos;
   final Value<List<CharacterVoice>?> voices;
@@ -1068,6 +1110,7 @@ class CharacterProfilesCompanion extends UpdateCompanion<CharacterProfile> {
     this.appearance = const Value.absent(),
     this.description = const Value.absent(),
     this.currentState = const Value.absent(),
+    this.arcPoints = const Value.absent(),
     this.avatarAssetId = const Value.absent(),
     this.photos = const Value.absent(),
     this.voices = const Value.absent(),
@@ -1095,6 +1138,7 @@ class CharacterProfilesCompanion extends UpdateCompanion<CharacterProfile> {
     this.appearance = const Value.absent(),
     this.description = const Value.absent(),
     this.currentState = const Value.absent(),
+    this.arcPoints = const Value.absent(),
     this.avatarAssetId = const Value.absent(),
     this.photos = const Value.absent(),
     this.voices = const Value.absent(),
@@ -1123,6 +1167,7 @@ class CharacterProfilesCompanion extends UpdateCompanion<CharacterProfile> {
     Expression<String>? appearance,
     Expression<String>? description,
     Expression<String>? currentState,
+    Expression<String>? arcPoints,
     Expression<String>? avatarAssetId,
     Expression<String>? photos,
     Expression<String>? voices,
@@ -1150,6 +1195,7 @@ class CharacterProfilesCompanion extends UpdateCompanion<CharacterProfile> {
       if (appearance != null) 'appearance': appearance,
       if (description != null) 'description': description,
       if (currentState != null) 'current_state': currentState,
+      if (arcPoints != null) 'arc_points': arcPoints,
       if (avatarAssetId != null) 'avatar_asset_id': avatarAssetId,
       if (photos != null) 'photos': photos,
       if (voices != null) 'voices': voices,
@@ -1180,6 +1226,7 @@ class CharacterProfilesCompanion extends UpdateCompanion<CharacterProfile> {
     Value<String>? appearance,
     Value<String>? description,
     Value<String>? currentState,
+    Value<String>? arcPoints,
     Value<String?>? avatarAssetId,
     Value<List<SubjectPhoto>?>? photos,
     Value<List<CharacterVoice>?>? voices,
@@ -1207,6 +1254,7 @@ class CharacterProfilesCompanion extends UpdateCompanion<CharacterProfile> {
       appearance: appearance ?? this.appearance,
       description: description ?? this.description,
       currentState: currentState ?? this.currentState,
+      arcPoints: arcPoints ?? this.arcPoints,
       avatarAssetId: avatarAssetId ?? this.avatarAssetId,
       photos: photos ?? this.photos,
       voices: voices ?? this.voices,
@@ -1261,6 +1309,9 @@ class CharacterProfilesCompanion extends UpdateCompanion<CharacterProfile> {
     }
     if (currentState.present) {
       map['current_state'] = Variable<String>(currentState.value);
+    }
+    if (arcPoints.present) {
+      map['arc_points'] = Variable<String>(arcPoints.value);
     }
     if (avatarAssetId.present) {
       map['avatar_asset_id'] = Variable<String>(avatarAssetId.value);
@@ -1333,6 +1384,7 @@ class CharacterProfilesCompanion extends UpdateCompanion<CharacterProfile> {
           ..write('appearance: $appearance, ')
           ..write('description: $description, ')
           ..write('currentState: $currentState, ')
+          ..write('arcPoints: $arcPoints, ')
           ..write('avatarAssetId: $avatarAssetId, ')
           ..write('photos: $photos, ')
           ..write('voices: $voices, ')
@@ -24606,6 +24658,7 @@ typedef $$CharacterProfilesTableCreateCompanionBuilder =
       Value<String> appearance,
       Value<String> description,
       Value<String> currentState,
+      Value<String> arcPoints,
       Value<String?> avatarAssetId,
       Value<List<SubjectPhoto>?> photos,
       Value<List<CharacterVoice>?> voices,
@@ -24634,6 +24687,7 @@ typedef $$CharacterProfilesTableUpdateCompanionBuilder =
       Value<String> appearance,
       Value<String> description,
       Value<String> currentState,
+      Value<String> arcPoints,
       Value<String?> avatarAssetId,
       Value<List<SubjectPhoto>?> photos,
       Value<List<CharacterVoice>?> voices,
@@ -24709,6 +24763,11 @@ class $$CharacterProfilesTableFilterComposer
 
   ColumnFilters<String> get currentState => $composableBuilder(
     column: $table.currentState,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get arcPoints => $composableBuilder(
+    column: $table.arcPoints,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -24857,6 +24916,11 @@ class $$CharacterProfilesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get arcPoints => $composableBuilder(
+    column: $table.arcPoints,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get avatarAssetId => $composableBuilder(
     column: $table.avatarAssetId,
     builder: (column) => ColumnOrderings(column),
@@ -24973,6 +25037,9 @@ class $$CharacterProfilesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get arcPoints =>
+      $composableBuilder(column: $table.arcPoints, builder: (column) => column);
+
   GeneratedColumn<String> get avatarAssetId => $composableBuilder(
     column: $table.avatarAssetId,
     builder: (column) => column,
@@ -25077,6 +25144,7 @@ class $$CharacterProfilesTableTableManager
                 Value<String> appearance = const Value.absent(),
                 Value<String> description = const Value.absent(),
                 Value<String> currentState = const Value.absent(),
+                Value<String> arcPoints = const Value.absent(),
                 Value<String?> avatarAssetId = const Value.absent(),
                 Value<List<SubjectPhoto>?> photos = const Value.absent(),
                 Value<List<CharacterVoice>?> voices = const Value.absent(),
@@ -25104,6 +25172,7 @@ class $$CharacterProfilesTableTableManager
                 appearance: appearance,
                 description: description,
                 currentState: currentState,
+                arcPoints: arcPoints,
                 avatarAssetId: avatarAssetId,
                 photos: photos,
                 voices: voices,
@@ -25132,6 +25201,7 @@ class $$CharacterProfilesTableTableManager
                 Value<String> appearance = const Value.absent(),
                 Value<String> description = const Value.absent(),
                 Value<String> currentState = const Value.absent(),
+                Value<String> arcPoints = const Value.absent(),
                 Value<String?> avatarAssetId = const Value.absent(),
                 Value<List<SubjectPhoto>?> photos = const Value.absent(),
                 Value<List<CharacterVoice>?> voices = const Value.absent(),
@@ -25159,6 +25229,7 @@ class $$CharacterProfilesTableTableManager
                 appearance: appearance,
                 description: description,
                 currentState: currentState,
+                arcPoints: arcPoints,
                 avatarAssetId: avatarAssetId,
                 photos: photos,
                 voices: voices,

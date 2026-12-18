@@ -63,6 +63,7 @@ class GeneratedCharacterDraft {
     this.biography = '',
     this.appearance = '',
     this.currentState = '',
+    this.arcPoints = '',
     this.behaviorTags = const <String>[],
     this.aliases = const <String>[],
   });
@@ -78,6 +79,7 @@ class GeneratedCharacterDraft {
   final String biography;
   final String appearance;
   final String currentState;
+  final String arcPoints;
   final List<String> behaviorTags;
   final List<String> aliases;
 }
@@ -128,11 +130,11 @@ const String _characterRosterPrompt = '''你是这本书的人物导演。任务
 7. 人必须长在世界观上：身份、技艺、禁忌、称呼都用已有设定，不要另造体系，不要与已有人物重名。
 8. 给可直接落笔的辨识度：一两个外貌记忆点、口头禅或习惯性小动作。
 9. 总纲里已经点名的人物（包括反派、上官、书吏这类配角）必须原样落地：名字、身份、登场章号都不许改，你只负责把他们的伤口、渴望、谎与弧光补全。
-10. 反派与主要配角要写「按章行进」：用 arc 字段写清他在第几章推进到哪一步（如「21-22 章假扮行头露面 → 26 章露破绽 → 55 章被反用」），照抄总纲的章号，不要自己另排。
+10. 反派与主要配角要写「按章行进」：填进 arcPoints，一行一个节点，形如「21-22 章 假扮行头露面」「26 章 露破绽」「55 章 被反用」，照抄总纲的章号，不要自己另排。arc 只写弧光三节点（信念被挑战→崩塌→最终选择），不要与章号混在一起。
 
 只输出 JSON，不要解释、不要代码围栏：
-{"characters":[{"name":"","role":"protagonist|antagonist|supporting|minor","gender":"male|female|non_binary|other|unknown","identity":"","age":"","motivation":"","arc":"","personality":"","biography":"","appearance":"","currentState":"","behaviorTags":[],"aliases":[]}]}
-字段说明：motivation=外在目标+内在需求；arc=弧光三节点；biography=伤口与过往；currentState=开书时的处境。
+{"characters":[{"name":"","role":"protagonist|antagonist|supporting|minor","gender":"male|female|non_binary|other|unknown","identity":"","age":"","motivation":"","arc":"","arcPoints":"","personality":"","biography":"","appearance":"","currentState":"","behaviorTags":[],"aliases":[]}]}
+字段说明：motivation=外在目标+内在需求；arc=弧光三节点；arcPoints=按章行进（一行一个"第N章 做什么"，没有章号安排就留空）；biography=伤口与过往；currentState=开书时的处境。
 数量：按用户给出的角色数，误差 ±1。''';
 
 const String _foreshadowingPlanPrompt = '''你是这本书的伏笔台账管理员。任务：根据大纲与章纲，一次性列出这本书该埋哪些伏笔、各在哪一章回收。
@@ -225,6 +227,7 @@ Future<AiLibraryGenerationResult> generateCharacterRoster({
         appearance: draft.appearance,
         personality: draft.personality,
         currentState: draft.currentState,
+        arcPoints: draft.arcPoints,
         behaviorTags: draft.behaviorTags
             .map((tag) => CharacterBehaviorTag(tag: tag, context: ''))
             .toList(),
@@ -584,6 +587,12 @@ List<GeneratedCharacterDraft> parseCharacterRosterResponse(String raw) {
         biography: _readString(item, const ['biography', '过往', '人物经历']),
         appearance: _readString(item, const ['appearance', '外貌']),
         currentState: _readString(item, const ['currentState', 'current_state', '当前状态']),
+        arcPoints: _readString(item, const [
+          'arcPoints',
+          'arc_points',
+          '按章行进',
+          '行进表',
+        ]),
         behaviorTags: _readStringList(item, const ['behaviorTags', 'behavior_tags', '行为标签']),
         aliases: _readStringList(item, const ['aliases', '别名']),
       ),

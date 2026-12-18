@@ -1304,6 +1304,7 @@ class NovelContentService {
     String description = '',
     List<CharacterBehaviorTag> behaviorTags = const [],
     String currentState = '',
+    String arcPoints = '',
     String? firstAppearChapterId,
   }) async {
     final now = DateTime.now();
@@ -1355,6 +1356,7 @@ class NovelContentService {
                 description: Value(description),
                 behaviorTags: Value(normalizedBehaviorTags),
                 currentState: Value(currentState),
+                arcPoints: Value(arcPoints),
                 firstAppearChapterId: Value(firstAppearChapterId),
                 sortOrder: Value(nextSortOrder),
                 createdAt: Value(now),
@@ -1389,6 +1391,7 @@ class NovelContentService {
     String? personality,
     List<CharacterBehaviorTag>? behaviorTags,
     String? currentState,
+    String? arcPoints,
     String? avatarAssetId,
     List<SubjectPhoto>? photos,
   }) async {
@@ -1423,6 +1426,9 @@ class NovelContentService {
           currentState: currentState == null
               ? const Value.absent()
               : Value(currentState.trimRight()),
+          arcPoints: arcPoints == null
+              ? const Value.absent()
+              : Value(arcPoints.trimRight()),
           identity: identity == null ? const Value.absent() : Value(identity),
           age: age == null ? const Value.absent() : Value(age),
           motivation: motivation == null

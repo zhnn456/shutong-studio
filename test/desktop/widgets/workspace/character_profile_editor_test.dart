@@ -219,6 +219,8 @@ Widget _editor({ValueChanged<List<CharacterBehaviorTag>>? onTagsChanged}) {
                   useTextEditingController(),
               CharacterProfileEditFields.currentState:
                   useTextEditingController(),
+              CharacterProfileEditFields.arcPoints:
+                  useTextEditingController(),
             },
             focusNodes: {
               CharacterProfileEditFields.name: useFocusNode(),
@@ -231,6 +233,7 @@ Widget _editor({ValueChanged<List<CharacterBehaviorTag>>? onTagsChanged}) {
               CharacterProfileEditFields.description: useFocusNode(),
               CharacterProfileEditFields.personality: useFocusNode(),
               CharacterProfileEditFields.currentState: useFocusNode(),
+              CharacterProfileEditFields.arcPoints: useFocusNode(),
             },
             aliases: const ['小林'],
             tags: managementTags.value,

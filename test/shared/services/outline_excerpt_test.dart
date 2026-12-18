@@ -157,6 +157,36 @@ void main() {
       expect(section, contains('伴作行头目'));
     });
   });
+
+  group('selectArcPointsForChapter 按章取用反派行进', () {
+    const arc = '21-22 章 假扮行头露面\n26 章 露破绽\n55 章 被反用\n101 章 压案';
+
+    test('第 27 章只看得到前面几步，不会剧透 55 章', () {
+      final picked = selectArcPointsForChapter(arc, chapterNum: 27);
+      expect(picked, contains('露破绽'));
+      expect(picked, isNot(contains('55 章')));
+    });
+
+    test('第 56 章能看到 55 章的回目', () {
+      final picked = selectArcPointsForChapter(arc, chapterNum: 56);
+      expect(picked, contains('55 章'));
+    });
+
+    test('还没登场时给出提示与预计章号，防提前放出', () {
+      final picked = selectArcPointsForChapter(arc, chapterNum: 3);
+      expect(picked, contains('尚未登场'));
+      expect(picked, contains('21'));
+    });
+
+    test('没有章号的自由文本原样截断返回', () {
+      final picked = selectArcPointsForChapter('一路黑化到底', chapterNum: 3);
+      expect(picked, '一路黑化到底');
+    });
+
+    test('空值返回空串，不产生空段', () {
+      expect(selectArcPointsForChapter('   ', chapterNum: 3), '');
+    });
+  });
 }
 
 Item _item(String id, String type, String title, String content) => Item(

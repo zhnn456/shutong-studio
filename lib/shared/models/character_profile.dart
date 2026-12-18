@@ -37,6 +37,7 @@ enum CharacterProfileEditFields<T> implements FieldSchema {
     initialValue: <CharacterBehaviorTag>[],
   ),
   currentState<String>(initialValue: ''),
+  arcPoints<String>(initialValue: ''),
   firstAppearChapterId<String?>(),
   avatar<String>(initialValue: ''),
   photos<List<SubjectPhoto>>(initialValue: <SubjectPhoto>[]);

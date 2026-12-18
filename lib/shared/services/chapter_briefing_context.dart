@@ -489,7 +489,7 @@ String buildChapterBriefing({
     for (final profile in matched) {
       buffer
         ..writeln('### ${profile.name}${profile.identity.trim().isEmpty ? '' : '（${_clip(profile.identity, 40)}）'}')
-        ..writeln(_characterBlock(profile))
+        ..writeln(_characterBlock(profile, chapterNum: chapter.chapterNum))
         ..writeln();
     }
   }
@@ -597,7 +597,50 @@ List<CharacterProfile> _charactersForChapter(
   return matched.take(6).toList();
 }
 
-String _characterBlock(CharacterProfile profile) {
+/// 从「按章行进」里挑出这一章该看到的那几步。
+///
+/// 规则：解析每行第一个出现的章号；只保留 `章号 <= 当前章 + 2` 的节点
+/// （已经发生和马上要发生的），按章号升序，最多 [max] 条。
+/// 一行章号都解析不出来时（作者手写的自由文本），整段截断返回，不丢信息。
+String selectArcPointsForChapter(
+  String arcPoints, {
+  required int? chapterNum,
+  int max = 4,
+}) {
+  final text = arcPoints.trim();
+  if (text.isEmpty) return '';
+  final lines = text
+      .split(RegExp(r'\r\n|\r|\n'))
+      .map((line) => line.trim())
+      .where((line) => line.isNotEmpty)
+      .toList();
+  if (chapterNum == null) return _clip(text, _characterItemCap);
+
+  final numbered = <({int num, String line})>[];
+  for (final line in lines) {
+    final match = RegExp(r'\d+').firstMatch(line);
+    final num = match == null ? null : int.tryParse(match.group(0) ?? '');
+    if (num == null) continue;
+    numbered.add((num: num, line: line));
+  }
+  if (numbered.isEmpty) return _clip(text, _characterItemCap);
+
+  final reachable = numbered
+      .where((entry) => entry.num <= chapterNum + 2)
+      .toList()
+    ..sort((a, b) => a.num.compareTo(b.num));
+  if (reachable.isEmpty) {
+    // 全都在后面：给最近的一步，让模型知道这人还没到时候，别提前放出来。
+    numbered.sort((a, b) => a.num.compareTo(b.num));
+    return '（尚未登场，预计 ${numbered.first.num} 章）${numbered.first.line}';
+  }
+  return reachable
+      .skip(reachable.length > max ? reachable.length - max : 0)
+      .map((entry) => entry.line)
+      .join('\n');
+}
+
+String _characterBlock(CharacterProfile profile, {int? chapterNum}) {
   final parts = <String>[];
   void add(String label, String value) {
     final text = value.trim();
@@ -607,6 +650,13 @@ String _characterBlock(CharacterProfile profile) {
   add('身份', profile.identity);
   add('年龄', profile.age);
   add('当前状态', profile.currentState);
+  final arc = selectArcPointsForChapter(
+    profile.arcPoints,
+    chapterNum: chapterNum,
+  );
+  if (arc.isNotEmpty) {
+    add('按章行进（写到哪算哪，别提前，也别跳过）', arc);
+  }
   add('人物档案', profile.biography);
   return parts.join('\n');
 }

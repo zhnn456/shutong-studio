@@ -5937,6 +5937,10 @@ abstract final class LocaleKeys {
   static const workspaceCharacterMotivationHint =
       'workspace.character_motivation_hint';
   static const workspaceCharacterArcHint = 'workspace.character_arc_hint';
+  static const workspaceCharacterArcPointsLabel =
+      'workspace.character_arc_points_label';
+  static const workspaceCharacterArcPointsHint =
+      'workspace.character_arc_points_hint';
   static const workspaceCharacterDescriptionHint =
       'workspace.character_description_hint';
   static const workspaceCharacterAppearanceHint =

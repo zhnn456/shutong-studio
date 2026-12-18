@@ -1250,6 +1250,7 @@ class WorkingOverlayService {
           age: row.field == 'age' ? value : existing.age,
           motivation: row.field == 'motivation' ? value : existing.motivation,
           arc: row.field == 'arc' ? value : existing.arc,
+          arcPoints: row.field == 'arc_points' ? value : existing.arcPoints,
         );
         return true;
       case 'foreshadowing':

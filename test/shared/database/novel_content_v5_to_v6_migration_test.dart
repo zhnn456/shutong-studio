@@ -59,7 +59,8 @@ void main() {
     addTearDown(database.close);
 
     final version = await database.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 6);
+    // v5 老库一路升到当前版本；v6 的列与 v7 的 arc_points 都要补齐。
+    expect(version.read<int>('user_version'), NovelContentDatabase.currentSchemaVersion);
 
     // 新表存在且可写入读取。
     final journalTables = await database.customSelect(

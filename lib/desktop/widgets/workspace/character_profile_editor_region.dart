@@ -151,6 +151,7 @@ class _CharacterProfileSaveRequest {
     required this.description,
     required this.behaviorTags,
     required this.currentState,
+    required this.arcPoints,
     required this.avatarAssetId,
     required this.photos,
   });
@@ -170,6 +171,7 @@ class _CharacterProfileSaveRequest {
   final String description;
   final List<CharacterBehaviorTag> behaviorTags;
   final String currentState;
+  final String arcPoints;
   final String? avatarAssetId;
   final List<SubjectPhoto> photos;
 }
@@ -199,6 +201,7 @@ class _CharacterProfileSaveOrchestrator {
         description: request.description,
         behaviorTags: request.behaviorTags,
         currentState: request.currentState,
+        arcPoints: request.arcPoints,
       );
       if (request.avatarAssetId != null || request.photos.isNotEmpty) {
         await service.updateCharacterAvatarAndPhotos(
@@ -291,6 +294,11 @@ class _CharacterProfileSaveOrchestrator {
       field: 'current_state',
       oldText: existing.currentState,
       newText: request.currentState,
+    );
+    await stageText(
+      field: 'arc_points',
+      oldText: existing.arcPoints,
+      newText: request.arcPoints,
     );
     if (!listEquals(existing.aliases, request.aliases)) {
       await stageText(
@@ -474,6 +482,7 @@ class CharacterProfileEditorRegion extends HookConsumerWidget {
     final descriptionController = useTextEditingController();
     final personalityController = useTextEditingController();
     final currentStateController = useTextEditingController();
+    final arcPointsController = useTextEditingController();
     final nameFocusNode = useFocusNode();
     final identityFocusNode = useFocusNode();
     final ageFocusNode = useFocusNode();
@@ -484,6 +493,7 @@ class CharacterProfileEditorRegion extends HookConsumerWidget {
     final descriptionFocusNode = useFocusNode();
     final personalityFocusNode = useFocusNode();
     final currentStateFocusNode = useFocusNode();
+    final arcPointsFocusNode = useFocusNode();
     final aliases = useState<List<String>>(const <String>[]);
     final tags = useState<List<String>>(const <String>[]);
     final behaviorTags = useState<List<CharacterBehaviorTag>>(
@@ -510,6 +520,7 @@ class CharacterProfileEditorRegion extends HookConsumerWidget {
       descriptionController,
       personalityController,
       currentStateController,
+      arcPointsController,
     ];
 
     CharacterProfileEditorSnapshot snapshot() {
@@ -575,6 +586,7 @@ class CharacterProfileEditorRegion extends HookConsumerWidget {
             CharacterProfileEditFields.description: descriptionController,
             CharacterProfileEditFields.personality: personalityController,
             CharacterProfileEditFields.currentState: currentStateController,
+            CharacterProfileEditFields.arcPoints: arcPointsController,
           },
         );
         form.updateValue(
@@ -629,6 +641,7 @@ class CharacterProfileEditorRegion extends HookConsumerWidget {
           description: descriptionController.text,
           behaviorTags: behaviorTags.value,
           currentState: currentStateController.text,
+          arcPoints: arcPointsController.text,
           avatarAssetId: media.avatarAssetId,
           photos: media.photos,
         );
@@ -809,6 +822,12 @@ class CharacterProfileEditorRegion extends HookConsumerWidget {
             currentStateFocusNode,
             force: targetChanged,
           );
+          _syncController(
+            arcPointsController,
+            selectedCharacter.arcPoints,
+            arcPointsFocusNode,
+            force: targetChanged,
+          );
           aliases.value = selectedCharacter.aliases;
           tags.value = selectedCharacter.tags;
           behaviorTags.value = selectedCharacter.behaviorTags;
@@ -836,6 +855,7 @@ class CharacterProfileEditorRegion extends HookConsumerWidget {
     useOnListenableChange(descriptionController, scheduleAutoSave);
     useOnListenableChange(personalityController, scheduleAutoSave);
     useOnListenableChange(currentStateController, scheduleAutoSave);
+    useOnListenableChange(arcPointsController, scheduleAutoSave);
 
     // 失焦落盘必须调用「本次 build 的 persist」：form 控制器会随人物切换和每次保存
     // 重建，effect 里捕获的旧 persist 拿着已经不在树上的 Form key，`form.validate()`
@@ -978,6 +998,7 @@ class CharacterProfileEditorRegion extends HookConsumerWidget {
             CharacterProfileEditFields.description: descriptionController,
             CharacterProfileEditFields.personality: personalityController,
             CharacterProfileEditFields.currentState: currentStateController,
+            CharacterProfileEditFields.arcPoints: arcPointsController,
           },
           focusNodes: {
             CharacterProfileEditFields.name: nameFocusNode,
@@ -990,6 +1011,7 @@ class CharacterProfileEditorRegion extends HookConsumerWidget {
             CharacterProfileEditFields.description: descriptionFocusNode,
             CharacterProfileEditFields.personality: personalityFocusNode,
             CharacterProfileEditFields.currentState: currentStateFocusNode,
+            CharacterProfileEditFields.arcPoints: arcPointsFocusNode,
           },
           aliases: aliases.value,
           tags: tags.value,
@@ -1077,6 +1099,7 @@ Map<CharacterProfileEditFields, dynamic> _formValues(
     CharacterProfileEditFields.behaviorTags:
         character?.behaviorTags ?? const <CharacterBehaviorTag>[],
     CharacterProfileEditFields.currentState: character?.currentState ?? '',
+    CharacterProfileEditFields.arcPoints: character?.arcPoints ?? '',
     CharacterProfileEditFields.firstAppearChapterId:
         character?.firstAppearChapterId,
     CharacterProfileEditFields.avatar: character?.avatarAssetId ?? '',

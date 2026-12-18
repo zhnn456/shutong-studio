@@ -338,6 +338,8 @@
   "workspace.character_age_hint": "e.g. 34, unknown",
   "workspace.character_motivation_hint": "What drives this character?",
   "workspace.character_arc_hint": "e.g. from avoidance to confrontation",
+  "workspace.character_arc_points_label": "Chapter-by-chapter beats",
+  "workspace.character_arc_points_hint": "One step per line, e.g.\nCh. 21-22 poses as the gang boss\nCh. 26 slips up\nCh. 55 is turned against",
   "workspace.entry_category_label": "Category",
   "workspace.entry_category_hint": "e.g. key item, geography, faction",
   "workspace.entry_category_lore_hint": "e.g. history, rules, geography",

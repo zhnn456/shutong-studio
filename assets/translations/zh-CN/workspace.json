@@ -338,6 +338,8 @@
   "workspace.character_age_hint": "如：34、未知",
   "workspace.character_motivation_hint": "驱动这个人物的核心动机是什么？",
   "workspace.character_arc_hint": "如：由回避 → 直面",
+  "workspace.character_arc_points_label": "按章行进",
+  "workspace.character_arc_points_hint": "一行一步，如：21-22 章 假扮行头露面\n26 章 露破绽\n55 章 被反用",
   "workspace.entry_category_label": "分类",
   "workspace.entry_category_hint": "如：关键物品、地理、势力",
   "workspace.entry_category_lore_hint": "如：历史、规则、地理",

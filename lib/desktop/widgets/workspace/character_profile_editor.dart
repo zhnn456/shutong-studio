@@ -2141,6 +2141,8 @@ const _proseHintKeys = <CharacterProfileEditFields, String>{
   CharacterProfileEditFields.motivation:
       LocaleKeys.workspaceCharacterMotivationHint,
   CharacterProfileEditFields.arc: LocaleKeys.workspaceCharacterArcHint,
+  CharacterProfileEditFields.arcPoints:
+      LocaleKeys.workspaceCharacterArcPointsHint,
 };
 
 const _proseEditorKeys = <CharacterProfileEditFields, Key>{
@@ -2153,6 +2155,7 @@ const _proseEditorKeys = <CharacterProfileEditFields, Key>{
   ),
   CharacterProfileEditFields.motivation: Key('character-motivation-editor'),
   CharacterProfileEditFields.arc: Key('character-arc-editor'),
+  CharacterProfileEditFields.arcPoints: Key('character-arc-points-editor'),
 };
 
 /// 平铺在分组里的长文编辑器：随内容自增高，滚动交给页面。
@@ -2595,6 +2598,18 @@ class _PsycheSection extends StatelessWidget {
         _CharacterProse(
           session: session,
           field: CharacterProfileEditFields.arc,
+          prose: prose,
+          dense: true,
+        ),
+        const SizedBox(height: RevericSpacing.lg),
+        // 按章行进：反派在第几章推进到哪一步，写章时按本章章号取用。
+        CharacterProfileSubLabel(
+          text: context.t(LocaleKeys.workspaceCharacterArcPointsLabel),
+        ),
+        const SizedBox(height: RevericSpacing.xs),
+        _CharacterProse(
+          session: session,
+          field: CharacterProfileEditFields.arcPoints,
           prose: prose,
           dense: true,
         ),
