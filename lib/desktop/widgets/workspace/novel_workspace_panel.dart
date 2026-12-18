@@ -71,6 +71,7 @@ import '../../../shared/services/chapter_briefing_context.dart';
 import '../../../shared/services/chapter_outline_fill.dart';
 import '../../../shared/services/novel_content.dart';
 import '../../../shared/services/novel_library_generation.dart';
+import '../../../shared/services/outline_chapter_skeleton.dart';
 import '../../../shared/agent/agent_tool_dispatcher.dart';
 import '../../../shared/services/working_overlay.dart';
 import '../../../shared/services/name_generator_service.dart';
@@ -116,6 +117,7 @@ import '../../features/screenplay/script.dart';
 import '../settings/settings_dialog.dart';
 import 'novel_description_editor.dart';
 import 'novel_overview.dart';
+import 'novel_chapter_sync_dialog.dart';
 import 'outline_global_view.dart';
 import 'outlines_landing_state.dart';
 import 'outline_editor.dart';
@@ -239,6 +241,14 @@ class NovelWorkspacePanel extends ConsumerWidget {
   final List<Item> creatureEntries;
   final List<Location> locations;
   final List<Foreshadowing> foreshadowings;
+
+  /// 图鉴四类合并成一份，供写章上下文按章纲挑用（门派/灵兽/物品/功法）。
+  List<Item> get compendiumEntries => <Item>[
+    ...items,
+    ...creatureEntries,
+    ...factionEntries,
+    ...skillEntries,
+  ];
   final TextEditingController chapterTitleController;
   final TextEditingController chapterOutlineController;
   final ChapterOutlineWindowSession chapterOutlineWindowSession;
@@ -836,6 +846,8 @@ class NovelWorkspacePanel extends ConsumerWidget {
                     ),
                   ),
                   onSyncChapters: _allOutlineBeatsChapterBuilder(ref),
+                  onPlanChaptersFromOutline: () =>
+                      _runOutlineChapterSync(context, ref),
                   onSyncCharacters: () => _runAiBatchGeneration(
                     context,
                     ref,
@@ -958,6 +970,8 @@ class NovelWorkspacePanel extends ConsumerWidget {
       lore: worldbuildingEntries,
       foreshadowings: foreshadowings,
       materials: materialEntries,
+      outlines: outlineEntries,
+      compendium: compendiumEntries,
       label: context.t(LocaleKeys.flowBriefingLabel),
       goal: goal,
       styleSample: styleSample,
@@ -1048,6 +1062,8 @@ class NovelWorkspacePanel extends ConsumerWidget {
       lore: worldbuildingEntries,
       foreshadowings: foreshadowings,
       materials: materialEntries,
+      outlines: outlineEntries,
+      compendium: compendiumEntries,
       label: context.t(LocaleKeys.flowBriefingLabel),
       goal: goal,
       styleSample: styleSample,
@@ -1513,6 +1529,8 @@ class NovelWorkspacePanel extends ConsumerWidget {
         lore: worldbuildingEntries,
         foreshadowings: foreshadowings,
         materials: materialEntries,
+        outlines: outlineEntries,
+        compendium: compendiumEntries,
         label: context.t(LocaleKeys.flowBriefingLabel),
         goal: goal,
         styleSample: styleSample,
@@ -1620,6 +1638,8 @@ class NovelWorkspacePanel extends ConsumerWidget {
       lore: worldbuildingEntries,
       foreshadowings: foreshadowings,
       materials: materialEntries,
+      outlines: outlineEntries,
+      compendium: compendiumEntries,
       label: context.t(LocaleKeys.flowBriefingLabel),
       goal: goal,
       styleSample: styleSample,
@@ -1793,6 +1813,124 @@ class NovelWorkspacePanel extends ConsumerWidget {
       }
       return created;
     };
+  }
+
+  /// 总纲 → 章节：先把总纲读成章节骨架（AI，不写库），再出差异清单，
+  /// 作者确认后才按章号幂等落库。纯文本总纲没有节拍，走的就是这条路。
+  Future<void> _runOutlineChapterSync(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    try {
+      final path = databasePath;
+      final aiClient = nameAssistantAiService;
+      if (path == null || aiClient == null) {
+        _showAiBatchToast(context, context.t(LocaleKeys.aiBatchNoAiService));
+        return;
+      }
+      if (outlineEntries.every(
+        (outline) => outline.content.trim().isEmpty,
+      )) {
+        _showAiBatchToast(
+          context,
+          context.t(LocaleKeys.workspaceOutlineSplitNoContent),
+        );
+        return;
+      }
+      final contentService = ref.read(
+        workContentServiceProvider((path: path, novelId: novel.id)),
+      );
+      final goal = await readNovelGoal(ref.read(appDatabaseProvider), novel.id);
+
+      OutlineSkeletonPlan? plan;
+      Object? failure;
+      if (!context.mounted) return;
+      await showAiBatchProgressDialog(
+        context,
+        title: context.t(LocaleKeys.workspaceOutlineSplitTitle),
+        run: (onProgress, cancellation) async {
+          onProgress(0, 1);
+          try {
+            plan = await requestOutlineChapterSkeleton(
+              aiClient: aiClient,
+              novel: novel,
+              outlines: outlineEntries,
+              existingChapters: chapters,
+              goal: goal,
+              cancellation: cancellation,
+            );
+          } catch (error) {
+            failure = error;
+            return AiBatchOutcome(
+              done: 0,
+              total: 1,
+              error: describeOutlineSkeletonError(error),
+            );
+          }
+          onProgress(1, 1);
+          return const AiBatchOutcome(done: 1, total: 1);
+        },
+      );
+      final skeleton = plan;
+      if (skeleton == null) {
+        if (context.mounted && failure != null) {
+          _showAiBatchToast(
+            context,
+            context.t(
+              LocaleKeys.workspaceOutlineSplitFailed,
+              namedArgs: {'error': describeOutlineSkeletonError(failure!)},
+            ),
+          );
+        }
+        return;
+      }
+
+      // 差异用最新章节树算：生成骨架期间可能已经新建了章。
+      final tree = await ref.read(chapterTreeProvider(path).future);
+      final diff = diffOutlineSkeleton(plan: skeleton, chapters: tree);
+      if (!context.mounted) return;
+      if (diff.isNoop) {
+        _showAiBatchToast(
+          context,
+          context.t(LocaleKeys.workspaceOutlineSplitNoCreate),
+        );
+        return;
+      }
+
+      final confirmed = await showOutlineChapterSyncDialog(
+        context,
+        plan: skeleton,
+        diff: diff,
+      );
+      if (!confirmed || !context.mounted) return;
+
+      final created = await contentService.ensureChaptersFromSkeleton(
+        diff.toCreate,
+      );
+      if (!context.mounted) return;
+      _showAiBatchToast(
+        context,
+        context.t(
+          LocaleKeys.workspaceOutlineSplitDone,
+          namedArgs: {'count': '${created.length}'},
+        ),
+      );
+    } catch (error, stackTrace) {
+      _log.error(
+        '[OutlineSplit] failed: $error',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (context.mounted) {
+        _showAiBatchToast(
+          context,
+          context.t(
+            LocaleKeys.workspaceOutlineSplitFailed,
+            namedArgs: {'error': describeOutlineSkeletonError(error)},
+          ),
+        );
+      }
+    }
   }
 
   Widget _buildScreenplayOverview() {

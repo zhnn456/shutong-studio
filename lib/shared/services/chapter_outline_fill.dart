@@ -15,6 +15,7 @@ import '../agent/agent_tool_dispatcher.dart';
 import '../database/app_database.dart';
 import '../database/novel_content_database.dart';
 import '../models/ai_chat_models.dart';
+import '../models/outline_draft.dart';
 import '../utils/json_repair.dart';
 import 'ai/chat.dart';
 import 'chapter_briefing_context.dart';
@@ -100,6 +101,7 @@ Future<ChapterOutlineFillResult> fillMissingChapterOutlines({
   required List<Document> lore,
   required List<Foreshadowing> foreshadowings,
   List<Document> materials = const <Document>[],
+  List<OutlineDraft> outlines = const <OutlineDraft>[],
   NovelGoal? goal,
   String? styleSample,
   StyleAiProfile? styleProfile,
@@ -132,6 +134,7 @@ Future<ChapterOutlineFillResult> fillMissingChapterOutlines({
         lore: lore,
         foreshadowings: foreshadowings,
         materials: materials,
+        outlines: outlines,
         goal: goal,
         styleSample: styleSample,
         styleProfile: styleProfile,

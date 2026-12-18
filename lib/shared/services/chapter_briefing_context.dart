@@ -14,9 +14,12 @@
 //
 // 遵循的 Rules:
 //   .agents/rules/i18n.md（对外文案走 LocaleKeys；本文件的正文是给模型吃的资料，不翻译）
+import 'dart:math' as math;
+
 import '../database/app_database.dart';
 import '../database/novel_content_database.dart';
 import '../models/novel_workspace.dart';
+import '../models/outline_draft.dart';
 import 'ai_exclusion.dart';
 import 'novel_goal.dart';
 import 'novel_style.dart';
@@ -34,6 +37,14 @@ const int _loreItemCap = 500;
 const int _foreshadowItemCap = 260;
 const int _materialItemCap = 420;
 
+/// 总纲摘录的预算：够放四篇总纲的开头 + 本章相关段落，又不挤占角色与伏笔。
+const int _outlineExcerptBudget = 1800;
+const int _outlineHeadChars = 400;
+
+/// 图鉴条目的条数与单条字数上限：四类全塞会挤掉角色和伏笔。
+const int _compendiumMaxItems = 10;
+const int _compendiumItemCap = 180;
+
 /// 「写本章」时构造一条可随消息发送的上下文引用。
 ///
 /// 用 [AiContextReferenceKind.file] 而不是 workspace：file 类型的内容会被
@@ -48,6 +59,8 @@ AiContextReference buildChapterBriefingReference({
   required List<Foreshadowing> foreshadowings,
   required String label,
   List<Document> materials = const <Document>[],
+  List<OutlineDraft> outlines = const <OutlineDraft>[],
+  List<Item> compendium = const <Item>[],
   NovelGoal? goal,
   String? styleSample,
   StyleAiProfile? styleProfile,
@@ -65,6 +78,8 @@ AiContextReference buildChapterBriefingReference({
       lore: lore,
       foreshadowings: foreshadowings,
       materials: materials,
+      outlines: outlines,
+      compendium: compendium,
       goal: goal,
       styleSample: styleSample,
       styleProfile: styleProfile,
@@ -72,6 +87,90 @@ AiContextReference buildChapterBriefingReference({
       worldManualDigest: worldManualDigest,
     ),
   );
+}
+
+/// 把作者定稿的总纲摘成一小段，喂给写章 / 排章。
+///
+/// 为什么必须有它：总纲里写着这本书几卷几章、每卷走哪个案件、反派在第几章
+/// 推进到哪一步，可写章时模型一直看不到这篇文档——于是章节与总纲各写各的，
+/// 章数对不上、反派提前露出、案件顺序乱序，全是因为这段缺失。
+///
+/// 取法（两步，都在预算内）：
+///   1. 每篇总纲的**开头**永远带上（全书主线、卷章划分都在开头）；
+///   2. 若给了 [chapterNum]，再把总纲里**点名到这一章**的行捞出来
+///      （支持 `12-15`、`12至15`、`第 26 章`、`21-22/23/26` 这类写法）。
+String buildOutlineExcerptForChapter(
+  List<OutlineDraft> outlines, {
+  required int? chapterNum,
+  int budget = _outlineExcerptBudget,
+  int headChars = _outlineHeadChars,
+}) {
+  final docs = outlines
+      .where((doc) => doc.content.trim().isNotEmpty)
+      .toList();
+  if (docs.isEmpty) return '';
+
+  final buffer = StringBuffer()
+    ..writeln('## 本书总纲（作者定稿，本章必须与之对齐，不得另立结构或提前/延后关键节点）');
+
+  var remaining = budget;
+  for (final doc in docs) {
+    if (remaining <= 160) break;
+    final title = doc.title.trim().isEmpty ? '未命名总纲' : doc.title.trim();
+    final head = _clip(doc.content.trim(), math.min(headChars, remaining));
+    buffer.writeln('- $title：$head');
+    remaining -= head.length;
+  }
+
+  if (chapterNum != null && remaining > 160) {
+    final hits = <String>[];
+    for (final doc in docs) {
+      for (final line in doc.content.split(RegExp(r'\r\n|\r|\n'))) {
+        final text = line.trim();
+        if (text.isEmpty || text.length < 2) continue;
+        if (hits.contains(text)) continue;
+        if (!_lineMentionsChapter(text, chapterNum)) continue;
+        hits.add(text);
+        if (hits.length >= 12) break;
+      }
+      if (hits.length >= 12) break;
+    }
+    if (hits.isNotEmpty) {
+      buffer.writeln('- 总纲里点到第 $chapterNum 章的段落（本章必须照此推进）：');
+      for (final hit in hits) {
+        if (remaining <= 0) break;
+        final clipped = _clip(hit, 200);
+        buffer.writeln('  · $clipped');
+        remaining -= clipped.length;
+      }
+    }
+  }
+
+  return buffer.toString().trimRight();
+}
+
+/// 这一行总纲是否点名了 [chapterNum]。
+///
+/// 只看数字不够（"单章 3000 字"里的 3000 会被误判），所以先认区间写法，
+/// 再认单章号；两种都是"整行里出现该章号"才算命中。
+bool _lineMentionsChapter(String line, int chapterNum) {
+  if (!RegExp(r'\d').hasMatch(line)) return false;
+
+  for (final match in RegExp(r'(\d+)\s*[-–—~～至到]\s*(\d+)').allMatches(line)) {
+    final a = int.tryParse(match.group(1) ?? '');
+    final b = int.tryParse(match.group(2) ?? '');
+    if (a == null || b == null) continue;
+    final lo = math.min(a, b);
+    final hi = math.max(a, b);
+    // 前后各留 2 章的余量：总纲常写"26-28 章"而实际铺到 30 章，
+    // 只要挨得近就算相关，宁可多给一句，也不让模型接不上。
+    if (chapterNum >= lo - 2 && chapterNum <= hi + 2) return true;
+  }
+
+  for (final match in RegExp(r'\d+').allMatches(line)) {
+    if (int.tryParse(match.group(0) ?? '') == chapterNum) return true;
+  }
+  return false;
 }
 
 /// 把本章所属节拍写成一段可喂给模型的话：这段情节要到哪、要推什么。
@@ -117,6 +216,8 @@ AiContextReference buildPlanChaptersBriefingReference({
   required List<Foreshadowing> foreshadowings,
   required String label,
   List<Document> materials = const <Document>[],
+  List<OutlineDraft> outlines = const <OutlineDraft>[],
+  List<Item> compendium = const <Item>[],
   NovelGoal? goal,
   String? styleSample,
   StyleAiProfile? styleProfile,
@@ -152,6 +253,43 @@ AiContextReference buildPlanChaptersBriefingReference({
       ..writeln('## 作品简介')
       ..writeln(_clip(description, _descriptionBudget))
       ..writeln();
+  }
+
+  // 全书总纲：排章的第一依据。作者已经在总纲里定好了几卷、多少章、案件顺序，
+  // 排章只能往里填，不能另起一套结构。
+  final outlineExcerpt = buildOutlineExcerptForChapter(
+    outlines,
+    chapterNum: null,
+    budget: 2600,
+    headChars: 900,
+  );
+  if (outlineExcerpt.isNotEmpty) {
+    buffer
+      ..writeln(outlineExcerpt)
+      ..writeln('（排章必须严格沿用上面总纲的卷名、章号区与案件顺序。）')
+      ..writeln();
+  }
+
+  // 图鉴索引：排章时要知道这本书有哪些门派、功法、灵兽可以调用，
+  // 否则新排的章会凭空造体系，与作者定好的世界观打架。
+  if (compendium.isNotEmpty) {
+    final byType = <String, List<Item>>{};
+    for (final item in compendium) {
+      final title = item.title.trim();
+      if (title.isEmpty) continue;
+      byType.putIfAbsent(item.type, () => <Item>[]).add(item);
+    }
+    if (byType.isNotEmpty) {
+      buffer.writeln('## 图鉴（排章可调用的门派/灵兽/物品/功法，名字不要改）');
+      for (final entry in byType.entries) {
+        final names = entry.value
+            .map((item) => item.title.trim())
+            .take(12)
+            .join('、');
+        buffer.writeln('- ${entry.key}：$names');
+      }
+      buffer.writeln();
+    }
   }
 
   final bodies = chapters.where((chapter) => !chapter.isVolume).toList()
@@ -255,6 +393,8 @@ String buildChapterBriefing({
   required List<Document> lore,
   required List<Foreshadowing> foreshadowings,
   List<Document> materials = const <Document>[],
+  List<OutlineDraft> outlines = const <OutlineDraft>[],
+  List<Item> compendium = const <Item>[],
   NovelGoal? goal,
   String? styleSample,
   StyleAiProfile? styleProfile,
@@ -290,6 +430,17 @@ String buildChapterBriefing({
   if (beat.isNotEmpty) {
     buffer
       ..writeln(beat)
+      ..writeln();
+  }
+
+  // ── 全书总纲：作者定稿的主线/案件/反派出行表，与本篇节拍并列 ────
+  final outlineExcerpt = buildOutlineExcerptForChapter(
+    outlines,
+    chapterNum: chapter.chapterNum,
+  );
+  if (outlineExcerpt.isNotEmpty) {
+    buffer
+      ..writeln(outlineExcerpt)
       ..writeln();
   }
 
@@ -360,6 +511,19 @@ String buildChapterBriefing({
       ..writeln('## 世界观手册要点（作者手填，冲突时以此为准）')
       ..writeln(_clip(manual, _loreItemCap * 3))
       ..writeln();
+  }
+
+  // ── 图鉴（门派 / 灵兽 / 物品 / 功法）：作者已定的实体设定 ──────
+  final compendiumEntries = compendiumForChapter(outline, compendium);
+  if (compendiumEntries.isNotEmpty) {
+    buffer.writeln('## 图鉴设定（门派、灵兽、物品、功法，名称与效力不得改写）');
+    for (final entry in compendiumEntries) {
+      buffer.writeln(
+        '- 【${entry.type}】${entry.title}：'
+        '${_clip(entry.content, _compendiumItemCap)}',
+      );
+    }
+    buffer.writeln();
   }
 
   // ── 优先级 5.5：素材卡片（作者攒下的桥段、器物、风物细节）────
@@ -485,8 +649,33 @@ List<Document> _materialsForChapter(String outline, List<Document> materials) {
   return matched.take(6).toList();
 }
 
-List<Foreshadowing> _openForeshadowings(List<Foreshadowing> items) {
-  final open = items.where((item) {
+/// 图鉴条目（门派 / 灵兽 / 物品 / 功法）按章纲命中优先，其次每类补两条。
+///
+/// 图鉴原本只给制图与人物用，写正文时模型完全看不见，于是书里出现了门派、
+/// 功法、灵兽的段落全靠临时编——与作者在图鉴里定好的设定对不上。
+List<Item> compendiumForChapter(String outline, List<Item> compendium) {
+  if (compendium.isEmpty) return const [];
+  final matched = <Item>[];
+  for (final item in compendium) {
+    final title = item.title.trim();
+    if (title.isEmpty) continue;
+    if (outline.contains(title)) matched.add(item);
+  }
+  // 每类最多再补两条「没被点名但属于本章世界观基座」的条目，避免图鉴一多就爆预算。
+  final perType = <String, int>{};
+  for (final item in compendium) {
+    if (matched.length >= _compendiumMaxItems) break;
+    if (matched.contains(item)) continue;
+    final type = item.type;
+    final used = perType[type] ?? 0;
+    if (used >= 2) continue;
+    perType[type] = used + 1;
+    matched.add(item);
+  }
+  return matched.take(_compendiumMaxItems).toList();
+}
+
+List<Foreshadowing> _openForeshadowings(List<Foreshadowing> items) {  final open = items.where((item) {
     final status = item.status.trim().toLowerCase();
     return status.isEmpty || status != 'resolved';
   }).toList();

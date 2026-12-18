@@ -6704,6 +6704,25 @@ abstract final class LocaleKeys {
       'workspace.outline_sync_chapters_noop';
   static const workspaceOutlineSyncChaptersFailed =
       'workspace.outline_sync_chapters_failed';
+  static const workspaceOutlineSplitButton =
+      'workspace.outline_split_button';
+  static const workspaceOutlineSplitTitle = 'workspace.outline_split_title';
+  static const workspaceOutlineSplitIntro = 'workspace.outline_split_intro';
+  static const workspaceOutlineSplitNewVolumes =
+      'workspace.outline_split_new_volumes';
+  static const workspaceOutlineSplitNoCreate =
+      'workspace.outline_split_no_create';
+  static const workspaceOutlineSplitConfirm =
+      'workspace.outline_split_confirm';
+  static const workspaceOutlineSplitCancel = 'workspace.outline_split_cancel';
+  static const workspaceOutlineSplitPreview = 'workspace.outline_split_preview';
+  static const workspaceOutlineSplitExisting =
+      'workspace.outline_split_existing';
+  static const workspaceOutlineSplitDone = 'workspace.outline_split_done';
+  static const workspaceOutlineSplitNoContent =
+      'workspace.outline_split_no_content';
+  static const workspaceOutlineSplitFailed =
+      'workspace.outline_split_failed';
   static const workspaceSidebarForeshadowing =
       'workspace.sidebar_foreshadowing';
   static const workspaceSidebarMap = 'workspace.sidebar_map';

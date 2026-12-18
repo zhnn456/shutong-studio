@@ -127,6 +127,8 @@ const String _characterRosterPrompt = '''你是这本书的人物导演。任务
 6. 关系要能互相咬合：每人标出与主角的关系、与另一主要人物的关系、利益或情感牵连；功能重复的配角合并。
 7. 人必须长在世界观上：身份、技艺、禁忌、称呼都用已有设定，不要另造体系，不要与已有人物重名。
 8. 给可直接落笔的辨识度：一两个外貌记忆点、口头禅或习惯性小动作。
+9. 总纲里已经点名的人物（包括反派、上官、书吏这类配角）必须原样落地：名字、身份、登场章号都不许改，你只负责把他们的伤口、渴望、谎与弧光补全。
+10. 反派与主要配角要写「按章行进」：用 arc 字段写清他在第几章推进到哪一步（如「21-22 章假扮行头露面 → 26 章露破绽 → 55 章被反用」），照抄总纲的章号，不要自己另排。
 
 只输出 JSON，不要解释、不要代码围栏：
 {"characters":[{"name":"","role":"protagonist|antagonist|supporting|minor","gender":"male|female|non_binary|other|unknown","identity":"","age":"","motivation":"","arc":"","personality":"","biography":"","appearance":"","currentState":"","behaviorTags":[],"aliases":[]}]}
@@ -142,6 +144,7 @@ const String _foreshadowingPlanPrompt = '''你是这本书的伏笔台账管理�
 4. 至少安排两条误导型（红鲱鱼）：让读者合理猜错，但回收时回头看线索全都给过，符合公平性原则。
 5. 机制不重复：同一类诡计（时间差、身份错位、物证、证词矛盾）不要连用三次。
 6. 位置要给准：setupChapter / payoffChapter 用「第 N 章」或章节标题原文，便于程序对齐真实章节。
+7. 总纲里已经写好的案件序列、手法升级与反派节点，就是现成的伏笔骨架：先把它们逐条转成伏笔条目（埋设＝第一次露出的物证/证词，回收＝该案收束时兑现），再考虑补充，不要另起一套手法。
 
 只输出 JSON，不要解释、不要代码围栏：
 {"foreshadowings":[{"title":"","setup":"","payoff":"","status":"pending|planted|payoff|abandoned","setupChapter":"","payoffChapter":""}]}
@@ -386,10 +389,14 @@ Future<AiLibraryGenerationResult> generateMaterialCards({
 ///
 /// 抽成纯函数是为了能直接单测：这一段一旦丢掉，生成的人物与伏笔就会另立一套，
 /// 落库后和作者写好的总纲对不上，还得手工清理。
+///
+/// 预算给到 4000 且做「头 6 尾 4」采样，不是只看开头 600 字：作者的总纲动辄
+/// 七八千字，反派行进表、案件序列都在后半段，只喂开头等于只喂了书名。
 String buildOutlineContextSection(
   List<OutlineDraft> outlines, {
-  int budget = 600,
+  int budget = 4000,
   int maxOutlines = 6,
+  int maxFigures = 16,
 }) {
   final docs = outlines
       .where((outline) => outline.content.trim().isNotEmpty)
@@ -403,10 +410,61 @@ String buildOutlineContextSection(
     final title = outline.title.trim();
     buffer.writeln(
       '- ${title.isEmpty ? '未命名总纲' : title}：'
-      '${_clip(outline.content.trim(), budget)}',
+      '${sampleOutlineContent(outline.content, budget)}',
     );
   }
+
+  final figures = extractOutlineFigureLines(outlines, max: maxFigures);
+  if (figures.isNotEmpty) {
+    buffer
+      ..writeln()
+      ..writeln('## 总纲里已经点名的人员与节点（必须沿用原名原身份，只补全档案，不要改名或另设同类角色）');
+    for (final line in figures) {
+      buffer.writeln('- $line');
+    }
+  }
   return buffer.toString();
+}
+
+/// 长文采样：短于 [limit] 原样返回；超了取头 60% + 尾 40%，中间标注省略。
+///
+/// 之所以不从头截断：总纲的结构是"先卷章划分，后反派与案件铺排"，
+/// 只留开头会让模型看不到"谁在第几章做什么"，正是链路断裂的根源之一。
+String sampleOutlineContent(String content, int limit) {
+  final text = content.trim();
+  if (text.isEmpty || text.length <= limit) return text;
+  final headLength = (limit * 0.6).round();
+  final tailLength = limit - headLength;
+  if (headLength <= 0 || tailLength <= 0) return _clip(text, limit);
+  final head = text.substring(0, headLength);
+  final tail = text.substring(text.length - tailLength);
+  return '$head\n…（中段从略）…\n$tail';
+}
+
+/// 从总纲里捞出「某某在第几章做什么」这类人员/节点行。
+///
+/// 认这几种行首：`一、`、`（二）`、`2.`、`3、`。正文散文段落不捞，
+/// 因为它们的章号语义含糊，捞进来反而误导模型。
+List<String> extractOutlineFigureLines(
+  List<OutlineDraft> outlines, {
+  int max = 16,
+}) {
+  final pattern = RegExp(
+    r'^\s*(?:[一二三四五六七八九十]+\s*[、.．]|[（(][一二三四五六七八九十\d]+[)）]|\d+\s*[、.．)）])',
+  );
+  final result = <String>[];
+  for (final outline in outlines) {
+    for (final raw in outline.content.split(RegExp(r'\r\n|\r|\n'))) {
+      final line = raw.trim();
+      if (line.length < 6) continue;
+      if (line.startsWith('#')) continue;
+      if (!pattern.hasMatch(line)) continue;
+      if (result.contains(line)) continue;
+      result.add(line);
+      if (result.length >= max) return result;
+    }
+  }
+  return result;
 }
 
 /// 组装全书上下文：简介 + 目标 + 章节序列（带章纲要点）+ 总纲 + 人物与世界观索引。
@@ -421,7 +479,7 @@ String buildBookContextBlock({
   List<OutlineDraft> outlines = const <OutlineDraft>[],
   NovelGoal? goal,
   int chapterOutlineBudget = 120,
-  int outlineBudget = 600,
+  int outlineBudget = 4000,
   int maxOutlines = 6,
 }) {
   final buffer = StringBuffer()

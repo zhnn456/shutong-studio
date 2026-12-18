@@ -49,12 +49,14 @@ const double _maxPixelsPerChapter = 40.0;
 
 /// 全局大纲视图 — 总纲入口页。顶部提供「同步到板块」操作条（由 panel 注入回调）：
 /// 节拍→章节（本地幂等）、总纲→人物 / 伏笔（AI 批量，复用各板块既有进度弹窗）。
+/// 总纲没分节拍时（作者常写成一两篇长文），改由「按总纲拆章」把正文读成章节骨架。
 class AllOutlinesArchitectureView extends StatelessWidget {
   const AllOutlinesArchitectureView({
     super.key,
     required this.outlines,
     this.onOpenOutline,
     this.onSyncChapters,
+    this.onPlanChaptersFromOutline,
     this.onSyncCharacters,
     this.onSyncForeshadowings,
   });
@@ -66,6 +68,9 @@ class AllOutlinesArchitectureView extends StatelessWidget {
 
   /// 按节拍补建缺失章节，返回新建章数。
   final Future<int> Function()? onSyncChapters;
+
+  /// 把纯文本总纲读成章节骨架：自己负责出差异清单、确认后落库。
+  final Future<void> Function()? onPlanChaptersFromOutline;
   final VoidCallback? onSyncCharacters;
   final VoidCallback? onSyncForeshadowings;
 
@@ -89,13 +94,15 @@ class AllOutlinesArchitectureView extends StatelessWidget {
         .toList(growable: false);
 
     // 同步操作条只要任一回调可用就始终渲染：即使总纲是扁平文档、没有结构化节拍，
-    // 人物 / 伏笔仍可依据总纲正文由 AI 生成，章节同步则在无节拍时给出"无需补齐"提示。
+    // 也能按总纲拆章（AI 出骨架 + 差异清单确认），人物 / 伏笔同样可依据总纲正文生成。
     final Widget? syncBar =
         (onSyncChapters != null ||
+                onPlanChaptersFromOutline != null ||
                 onSyncCharacters != null ||
                 onSyncForeshadowings != null)
         ? _OutlineSyncBar(
             onSyncChapters: onSyncChapters,
+            onPlanChaptersFromOutline: onPlanChaptersFromOutline,
             onSyncCharacters: onSyncCharacters,
             onSyncForeshadowings: onSyncForeshadowings,
           )
@@ -919,11 +926,13 @@ Color _beatVolumeColor(BuildContext context, int index) {
 class _OutlineSyncBar extends StatefulWidget {
   const _OutlineSyncBar({
     this.onSyncChapters,
+    this.onPlanChaptersFromOutline,
     this.onSyncCharacters,
     this.onSyncForeshadowings,
   });
 
   final Future<int> Function()? onSyncChapters;
+  final Future<void> Function()? onPlanChaptersFromOutline;
   final VoidCallback? onSyncCharacters;
   final VoidCallback? onSyncForeshadowings;
 
@@ -933,6 +942,7 @@ class _OutlineSyncBar extends StatefulWidget {
 
 class _OutlineSyncBarState extends State<_OutlineSyncBar> {
   bool _syncingChapters = false;
+  bool _planningChapters = false;
 
   Future<void> _syncChapters() async {
     if (_syncingChapters) return;
@@ -958,6 +968,18 @@ class _OutlineSyncBarState extends State<_OutlineSyncBar> {
       message = context.t(LocaleKeys.workspaceOutlineSyncChaptersNoop);
     }
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _planChapters() async {
+    if (_planningChapters) return;
+    setState(() => _planningChapters = true);
+    try {
+      await widget.onPlanChaptersFromOutline?.call();
+    } finally {
+      if (mounted) {
+        setState(() => _planningChapters = false);
+      }
+    }
   }
 
   @override
@@ -989,6 +1011,18 @@ class _OutlineSyncBarState extends State<_OutlineSyncBar> {
                         )
                       : const Icon(Icons.menu_book_rounded, size: 16),
                   label: Text(context.t(LocaleKeys.workspaceOutlineSyncChapters)),
+                ),
+              if (widget.onPlanChaptersFromOutline != null)
+                OutlinedButton.icon(
+                  onPressed: _planningChapters ? null : _planChapters,
+                  icon: _planningChapters
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.auto_stories_rounded, size: 16),
+                  label: Text(context.t(LocaleKeys.workspaceOutlineSplitButton)),
                 ),
               if (widget.onSyncCharacters != null)
                 OutlinedButton.icon(

@@ -34,6 +34,7 @@ import 'canvas_service.dart';
 import 'documents_service.dart';
 import 'entity_relations_service.dart';
 import 'maps_service.dart';
+import 'outline_chapter_skeleton.dart';
 import 'production/subject_references.dart';
 import 'outline_service.dart';
 
@@ -721,6 +722,119 @@ class NovelContentService {
   /// 章节挂到节拍；[beatId] 传 null 表示取消归组。
   Future<void> setChapterBeat(String chapterId, String? beatId) {
     return _database.chapterDao.setBeatId(chapterId, beatId);
+  }
+
+  /// 按「章节骨架」建章：纯本地、确定性，可反复执行。
+  ///
+  /// 与 [ensureChaptersForBeat] 的区别：那条按节拍数量补章，这条按章号落章。
+  /// 幂等口径是「章号已存在就跳过」，已有正文的章一律不改；
+  /// 缺的章按骨架顺序追加到对应卷末尾，卷不存在就先建卷。
+  /// 调用方应先用 [diffOutlineSkeleton] 出差异清单，用户确认后再进来。
+  Future<List<String>> ensureChaptersFromSkeleton(
+    List<OutlineSkeletonChapter> chapters,
+  ) async {
+    if (chapters.isEmpty) return const <String>[];
+    final existing = await _database.chapterDao.getTree();
+    final bodies = existing.where((node) => node.isNumberedChapter).toList()
+      ..sort((a, b) => (a.chapterNum ?? 0).compareTo(b.chapterNum ?? 0));
+    final existingNums = <int>{};
+    for (var i = 0; i < bodies.length; i++) {
+      existingNums.add(bodies[i].chapterNum ?? (i + 1));
+    }
+
+    final now = DateTime.now();
+    final created = <String>[];
+    final reservedIds = <String>{};
+    final volumeIds = <String, String>{};
+    final volumeOrders = <String, int>{};
+    final rootVolumes = existing.where((node) => node.isVolume).toList()
+      ..sort((a, b) => a.siblingOrder.compareTo(b.siblingOrder));
+    for (final volume in rootVolumes) {
+      final title = (volume.title ?? '').trim();
+      if (title.isEmpty) continue;
+      volumeIds.putIfAbsent(title, () => volume.id);
+    }
+    var rootOrder = await _database.chapterDao.nextSiblingOrderAtRoot();
+
+    final ordered = [...chapters]
+      ..sort((a, b) => a.num.compareTo(b.num));
+
+    for (final chapter in ordered) {
+      if (existingNums.contains(chapter.num)) continue;
+
+      String? parentId;
+      final volumeTitle = chapter.volume.trim();
+      if (volumeTitle.isNotEmpty) {
+        parentId = volumeIds[volumeTitle];
+        if (parentId == null) {
+          final volumeId = await insertWithShortEntityId(
+            type: ShortEntityIdType.volume,
+            tableName: 'chapter_nodes',
+            idExists: (id) => _idExists('chapter_nodes', id),
+            reservedIds: reservedIds,
+            buildId: _buildEntityId,
+            insert: (id) => _database.chapterDao.insert(
+              ChaptersCompanion.insert(
+                id: id,
+                type: nodeTypeVolume,
+                parentId: const Value(null),
+                siblingOrder: rootOrder,
+                title: Value(volumeTitle),
+                outline: const Value(''),
+                content: const Value(''),
+                wordCount: const Value(0),
+                createdAt: Value(now),
+                updatedAt: Value(now),
+              ),
+            ),
+          );
+          rootOrder += 1;
+          volumeIds[volumeTitle] = volumeId;
+          volumeOrders[volumeId] = 0;
+          parentId = volumeId;
+        }
+      }
+
+      final int siblingOrder;
+      if (parentId == null) {
+        siblingOrder = rootOrder;
+        rootOrder += 1;
+      } else {
+        final next = (volumeOrders[parentId] ?? 0) + 1;
+        volumeOrders[parentId] = next;
+        siblingOrder = next;
+      }
+
+      final title = chapter.title.trim();
+      final summary = chapter.summary.trim();
+      final id = await insertWithShortEntityId(
+        type: ShortEntityIdType.chapter,
+        tableName: 'chapter_nodes',
+        idExists: (id) => _idExists('chapter_nodes', id),
+        reservedIds: reservedIds,
+        buildId: _buildEntityId,
+        insert: (id) => _database.chapterDao.insert(
+          ChaptersCompanion.insert(
+            id: id,
+            type: nodeTypeChapter,
+            parentId: Value(parentId),
+            siblingOrder: siblingOrder,
+            title: Value(title.isEmpty ? null : title),
+            outline: Value(summary),
+            content: const Value(''),
+            wordCount: const Value(0),
+            createdAt: Value(now),
+            updatedAt: Value(now),
+          ),
+        ),
+      );
+      created.add(id);
+    }
+
+    if (created.isNotEmpty) {
+      await _syncNovelWordCount();
+    }
+    return created;
   }
 
   Future<void> moveToVolume(String chapterId, String volumeId) {
