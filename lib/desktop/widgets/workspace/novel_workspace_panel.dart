@@ -571,9 +571,7 @@ class NovelWorkspacePanel extends ConsumerWidget {
                               // 保持可点：服务未就绪时在处理器内 toast 提示，
                               // 避免 disabled 状态下点击完全无反馈。
                               onPressed: () {
-                                unawaited(
-                                  _runAiBatchGeneration(context, ref),
-                                );
+                                unawaited(_runAiBatchGeneration(context, ref));
                               },
                             ),
                             const SizedBox(width: RevericSpacing.md),
@@ -600,8 +598,7 @@ class NovelWorkspacePanel extends ConsumerWidget {
                               context,
                               isSaving: isSavingEntry,
                               onSave: switch (selection.section) {
-                                NovelWorkspaceSection.chapters =>
-                                  onSaveChapter,
+                                NovelWorkspaceSection.chapters => onSaveChapter,
                                 NovelWorkspaceSection.canvas =>
                                   () => _saveCanvas(context, ref),
                                 _ => onSaveEntry,
@@ -1023,9 +1020,11 @@ class NovelWorkspacePanel extends ConsumerWidget {
     }
     // 上一章没沉淀就往下写，是"接不上"最常见的成因：上一章的角色状态和新伏笔
     // 从未进过设定库，这一章的上下文里自然读不到。这里只拦一次，作者仍可强写。
+    // 判「上一章有没有正文」只能看 wordCount：章节树不带 content，读
+    // previous.content 这里恒为空串，闸门等于从来没生效过。
     final previous = _previousBodyChapter(chapter);
     if (previous != null &&
-        previous.content.trim().isNotEmpty &&
+        previous.wordCount > 0 &&
         (normalizeChapterStat(previous.stat) == chapterStatDraft ||
             normalizeChapterStat(previous.stat) == chapterStatWriting)) {
       final proceed = await showConfirmDialog(
@@ -1116,6 +1115,8 @@ class NovelWorkspacePanel extends ConsumerWidget {
   }
 
   /// 本章之前、最近一个有正文的普通章节（跳过卷）。
+  ///
+  /// 「有正文」判 wordCount：树查询不带 content（重字段），看 content 会恒为空。
   Chapter? _previousBodyChapter(Chapter target) {
     final bodies =
         chapters
@@ -1124,7 +1125,7 @@ class NovelWorkspacePanel extends ConsumerWidget {
           ..sort((a, b) => a.siblingOrder.compareTo(b.siblingOrder));
     Chapter? latest;
     for (final item in bodies) {
-      if (item.content.trim().isEmpty) continue;
+      if (item.wordCount <= 0) continue;
       if (item.siblingOrder < target.siblingOrder) latest = item;
     }
     return latest;
@@ -1840,9 +1841,7 @@ class NovelWorkspacePanel extends ConsumerWidget {
         _showAiBatchToast(context, context.t(LocaleKeys.aiBatchNoAiService));
         return;
       }
-      if (outlineEntries.every(
-        (outline) => outline.content.trim().isEmpty,
-      )) {
+      if (outlineEntries.every((outline) => outline.content.trim().isEmpty)) {
         _showAiBatchToast(
           context,
           context.t(LocaleKeys.workspaceOutlineSplitNoContent),
@@ -1930,9 +1929,16 @@ class NovelWorkspacePanel extends ConsumerWidget {
 
       // 建完章立刻把章纲写足：拆章只给一句话 synopsis，章纲必须在这一步成形，
       // 否则又会攒出一批"只有一句话"的章纲，后面还得单独补。
+      // 范围只能是本次新建的章：按全书筛会把以前遗留的缺纲章一起重跑
+      // （动辄上百章、每章数分钟），还会覆盖作者已经改过的旧章纲。
       if (!choice.planOutlines) return;
+      final createdIds = created.toSet();
+      if (createdIds.isEmpty) return;
       final latestTree = await ref.read(chapterTreeProvider(path).future);
-      final pendingCount = latestTree.where(needsOutlineFormation).length;
+      final pendingCount = latestTree
+          .where((node) => createdIds.contains(node.id))
+          .where(needsOutlineFormation)
+          .length;
       if (pendingCount == 0) return;
       final styleSample = await ref.read(novelStyleProvider(novel.id).future);
       final styleProfile = await ref.read(
@@ -1956,6 +1962,7 @@ class NovelWorkspacePanel extends ConsumerWidget {
             goal: goal,
             styleSample: styleSample,
             styleProfile: styleProfile,
+            chapterIds: createdIds,
             onProgress: onProgress,
             cancellation: cancellation,
           );
@@ -2676,7 +2683,9 @@ class NovelWorkspacePanel extends ConsumerWidget {
       }
       if (section == NovelWorkspaceSection.chapters) {
         final pending = chapters.where(needsOutlineFormation).length;
-        _log.info('[AiBatch] chapters total=${chapters.length} pending=$pending');
+        _log.info(
+          '[AiBatch] chapters total=${chapters.length} pending=$pending',
+        );
         if (pending == 0) {
           _showAiBatchToast(
             context,
@@ -2699,18 +2708,18 @@ class NovelWorkspacePanel extends ConsumerWidget {
         return;
       }
       final outcome = await showAiBatchProgressDialog(
-      context,
-      title: context.t(labelKey),
-      run: (onProgress, cancellation) => _executeAiBatchGeneration(
-        section: section,
-        contentService: contentService,
-        aiClient: aiClient,
-        onProgress: onProgress,
-        cancellation: cancellation,
-        goal: goal,
-        styleSample: styleSample,
-        styleProfile: styleProfile,
-      ),
+        context,
+        title: context.t(labelKey),
+        run: (onProgress, cancellation) => _executeAiBatchGeneration(
+          section: section,
+          contentService: contentService,
+          aiClient: aiClient,
+          onProgress: onProgress,
+          cancellation: cancellation,
+          goal: goal,
+          styleSample: styleSample,
+          styleProfile: styleProfile,
+        ),
       );
       if (!context.mounted) {
         _log.warning('[AiBatch] context unmounted after batch finished');

@@ -78,33 +78,82 @@ void main() {
     test('够长但六项不齐是 incomplete', () {
       final long = '宋慈在升平书坊街被扣下夜审。' * 12;
       expect(chapterOutlineCharCount(long) >= chapterOutlineMinChars, isTrue);
-      expect(chapterOutlineStateOf(_chapter(long)), ChapterOutlineState.incomplete);
+      expect(
+        chapterOutlineStateOf(_chapter(long)),
+        ChapterOutlineState.incomplete,
+      );
     });
 
     test('字数与六项都过才是 ready', () {
-      expect(chapterOutlineCharCount(_readyOutline) >= chapterOutlineReadyChars, isTrue);
-      expect(chapterOutlineStateOf(_chapter(_readyOutline)), ChapterOutlineState.ready);
+      expect(
+        chapterOutlineCharCount(_readyOutline) >= chapterOutlineReadyChars,
+        isTrue,
+      );
+      expect(
+        chapterOutlineStateOf(_chapter(_readyOutline)),
+        ChapterOutlineState.ready,
+      );
     });
 
     test('六项齐全但不足 150 字仍然是 incomplete', () {
-      const short = '本章目的：设局让宋慈自己走进牢房。出场人物：宋慈、老张、狱卒。'
+      const short =
+          '本章目的：设局让宋慈自己走进牢房。出场人物：宋慈、老张、狱卒。'
           '冲突与阻力：狱规不许翻旧卷，老张怕丢差事。关键转折：他看出墨色新旧不一。'
           '章末钩子：牢门外递进一枚旧印。信息不对称：读者知道递印的人在衙内。';
       expect(chapterOutlineCharCount(short) >= chapterOutlineMinChars, isTrue);
       expect(chapterOutlineCharCount(short) < chapterOutlineReadyChars, isTrue);
       expect(chapterOutlineSectionHits(short), 6);
-      expect(chapterOutlineStateOf(_chapter(short)), ChapterOutlineState.incomplete);
+      expect(
+        chapterOutlineStateOf(_chapter(short)),
+        ChapterOutlineState.incomplete,
+      );
     });
 
     test('番外按简版口径：60 字三项即可', () {
-      const extra = '本章目的：交代老张当年为何沉默，让读者明白他不是贪生怕死。'
+      const extra =
+          '本章目的：交代老张当年为何沉默，让读者明白他不是贪生怕死。'
           '冲突：衙门里没人敢为死囚作证，他自己也被人拿住了把柄。'
           '钩子：他在卷宗背面留下一个姓氏，等宋慈自己找上来。';
-      expect(chapterOutlineCharCount(extra) >= chapterOutlineExtraReadyChars, isTrue);
+      expect(
+        chapterOutlineCharCount(extra) >= chapterOutlineExtraReadyChars,
+        isTrue,
+      );
       expect(
         chapterOutlineStateOf(_chapter(extra, type: nodeTypeExtra)),
         ChapterOutlineState.ready,
       );
+    });
+  });
+
+  group('outlineTextIsReady（还没入库的文本先判一次）', () {
+    test('字数与六项都过的文本算 ready', () {
+      expect(outlineTextIsReady(_readyOutline), isTrue);
+    });
+
+    test('六项齐但不足 150 字不算 ready', () {
+      const short =
+          '本章目的：设局让宋慈自己走进牢房。出场人物：宋慈、老张、狱卒。'
+          '冲突与阻力：狱规不许翻旧卷，老张怕丢差事。关键转折：他看出墨色新旧不一。'
+          '章末钩子：牢门外递进一枚旧印。信息不对称：读者知道递印的人在衙内。';
+      expect(outlineTextIsReady(short), isFalse);
+    });
+
+    test('够长但项不齐不算 ready', () {
+      expect(outlineTextIsReady('宋慈在升平书坊街被扣下夜审。' * 12), isFalse);
+    });
+
+    test('番外按三项 60 字口径判', () {
+      const extra =
+          '本章目的：交代老张当年为何沉默，让读者明白他不是贪生怕死。'
+          '冲突：衙门里没人敢为死囚作证，他自己也被人拿住了把柄。'
+          '钩子：他在卷宗背面留下一个姓氏，等宋慈自己找上来。';
+      expect(outlineTextIsReady(extra, isExtra: true), isTrue);
+      expect(outlineTextIsReady(extra), isFalse);
+    });
+
+    test('空文本不算 ready', () {
+      expect(outlineTextIsReady(''), isFalse);
+      expect(outlineTextIsReady('  \n '), isFalse);
     });
   });
 

@@ -155,6 +155,39 @@ void main() {
       },
     );
 
+    test(
+      'tree carries outline so gates can judge without a content lookup',
+      () async {
+        const outline =
+            '本章目的：让宋慈确认夜审不是巧合，而是有人借印设局。\n'
+            '出场人物：宋慈、衙役老张、狱卒。\n'
+            '冲突与阻力：狱中规矩不允许翻案卷。\n'
+            '关键转折：宋慈看出第一份供词是后补的。\n'
+            '章末钩子：牢门外递进来一枚旧印。\n'
+            '信息不对称：读者知道递印的人在衙内。';
+        await dao.insert(
+          ChaptersCompanion.insert(
+            id: 'ch_outline',
+            type: nodeTypeChapter,
+            siblingOrder: 1,
+            outline: const Value(outline),
+            content: const Value('正文不进树'),
+            wordCount: const Value(1200),
+            createdAt: Value(DateTime.now()),
+            updatedAt: Value(DateTime.now()),
+          ),
+        );
+
+        final treeChapter = (await dao.getTree()).single;
+        // 概览「还有 N 章缺章纲」、骨架板缺纲标记、写章前的章纲闸门都读树上的
+        // outline；树查询曾经漏了这一列，界面于是永远显示缺章纲。
+        expect(treeChapter.outline, outline);
+        expect(treeChapter.wordCount, 1200);
+        // 正文仍不进树，按需单章直查。
+        expect(treeChapter.content, isEmpty);
+      },
+    );
+
     test('watchAll emits after inserting a chapter node', () async {
       final queue = StreamIterator(dao.watchAll());
       addTearDown(queue.cancel);

@@ -71,6 +71,28 @@ int chapterOutlineSectionHits(String text, {bool isExtra = false}) {
   return names.where(text.contains).length;
 }
 
+/// 一段章纲文本是否达到 ready 口径（字数够 + 结构项齐）。
+///
+/// 给「章纲还没写进库」的场景用：批量生成的模型返回要先按这个判一次，
+/// 不合格就别写库、按失败计，否则界面会报成功而这条章纲仍被判未达标。
+bool outlineTextIsReady(String text, {bool isExtra = false}) {
+  final trimmed = text.trim();
+  if (trimmed.isEmpty) return false;
+  final chars = chapterOutlineCharCount(trimmed);
+  if (chars < chapterOutlineMinChars || chars < readyCharsFor(isExtra)) {
+    return false;
+  }
+  return chapterOutlineSectionHits(trimmed, isExtra: isExtra) >=
+      requiredSectionHitsFor(isExtra);
+}
+
+/// 该类型章纲的达标字数下限。
+int readyCharsFor(bool isExtra) =>
+    isExtra ? chapterOutlineExtraReadyChars : chapterOutlineReadyChars;
+
+/// 该类型章纲至少要命中的结构项数：正文六项里过五项，番外三项里过两项。
+int requiredSectionHitsFor(bool isExtra) => isExtra ? 2 : 5;
+
 /// 某一章的章纲状态。
 ///
 /// 判定顺序：空 → 太短 → 项不齐 → 达标。字数与项数两条都过才算 ready，
@@ -81,12 +103,9 @@ ChapterOutlineState chapterOutlineStateOf(Chapter chapter) {
   final chars = chapterOutlineCharCount(text);
   if (chars < chapterOutlineMinChars) return ChapterOutlineState.tooShort;
   final isExtra = chapter.isExtra;
-  final readyChars = isExtra
-      ? chapterOutlineExtraReadyChars
-      : chapterOutlineReadyChars;
-  final requiredHits = isExtra ? 2 : 5;
-  if (chars < readyChars ||
-      chapterOutlineSectionHits(text, isExtra: isExtra) < requiredHits) {
+  if (chars < readyCharsFor(isExtra) ||
+      chapterOutlineSectionHits(text, isExtra: isExtra) <
+          requiredSectionHitsFor(isExtra)) {
     return ChapterOutlineState.incomplete;
   }
   return ChapterOutlineState.ready;

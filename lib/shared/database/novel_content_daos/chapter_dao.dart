@@ -27,8 +27,15 @@ class ChapterDao {
 
   String get _viewQuery => 'SELECT * FROM chapters WHERE 1=1';
 
+  /// 章节树查询：轻量字段 + outline（章纲上限 260 字，可随树一起带）。
+  ///
+  /// outline 必须带：概览的「还有 N 章缺章纲」、骨架板的「缺章纲」标记、
+  /// 写本章的章纲前置闸门都直接读树数据判 [isOutlineReady] 一类的口径，
+  /// 树里没有 outline 时它们永远读到空串，界面就会一直提示缺章纲。
+  /// content / brief / events / comments 这些重字段仍不进树，按需单章直查。
   String get _treeQuery =>
-      'SELECT id, type, parent_id, sibling_order, title, synopsis, word_count, '
+      'SELECT id, type, parent_id, sibling_order, title, synopsis, outline, '
+      'word_count, '
       'stat, tension, emotion, '
       'embedding_sync_status, embedding_synced_at, embedding_sync_model_id, '
       'created_at, updated_at, deleted_at, '
