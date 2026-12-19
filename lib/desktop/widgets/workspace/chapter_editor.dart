@@ -52,7 +52,7 @@ import 'editor_focus_lines_layer.dart';
 import 'chapter_comment_highlight.dart';
 import 'chapter_comment_popover.dart';
 import 'chapter_comment_session.dart';
-import 'chapter_cast_strip.dart';
+import 'chapter_cast_button.dart';
 import 'chapter_outline_window.dart';
 import 'chapter_editor_minimap.dart';
 import '../../../shared/models/chapter_comment.dart';
@@ -438,7 +438,9 @@ class ChapterEditor extends HookConsumerWidget {
                 letterSpacing: editorLetterSpacing,
                 lineHeight: editorLineHeight,
               ),
-              ChapterCastStrip(
+              // 「本章出场」只留一个右对齐的小按钮：章纲里写过谁，点开才看明细。
+              // 一个人名都没对到人物卡时不渲染，写作区不留空条。
+              ChapterCastButton(
                 outlineController: outlineController,
                 contentController: contentController,
                 characters: characterProfiles,
