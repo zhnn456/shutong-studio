@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reveric/desktop/features/editing/export_dialog.dart';
+import 'package:reveric/desktop/features/editing/export_task.dart';
 import 'package:reveric/desktop/features/editing/support.dart';
 import 'package:reveric/shared/components/reveric_button.dart';
 import 'package:reveric/shared/localization/merging_asset_loader.dart';
@@ -57,6 +58,31 @@ class _Renderer implements EditingRenderService {
     bool preview = false,
     EditingWatermarkCorner? watermark,
   }) async => output;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// 渲染被闸门卡住，用来验证「导出中关掉弹窗，任务仍在后台继续」。
+class _GatedRenderer implements EditingRenderService {
+  _GatedRenderer(this.output, this.gate);
+  final EncodedMedia output;
+  final Completer<void> gate;
+  @override
+  Future<EncodedMedia> render(
+    EditingDocument document, {
+    required MediaCancellation cancellation,
+    required EditingProgress progress,
+    String resolution = '720p',
+    String subtitles = EditingSubtitles.burn,
+    bool preview = false,
+    EditingWatermarkCorner? watermark,
+  }) async {
+    progress('verify', 0.25);
+    await gate.future;
+    progress('assemble', 1);
+    return output;
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -104,7 +130,8 @@ void main() {
       ),
     );
   });
-  tearDown(() {
+  tearDown(() async {
+    await EditingExportTask.instance.reset();
     FileSelectorPlatform.instance = original;
     debugDefaultTargetPlatformOverride = null;
     if (directory.existsSync()) {
@@ -268,6 +295,79 @@ void main() {
       await _until(tester, find.widgetWithText(RevericButton, 'Done'));
       expect(target.readAsStringSync(), 'new video');
       expect(srt.readAsStringSync(), EditingRenderService.srt(fixture()));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    },
+    timeout: const Timeout(Duration(seconds: 30)),
+  );
+
+  testWidgets(
+    'closing the dialog during export keeps rendering and resumes at the result',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final gate = Completer<void>();
+      final task = EditingExportTask.instance;
+      // 真实入口是弹窗路由，这里也用路由：关闭才能真的把弹窗收起来。
+      Widget host() => _wrap(
+        const Locale('en'),
+        Builder(
+          builder: (context) => Center(
+            child: RevericButton.secondary(
+              label: 'Open export',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => RevericTheme(
+                    data: RevericThemeData.reveric,
+                    child: Scaffold(
+                      body: Center(
+                        child: EditingExportDialog(
+                          renderer: _GatedRenderer(renderer.output, gate),
+                          document: fixture(),
+                          title: '剪辑成片',
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpWidget(host());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open export'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(RevericButton, 'Export'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(task.running, isTrue);
+      expect(find.text('Cancel export'), findsOneWidget);
+
+      // 导出途中可以关掉弹窗：任务不能停，也不该被判成取消。
+      await tester.tap(find.widgetWithText(RevericButton, 'Send to background'));
+      await tester.pumpAndSettle();
+      expect(find.byType(EditingExportDialog), findsNothing);
+      expect(task.running, isTrue);
+
+      gate.complete();
+      await tester.pump();
+      for (var i = 0; i < 50 && task.running; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
+      expect(task.stage, EditingExportStage.ready);
+      expect(task.output, isNotNull);
+
+      // 重新打开弹窗，应该直接停在结果态，可以直接保存。
+      await tester.tap(find.text('Open export'));
+      await tester.pumpAndSettle();
+      await _until(tester, find.widgetWithText(RevericButton, 'Save'));
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();

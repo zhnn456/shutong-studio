@@ -21,6 +21,7 @@ import 'dart:async';
 import 'settings_navigation_host.dart';
 import 'shared/providers/depth.dart';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' show AppExitResponse;
 
 import 'package:drift/drift.dart' hide Column;
@@ -872,16 +873,15 @@ class _StartupLoadingApp extends StatelessWidget {
   }
 }
 
-/// 启动墨色与宣纸色：启动页不跟随明暗主题，固定书页与墨的对比。
-const _splashInk = Color(0xFF12100E);
-const _splashInkDeep = Color(0xFF0B0A08);
-const _splashPaper = Color(0xFFF4EFE6);
-const _splashPaperWarm = Color(0xFFE8DFCF);
-const _splashInkText = Color(0xFFEDE6D8);
+/// 启动底色与纸白：启动页不跟随明暗主题，固定墨底与纸白的对比。
+const Color _splashInk = Color(0xFF0E0C0A);
+const Color _splashInkGlow = Color(0xFF17150F);
+const Color _splashMark = Color(0xFFEDE6D8);
+const Color _splashSub = Color(0x8CEDE6D8);
 
-/// 启动各阶段（初始化、版本检查、设置、onboarding 状态）都会重新挂载这个占位。
-/// 书页翻起式启动页：左侧宣纸页绕右缘翻起，露出右侧竖排品牌名。
-/// 一次启动只播放一遍翻页动画，后续阶段重挂载直接停在终态，避免反复翻页。
+/// 开场各阶段（初始化、版本检查、设置、onboarding 状态）都会重新挂载这个占位。
+/// 结形开场：墨从中心径向渗出把 logo“洗”出来，一道高光沿结环绕行一周，
+/// 结缩小归位、品牌名承接。一次启动只播一遍，后续阶段重挂载直接停在终态。
 class _LoadingScreen extends StatefulWidget {
   const _LoadingScreen();
 
@@ -891,31 +891,33 @@ class _LoadingScreen extends StatefulWidget {
 
 class _LoadingScreenState extends State<_LoadingScreen>
     with TickerProviderStateMixin {
-  static bool _turnPlayed = false;
+  static bool _introPlayed = false;
 
-  late final AnimationController _turn;
-  late final AnimationController _pulse;
+  /// 入场总时长：渗墨、走光、归位三个动作都压在这一个控制器里。
+  static const Duration _introDuration = Duration(milliseconds: 1850);
+
+  late final AnimationController _intro;
+
+  /// 入场结束后的极轻呼吸，只是让静止画面不死，幅度控制在 1.2%。
+  late final AnimationController _breath;
 
   @override
   void initState() {
     super.initState();
-    _turn = AnimationController(
+    _intro = AnimationController(vsync: this, duration: _introDuration);
+    _breath = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1150),
-    );
-    _pulse = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1500),
+      duration: const Duration(milliseconds: 2400),
     )..repeat();
-    if (_turnPlayed) {
-      _turn.value = 1;
+    if (_introPlayed) {
+      _intro.value = 1;
     } else {
       unawaited(_playWhenVisible());
     }
   }
 
   /// 窗口在初始化完成前是不可见的，动画若此时开演，用户只会看到终态。
-  /// 因此先等窗口真正显示出来，再开演翻页。
+  /// 因此先等窗口真正显示出来，再开演。
   Future<void> _playWhenVisible() async {
     final desktop = Platform.isWindows || Platform.isMacOS || Platform.isLinux;
     if (desktop) {
@@ -930,300 +932,223 @@ class _LoadingScreenState extends State<_LoadingScreen>
       await Future<void>.delayed(const Duration(milliseconds: 60));
     }
     if (!mounted) return;
-    await _turn.forward();
-    _turnPlayed = true;
+    await _intro.forward();
+    _introPlayed = true;
   }
 
   @override
   void dispose() {
-    _turn.dispose();
-    _pulse.dispose();
+    _intro.dispose();
+    _breath.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final rotate = CurvedAnimation(
-      parent: _turn,
-      curve: const Interval(0, 0.62, curve: Curves.easeInOutCubic),
-    );
-    final paperFade = CurvedAnimation(
-      parent: _turn,
-      curve: const Interval(0.46, 0.86, curve: Curves.easeIn),
-    );
-    final textIn = CurvedAnimation(
-      parent: _turn,
-      curve: const Interval(0.26, 0.86, curve: Curves.easeOutCubic),
-    );
-
+    // 系统开启「减少动态效果」时直接给终态，不做遮罩与走光。
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return Scaffold(
       backgroundColor: _splashInk,
-      body: AnimatedBuilder(
-        animation: _turn,
-        builder: (context, _) {
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              // 墨底：左上略亮，右下最深，模拟纸页投下阴影前的空间感。
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [_splashInk, _splashInkDeep],
-                  ),
-                ),
-              ),
-              // 书页翻起后，左侧留下极淡的品牌结形水印，避免大片纯黑太过空旷。
-              Align(
-                alignment: const Alignment(-0.42, 0.02),
-                child: Opacity(
-                  opacity: 0.08 * textIn.value,
-                  child: Image.asset(
-                    'assets/logo/shutong_mark_flat_1024.png',
-                    width: 380,
-                    height: 380,
-                    color: _splashInkText,
-                    colorBlendMode: BlendMode.srcIn,
-                    filterQuality: FilterQuality.high,
-                  ),
-                ),
-              ),
-              // 竖排品牌名 + 加载指示（纸页翻起之后才出现），落在纸页脊线附近。
-              Align(
-                alignment: const Alignment(0.24, 0),
-                child: Opacity(
-                  opacity: textIn.value,
-                  child: Transform.translate(
-                    offset: Offset(0, 16 * (1 - textIn.value)),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const _VerticalBrandName(),
-                        const SizedBox(height: 46),
-                        _SplashProgress(pulse: _pulse),
-                        const SizedBox(height: 14),
-                        const Text(
-                          '正在打开书页…',
-                          style: TextStyle(
-                            color: Color(0x8CEDE6D8),
-                            fontSize: 11,
-                            letterSpacing: 3,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              // 宣纸页：绕右缘翻起，翻到接近侧立后淡出。
-              if (paperFade.value < 1)
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: Opacity(
-                      opacity: 1 - paperFade.value,
-                      child: FractionallySizedBox(
-                        widthFactor: 0.68,
-                        alignment: Alignment.centerLeft,
-                        child: Transform(
-                          alignment: Alignment.centerRight,
-                          // 正角度＝纸页朝远离观察者的方向翻起；配合轻微透视，
-                          // 投影宽度按 cos 收缩，像一张纸从左边被掀起。
-                          transform: Matrix4.identity()
-                            ..setEntry(3, 2, 0.0006)
-                            ..rotateY(1.45 * rotate.value),
-                          child: const _PaperSheet(),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-}
-
-/// 竖排品牌名：书童AI工作台，暖白宋体感，字距舒展。
-class _VerticalBrandName extends StatelessWidget {
-  const _VerticalBrandName();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text('书', style: _brandCharStyle),
-        Text('童', style: _brandCharStyle),
-        SizedBox(height: 10),
-        Text('A', style: _brandCharStyle),
-        Text('I', style: _brandCharStyle),
-        SizedBox(height: 10),
-        Text('工', style: _brandCharStyle),
-        Text('作', style: _brandCharStyle),
-        Text('台', style: _brandCharStyle),
-      ],
-    );
-  }
-}
-
-const _brandCharStyle = TextStyle(
-  color: _splashInkText,
-  fontSize: 27,
-  height: 1.28,
-  fontWeight: FontWeight.w300,
-  letterSpacing: 0,
-);
-
-/// 宣纸页：纸色渐变 + 极淡墨痕，右缘带卷起高光与投影。
-class _PaperSheet extends StatelessWidget {
-  const _PaperSheet();
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [_splashPaper, _splashPaperWarm],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.55),
-            blurRadius: 42,
-            spreadRadius: -6,
-            offset: const Offset(18, 0),
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment(0, -0.08),
+            radius: 0.95,
+            colors: [_splashInkGlow, _splashInk],
           ),
-        ],
+        ),
+        child: reduceMotion
+            ? const _SplashComposition(
+                bleed: 1,
+                sweep: 0,
+                word: 1,
+                sub: 1,
+                settle: 1,
+                breath: 0,
+              )
+            : AnimatedBuilder(
+                animation: Listenable.merge([_intro, _breath]),
+                builder: (context, _) {
+                  final ms = _intro.value * _introDuration.inMilliseconds;
+                  final bleed = _interval(ms, 0, 900, Curves.easeOutCubic);
+                  final sweep = _interval(ms, 900, 1400);
+                  final settle = _interval(ms, 1400, 1850, Curves.easeOutCubic);
+                  final word = _interval(ms, 1450, 1830, Curves.easeOutCubic);
+                  final sub = _interval(ms, 1560, 1850, Curves.easeOutCubic);
+                  final breath = settle >= 1
+                      ? (1 - math.cos(_breath.value * math.pi * 2)) / 2
+                      : 0.0;
+                  return _SplashComposition(
+                    bleed: bleed,
+                    sweep: sweep,
+                    word: word,
+                    sub: sub,
+                    settle: settle,
+                    breath: breath,
+                  );
+                },
+              ),
       ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          const CustomPaint(painter: _PaperInkPainter()),
-          // 右缘卷起高光
-          Align(
-            alignment: Alignment.centerRight,
-            child: Container(
-              width: 26,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Colors.black.withValues(alpha: 0),
-                    Colors.black.withValues(alpha: 0.10),
-                    Colors.white.withValues(alpha: 0.35),
-                  ],
+    );
+  }
+}
+
+/// 开屏构图：结形 + 品牌名 + 副标。所有数值都是 0—1 的进度，由外层驱动。
+class _SplashComposition extends StatelessWidget {
+  const _SplashComposition({
+    required this.bleed,
+    required this.sweep,
+    required this.word,
+    required this.sub,
+    required this.settle,
+    required this.breath,
+  });
+
+  /// 墨渗进度：同时控制结形的显影遮罩与整体透明度。
+  final double bleed;
+
+  /// 走光进度：0—1 对应高光绕结环一周；两端不画。
+  final double sweep;
+  final double word;
+  final double sub;
+
+  /// 归位进度：整组上移并让结形略微收小。
+  final double settle;
+  final double breath;
+
+  @override
+  Widget build(BuildContext context) {
+    // 字距随出现收紧，同时用 translate(-spacing/2) 抵掉字距在居中文本右侧
+    // 多出来的那半个字距，否则整行会看起来偏右。
+    final wordSpacing = 16 - 6 * word;
+    final subSpacing = 6 - 0.5 * sub;
+    final markScale = (1 - 0.14 * settle) * (1 + 0.012 * breath);
+
+    return Center(
+      child: Transform.translate(
+        offset: Offset(0, -60 * settle),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 250,
+              height: 250,
+              child: Opacity(
+                opacity: _clamp01(bleed),
+                child: Transform.scale(
+                  scale: markScale.toDouble(),
+                  child: _KnotMark(bleed: bleed, sweep: sweep),
                 ),
               ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 纸页上的极淡墨痕：山形两笔、右上两笔斜扫，只作纹理不可读。
-class _PaperInkPainter extends CustomPainter {
-  const _PaperInkPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final ink = Paint()
-      ..color = const Color(0xFF2A2622).withValues(alpha: 0.07)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.2
-      ..strokeCap = StrokeCap.round;
-
-    final w = size.width;
-    final h = size.height;
-
-    // 远山：两笔起伏的长弧
-    final ridge = Path()
-      ..moveTo(w * 0.06, h * 0.72)
-      ..quadraticBezierTo(w * 0.22, h * 0.60, w * 0.36, h * 0.70)
-      ..quadraticBezierTo(w * 0.50, h * 0.79, w * 0.62, h * 0.71);
-    canvas.drawPath(ridge, ink);
-
-    final ridge2 = Path()
-      ..moveTo(w * 0.04, h * 0.80)
-      ..quadraticBezierTo(w * 0.24, h * 0.70, w * 0.44, h * 0.80)
-      ..quadraticBezierTo(w * 0.56, h * 0.86, w * 0.64, h * 0.81);
-    canvas.drawPath(
-      ridge2,
-      Paint()
-        ..color = const Color(0xFF2A2622).withValues(alpha: 0.045)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.4
-        ..strokeCap = StrokeCap.round,
-    );
-
-    // 右上两笔斜扫，像未干的墨迹
-    final sweep = Path()
-      ..moveTo(w * 0.58, h * 0.10)
-      ..quadraticBezierTo(w * 0.70, h * 0.18, w * 0.78, h * 0.14);
-    canvas.drawPath(sweep, ink);
-    final sweep2 = Path()
-      ..moveTo(w * 0.60, h * 0.18)
-      ..quadraticBezierTo(w * 0.68, h * 0.24, w * 0.74, h * 0.22);
-    canvas.drawPath(
-      sweep2,
-      Paint()
-        ..color = const Color(0xFF2A2622).withValues(alpha: 0.04)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6
-        ..strokeCap = StrokeCap.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-/// 启动指示：一条 96px 的细轨道，光点来回移动。
-class _SplashProgress extends StatelessWidget {
-  const _SplashProgress({required this.pulse});
-
-  final Animation<double> pulse;
-
-  @override
-  Widget build(BuildContext context) {
-    const trackWidth = 96.0;
-    const dotWidth = 22.0;
-    return SizedBox(
-      width: trackWidth,
-      height: 2,
-      child: AnimatedBuilder(
-        animation: pulse,
-        builder: (context, _) {
-          // 0→1 往返，2t-1 的绝对值让光点在轨道里来回走。
-          final t = pulse.value;
-          final eased = t < 0.5 ? t * 2 : (1 - t) * 2;
-          return Stack(
-            children: [
-              Positioned.fill(
-                child: ColoredBox(
-                  color: _splashInkText.withValues(alpha: 0.10),
-                ),
-              ),
-              Positioned(
-                left: (trackWidth - dotWidth) * eased,
-                top: 0,
-                bottom: 0,
-                width: dotWidth,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: _splashInkText.withValues(alpha: 0.55),
-                    borderRadius: BorderRadius.circular(1),
+            const SizedBox(height: 44),
+            Opacity(
+              opacity: _clamp01(word),
+              child: Transform.translate(
+                offset: Offset(-wordSpacing / 2, 14 * (1 - word)),
+                child: Text(
+                  '书童AI工作台',
+                  style: TextStyle(
+                    color: _splashMark,
+                    fontSize: 30,
+                    fontWeight: FontWeight.w300,
+                    letterSpacing: wordSpacing,
+                    height: 1.2,
                   ),
                 ),
               ),
-            ],
-          );
-        },
+            ),
+            const SizedBox(height: 14),
+            Opacity(
+              opacity: _clamp01(sub),
+              child: Transform.translate(
+                offset: Offset(-subSpacing / 2, 0),
+                child: Text(
+                  '写作 · 剧本 · 短剧',
+                  style: TextStyle(
+                    color: _splashSub,
+                    fontSize: 12.5,
+                    letterSpacing: subSpacing,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
+
+/// 结形 logo：径向遮罩显影 + 一道锥形高光绕环扫过（只在结形内部可见）。
+class _KnotMark extends StatelessWidget {
+  const _KnotMark({required this.bleed, required this.sweep});
+
+  final double bleed;
+  final double sweep;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget child = Image.asset(
+      'assets/logo/shutong_mark_flat_1024.png',
+      width: 250,
+      height: 250,
+      color: _splashMark,
+      colorBlendMode: BlendMode.srcIn,
+      filterQuality: FilterQuality.high,
+    );
+
+    if (sweep > 0 && sweep < 1) {
+      child = ShaderMask(
+        // srcATop：只作用在结形不透明处。结形本身是浅色，白色高光在它上面看不出来，
+        // 所以用一条压暗的光带——观感是光绕着凸起的环走了一圈，对比度够。
+        blendMode: BlendMode.srcATop,
+        shaderCallback: (rect) => SweepGradient(
+          startAngle: 0,
+          endAngle: math.pi * 2,
+          colors: const [
+            Color(0x00000000),
+            Color(0x00000000),
+            Color(0x3D000000),
+            Color(0x00000000),
+          ],
+          stops: const [0, 0.62, 0.84, 1],
+          transform: GradientRotation(-math.pi / 2 + math.pi * 2 * sweep),
+        ).createShader(rect),
+        child: child,
+      );
+    }
+
+    final p = _clamp01(bleed);
+    if (p < 1) {
+      child = ShaderMask(
+        // dstIn：只保留遮罩范围内的像素，边缘留 0.16 的软过渡，避免露出硬圆边。
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (rect) => RadialGradient(
+          colors: const [Colors.white, Colors.white, Colors.transparent],
+          stops: [_clamp01(p - 0.16), p, _clamp01(p + 0.004)],
+        ).createShader(rect),
+        child: child,
+      );
+    }
+
+    return child;
+  }
+}
+
+double _interval(
+  double t,
+  double begin,
+  double end, [
+  Curve curve = Curves.linear,
+]) {
+  if (end <= begin) {
+    return t >= end ? 1 : 0;
+  }
+  final x = _clamp01((t - begin) / (end - begin));
+  return curve.transform(x);
+}
+
+/// `num.clamp` 返回 `num`，这里统一收成 `double`，供曲线与渐变参数直接使用。
+double _clamp01(double value) => value < 0 ? 0 : (value > 1 ? 1 : value);

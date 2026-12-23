@@ -40,6 +40,7 @@ import '../screenplay/chrome.dart';
 import 'assets.dart';
 import 'controller.dart';
 import 'export_dialog.dart';
+import 'export_task.dart';
 import 'host.dart';
 import 'inspector.dart';
 import 'preview.dart';
@@ -556,6 +557,8 @@ class _EditingWorkspace extends HookWidget {
                       },
                     ),
             ),
+            if (!host.readOnly)
+              _ExportBar(onOpen: () => editingRun(context, export)),
           ],
         ),
       ),
@@ -705,6 +708,118 @@ class _Banner extends StatelessWidget {
               ),
         ],
       ),
+    );
+  }
+}
+
+/// 导出进行时固定在剪辑页底部的进度条：弹窗关掉也能看到进度、取消或回到结果。
+class _ExportBar extends StatelessWidget {
+  const _ExportBar({required this.onOpen});
+
+  /// 重新打开导出弹窗（进行中=看进度，完成=保存，失败=看原因）。
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final task = EditingExportTask.instance;
+    return ListenableBuilder(
+      listenable: task,
+      builder: (context, _) {
+        if (task.stage == EditingExportStage.idle) {
+          return const SizedBox.shrink();
+        }
+        final colors = RevericTheme.colorsOf(context);
+        final typo = RevericTheme.typographyOf(context);
+        final running = task.running;
+        final failed = task.stage == EditingExportStage.failed;
+        final label = context.t(
+          running
+              ? LocaleKeys.editingExportRunning
+              : failed
+              ? LocaleKeys.editingExportFailedShort
+              : LocaleKeys.editingExportDoneSave,
+        );
+        return Container(
+          decoration: BoxDecoration(
+            color: colors.surfaceContainer,
+            border: Border(top: BorderSide(color: colors.border)),
+          ),
+          padding: const EdgeInsets.symmetric(
+            horizontal: RevericSpacing.md,
+            vertical: RevericSpacing.sm,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: onOpen,
+                  borderRadius: BorderRadius.circular(RevericRadius.medium),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: RevericSpacing.xs,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            RevericIcon(
+                              running
+                                  ? RevericIcons.circle_notch
+                                  : failed
+                                  ? RevericIcons.warning_circle
+                                  : RevericIcons.check_circle,
+                              size: 13,
+                              color: failed ? colors.warningText : colors.accent,
+                            ),
+                            const SizedBox(width: RevericSpacing.xs),
+                            Expanded(
+                              child: Text(
+                                label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: typo.uiSmall.copyWith(
+                                  color: colors.textPrimary,
+                                ),
+                              ),
+                            ),
+                            if (running)
+                              Text(
+                                '${(task.progress * 100).floor()}%',
+                                style: typo.mono.copyWith(
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                          ],
+                        ),
+                        if (running) ...[
+                          const SizedBox(height: RevericSpacing.xs),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(2),
+                            child: LinearProgressIndicator(
+                              value: task.progress,
+                              minHeight: 3,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              if (running) ...[
+                const SizedBox(width: RevericSpacing.sm),
+                RevericButton.text(
+                  label: context.t(LocaleKeys.editingExportBarCancel),
+                  size: RevericButtonSize.compact,
+                  onPressed: () => task.cancel(),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
     );
   }
 }

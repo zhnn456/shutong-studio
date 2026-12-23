@@ -2096,6 +2096,14 @@ abstract final class LocaleKeys {
   static const editingExportByTimeline = 'screenplay.editing.exportByTimeline';
   static const editingExporting = 'screenplay.editing.exporting';
   static const editingCancelExport = 'screenplay.editing.cancelExport';
+  static const editingExportBackground = 'screenplay.editing.exportBackground';
+  static const editingExportBackgroundHint =
+      'screenplay.editing.exportBackgroundHint';
+  static const editingExportRunning = 'screenplay.editing.exportRunning';
+  static const editingExportDoneSave = 'screenplay.editing.exportDoneSave';
+  static const editingExportFailedShort =
+      'screenplay.editing.exportFailedShort';
+  static const editingExportBarCancel = 'screenplay.editing.exportBarCancel';
   static const editingImportAdopted = 'screenplay.editing.importAdopted';
   static const editingImported = 'screenplay.editing.imported';
   static const editingImportedSkipped = 'screenplay.editing.importedSkipped';

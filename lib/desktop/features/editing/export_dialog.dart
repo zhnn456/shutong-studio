@@ -30,11 +30,11 @@ import '../../../shared/models/production/media.dart';
 import '../../../shared/models/production/settings.dart';
 import '../../../shared/services/editing/service.dart';
 import '../../../shared/services/editing/render_service.dart';
-import '../../../shared/services/production/ffmpeg_runner.dart';
 import '../../../shared/services/production/media_service.dart';
 import '../../../shared/theme/theme.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import 'support.dart';
+import 'export_task.dart';
 
 final _log = AppLogger.forModule('EditingExport');
 
@@ -60,10 +60,12 @@ class EditingExportDialog extends HookWidget {
   Widget build(BuildContext context) {
     final colors = RevericTheme.colorsOf(context);
     final typo = RevericTheme.typographyOf(context);
-    final token = useRef(MediaCancellation());
+    // 导出任务放在全局单例里：弹窗只是视图，关掉弹窗不会中断渲染。
+    final task = EditingExportTask.instance;
+    useListenable(task);
     final phase = useState(_Phase.form);
-    final res = useState(ProductionSettings.defaultResolution);
-    final subtitles = useState(EditingSubtitles.burn);
+    final res = useState(task.resolution);
+    final subtitles = useState(task.subtitles);
     final watermark = useState<EditingWatermarkCorner?>(null);
     final name = useTextEditingController(
       text: title.replaceAll(RegExp(r'[\\/:*?"<>|]'), ' ').trim(),
@@ -80,51 +82,32 @@ class EditingExportDialog extends HookWidget {
         .where((c) => document.track(c.trackId).role == EditingRole.subtitle)
         .length;
 
-    Future<void> render() async {
-      failed.value = null;
-      progress.value = 0;
-      stage.value = 'verify';
-      token.value = MediaCancellation();
-      phase.value = _Phase.running;
-      try {
-        final result = await renderer.render(
-          document,
-          cancellation: token.value,
-          resolution: res.value,
-          subtitles: subtitles.value,
-          watermark: watermark.value,
-          progress: (step, value) {
-            if (context.mounted) {
-              stage.value = step;
-              progress.value = value;
-            }
-          },
-        );
-        if (!context.mounted) {
-          await result.dispose();
-          return;
-        }
-        await output.value?.dispose();
-        output.value = result;
-        phase.value = _Phase.ready;
-      } catch (error, stack) {
-        _log.error('failed', error: error, stackTrace: stack);
-        if (context.mounted) {
-          failed.value = error;
-          phase.value = _Phase.ready;
-        }
-      }
-    }
-
+    // 任务状态是唯一事实来源：弹窗关掉再打开，能看到同一份进度和结果。
     useEffect(() {
-      return () {
-        unawaited(() async {
-          await token.value.cancel();
-          await operation.value;
-          await output.value?.dispose();
-        }());
-      };
-    }, const []);
+      progress.value = task.progress;
+      stage.value = task.step;
+      failed.value = task.error;
+      output.value = task.output;
+      switch (task.stage) {
+        case EditingExportStage.idle:
+          break;
+        case EditingExportStage.running:
+          phase.value = _Phase.running;
+        case EditingExportStage.ready:
+        case EditingExportStage.failed:
+          phase.value = _Phase.ready;
+      }
+      return null;
+    }, [task.stage, task.progress, task.step, task.error, task.output]);
+
+    Future<void> render() => task.start(
+      renderer: renderer,
+      document: document,
+      resolution: res.value,
+      subtitles: subtitles.value,
+      watermark: watermark.value,
+      title: title,
+    );
 
     Future<void> save() async {
       saving.value = true;
@@ -195,10 +178,26 @@ class EditingExportDialog extends HookWidget {
     void start() {
       operation.value = () async {
         await render();
+        // 结果以任务为准：重建可能还没跑，不能只看 output.value。
+        output.value = task.output;
         if (context.mounted && output.value != null && onExportNode != null) {
           await save();
         }
       }();
+    }
+
+    /// 关闭弹窗；`resetTask` 表示顺手清掉临时产物（导出收进后台时不能清）。
+    Future<void> close({bool resetTask = true}) async {
+      if (resetTask) {
+        await task.reset();
+      }
+      if (!context.mounted) {
+        return;
+      }
+      final navigator = Navigator.of(context);
+      if (navigator.canPop()) {
+        navigator.pop();
+      }
     }
 
     String? failure() {
@@ -469,6 +468,11 @@ class EditingExportDialog extends HookWidget {
           context.t(LocaleKeys.editingExportLocal),
           style: typo.uiSmall.copyWith(color: colors.textMuted),
         ),
+        const SizedBox(height: RevericSpacing.xs),
+        Text(
+          context.t(LocaleKeys.editingExportBackgroundHint),
+          style: typo.uiSmall.copyWith(color: colors.textMuted),
+        ),
       ],
       _Phase.ready => [
         if (failure() case final message?)
@@ -538,7 +542,8 @@ class EditingExportDialog extends HookWidget {
 
     final running = phase.value == _Phase.running;
     return PopScope(
-      canPop: !running && !saving.value,
+      // 导出中允许关闭：关闭等于收进后台，渲染继续，底部进度条接棒。
+      canPop: !saving.value,
       child: RevericDialog.panel(
         width: 560,
         title: Row(
@@ -574,10 +579,12 @@ class EditingExportDialog extends HookWidget {
             const SizedBox(width: RevericSpacing.sm),
             RevericIconButton(
               icon: RevericIcons.close,
-              tooltip: context.t(LocaleKeys.commonClose),
-              onPressed: running || saving.value
+              tooltip: context.t(
+                running ? LocaleKeys.editingExportBackground : LocaleKeys.commonClose,
+              ),
+              onPressed: saving.value
                   ? null
-                  : () => Navigator.pop(context),
+                  : () => close(resetTask: !running),
             ),
           ],
         ),
@@ -605,7 +612,7 @@ class EditingExportDialog extends HookWidget {
                   _Phase.form => [
                     RevericButton.text(
                       label: context.t(LocaleKeys.commonCancel),
-                      onPressed: () => Navigator.pop(context),
+                      onPressed: () => close(),
                     ),
                     const SizedBox(width: RevericSpacing.sm),
                     RevericButton.primary(
@@ -620,8 +627,13 @@ class EditingExportDialog extends HookWidget {
                   ],
                   _Phase.running => [
                     RevericButton.text(
+                      label: context.t(LocaleKeys.editingExportBackground),
+                      onPressed: () => close(resetTask: false),
+                    ),
+                    const SizedBox(width: RevericSpacing.sm),
+                    RevericButton.text(
                       label: context.t(LocaleKeys.editingCancelExport),
-                      onPressed: () => token.value.cancel(),
+                      onPressed: () => task.cancel(),
                     ),
                   ],
                   _Phase.ready => [
@@ -629,7 +641,7 @@ class EditingExportDialog extends HookWidget {
                       label: context.t(LocaleKeys.commonClose),
                       onPressed: saving.value
                           ? null
-                          : () => Navigator.pop(context),
+                          : () => close(),
                     ),
                     if (output.value != null) ...[
                       const SizedBox(width: RevericSpacing.sm),
@@ -656,7 +668,7 @@ class EditingExportDialog extends HookWidget {
                   _Phase.saved || _Phase.added => [
                     RevericButton.primary(
                       label: context.t(LocaleKeys.commonDone),
-                      onPressed: () => Navigator.pop(context),
+                      onPressed: () => close(),
                     ),
                   ],
                 },
