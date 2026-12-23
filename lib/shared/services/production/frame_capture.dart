@@ -47,10 +47,12 @@ Future<Uint8List> captureMediaFrame(
     const Duration(seconds: 30),
     onTimeout: () async {
       await cancellation.cancel();
+      // 原生会话可能再也不回调，最多再等 kNativeSettleLimit 就放弃，
+      // 否则截帧会把画布和导出入口一起挂住。
       try {
-        await execution;
+        await execution.timeout(kNativeSettleLimit);
       } on Object {
-        // Native execution has settled; report the timeout below.
+        // 已在收尾上限内放弃等待；下面按超时上报。
       }
       throw const MediaException(MediaFailure.timeout);
     },

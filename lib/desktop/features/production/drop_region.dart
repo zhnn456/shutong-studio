@@ -140,13 +140,15 @@ class _ProductionDropRegionState extends State<ProductionDropRegion> {
               if (reader == null) {
                 throw const FormatException('Dropped data is unavailable');
               }
-              await ProductionDropOrchestrator().run(
-                reader: reader,
-                service: service,
-                canvasId: canvasId,
-                position: position + Offset(index * 48, index * 48),
-                history: history,
-              );
+              await ProductionDropOrchestrator()
+                  .run(
+                    reader: reader,
+                    service: service,
+                    canvasId: canvasId,
+                    position: position + Offset(index * 48, index * 48),
+                    history: history,
+                  )
+                  .timeout(productionImportTimeout);
             });
           }
         } finally {

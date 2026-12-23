@@ -21,6 +21,19 @@ import 'runtime.dart';
 
 final _log = AppLogger.forModule('Media');
 
+/// 请求取消后等待原生会话收尾的上限。
+///
+/// FFmpegKit 的原生会话在少数情况下不会回调（Windows 下尤其容易撞上），
+/// 无上限地等待收尾会让导入、导出入口永久挂起，界面就表现为「彻底卡死」。
+/// 超过该时限一律放弃等待，由调用方按超时上报。
+const Duration kNativeSettleLimit = Duration(seconds: 8);
+
+/// 探测会话的执行上限：ffprobe 正常在毫秒级返回，超过即视为原生会话卡死。
+const Duration kProbeDeadline = Duration(seconds: 60);
+
+/// 编码会话的静默上限：这么久没有任何进度回调，即视为原生会话卡死并主动取消。
+const Duration kEncodeStallLimit = Duration(seconds: 180);
+
 /// FFmpegKit retains thread-local overwrite flags between executions. Reset
 /// both through FFmpeg's boolean negation options before applying this call's
 /// policy. FFprobe has no overwrite options and must not use this prefix.
@@ -251,6 +264,79 @@ void Function(Statistics) _reportProgress(MediaCancellation cancellation) =>
 /// looking the session up in the native history, which evicts in creation
 /// order (running sessions included); an evicted session then never completes
 /// and would hold the encoding queue forever.
+/// 监视一个编码会话是否还有心跳；长时间静默即判定卡死并主动取消。
+///
+/// 导出或导入撞上原生会话不回调时，没有这层看门狗，等待方会永远挂住，
+/// 后续所有排队的编码/截帧也跟着永久等待，界面整体失去响应。
+class NativeSessionWatchdog {
+  NativeSessionWatchdog({
+    required this.sessionId,
+    this.stallLimit = kEncodeStallLimit,
+    Duration pollInterval = const Duration(seconds: 5),
+    FutureOr<void> Function(int? sessionId)? cancel,
+  }) : _pollInterval = pollInterval,
+       _cancel = cancel ?? _cancelSession,
+       _lastBeat = DateTime.now();
+
+  final int? sessionId;
+  final Duration stallLimit;
+  final Duration _pollInterval;
+  final FutureOr<void> Function(int? sessionId) _cancel;
+  final Completer<MediaException> _stalled = Completer<MediaException>();
+  DateTime _lastBeat;
+  Timer? _timer;
+
+  static Future<void> _cancelSession(int? sessionId) =>
+      FFmpegKit.cancel(sessionId!);
+
+  /// 会话被判定卡死时完成；正常结束时永不完成。
+  Future<MediaException> get stalled => _stalled.future;
+
+  /// 每次收到原生日志或进度回调都要叫一次，表示会话还活着。
+  void beat() => _lastBeat = DateTime.now();
+
+  bool get started => _timer != null;
+
+  void start() {
+    if (_timer != null) {
+      return;
+    }
+    _timer = Timer.periodic(_pollInterval, (_) {
+      if (_stalled.isCompleted) {
+        return;
+      }
+      if (DateTime.now().difference(_lastBeat) < stallLimit) {
+        return;
+      }
+      _stalled.complete(
+        const MediaException(
+          MediaFailure.timeout,
+          message: 'Native session stalled without progress',
+        ),
+      );
+      // 取消只是尽力而为：原生会话可能已经僵死，取消调用本身也可能同步抛错，
+      // 所以这里既接同步异常也接异步失败，绝不把异常漏到定时器里。
+      try {
+        final cancellation = _cancel(sessionId);
+        if (cancellation is Future<void>) {
+          unawaited(
+            cancellation.catchError((Object error) {
+              _log.warning('stalled session cancel failed: $error');
+            }),
+          );
+        }
+      } catch (error) {
+        _log.warning('stalled session cancel threw: $error');
+      }
+    });
+  }
+
+  void stop() {
+    _timer?.cancel();
+    _timer = null;
+  }
+}
+
 class FfmpegRunner {
   FfmpegRunner();
 
@@ -306,7 +392,16 @@ class FfmpegRunner {
       if (cancellation.cancelled) {
         return const FfmpegExecutionResult(exitCode: null, cancelled: true);
       }
-      await FFmpegKitConfig.ffmpegExecute(session);
+      await FFmpegKitConfig.ffmpegExecute(session).timeout(
+        kProbeDeadline,
+        onTimeout: () async {
+          await _cancelAndSettle(id, cancellation);
+          throw const MediaException(
+            MediaFailure.timeout,
+            message: 'Native command did not settle',
+          );
+        },
+      );
       started = true;
       final outcome = await FfmpegExecutionResult.fromSession(
         session,
@@ -416,13 +511,61 @@ class FfmpegRunner {
       throw const MediaException(MediaFailure.encoding_failed);
     }
     await cancellation.bind(() => FFmpegKit.cancel(id));
+    NativeSessionWatchdog? watchdog;
+    if (!probe) {
+      // 编码会话带静默看门狗：原生回调断流就取消，避免导出与后续排队请求永久挂起。
+      watchdog = NativeSessionWatchdog(sessionId: id);
+      final progress = cancellation.onProgress;
+      if (progress != null) {
+        cancellation.onProgress = (processed) {
+          watchdog?.beat();
+          progress(processed);
+        };
+      }
+    }
     try {
       if (cancellation.cancelled) {
         throw const MediaException(MediaFailure.cancelled);
       }
+      watchdog?.start();
       try {
-        await run();
+        if (watchdog == null) {
+          await run().timeout(
+            kProbeDeadline,
+            onTimeout: () async {
+              await _cancelAndSettle(id, cancellation);
+              throw const MediaException(
+                MediaFailure.timeout,
+                message: 'Native probe did not settle',
+              );
+            },
+          );
+        } else {
+          Object? runError;
+          StackTrace? runStack;
+          final running = run().then<void>(
+            (_) {},
+            onError: (Object error, StackTrace stack) {
+              runError = error;
+              runStack = stack;
+            },
+          );
+          final stalled = await Future.any<MediaException?>([
+            running.then<MediaException?>((_) => null),
+            watchdog.stalled,
+          ]);
+          if (stalled != null) {
+            await _cancelAndSettle(id, cancellation);
+            throw stalled;
+          }
+          if (runError != null) {
+            Error.throwWithStackTrace(runError!, runStack!);
+          }
+        }
       } catch (error) {
+        if (error is MediaException) {
+          rethrow;
+        }
         throw MediaException(
           probe ? MediaFailure.invalid_media : MediaFailure.encoding_failed,
           nativeSessionId: id,
@@ -436,7 +579,25 @@ class FfmpegRunner {
         arguments: arguments,
       );
     } finally {
+      watchdog?.stop();
       cancellation.unbind();
+    }
+  }
+
+  /// 请求取消并只在 [kNativeSettleLimit] 内观察原生会话，避免二次挂死。
+  Future<void> _cancelAndSettle(
+    int? sessionId,
+    MediaCancellation cancellation,
+  ) async {
+    try {
+      await cancellation.cancel().timeout(kNativeSettleLimit);
+    } catch (error) {
+      _log.warning('native cancellation request failed: $error');
+    }
+    try {
+      await FFmpegKit.cancel(sessionId!).timeout(kNativeSettleLimit);
+    } catch (error) {
+      _log.warning('native session cancel failed: $error');
     }
   }
 }

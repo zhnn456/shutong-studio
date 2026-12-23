@@ -22,6 +22,10 @@ import '../../../shared/theme/theme.dart' show RevericSpacing;
 
 final _log = AppLogger.forModule('ProductionCanvasImport');
 
+/// 单个素材导入的总时限。到点抛 [TimeoutException]，让入口结束「导入中」状态并提示用户，
+/// 保证原生会话异常时画布不会永久失去响应（用户看到的就是「彻底卡死」）。
+const Duration productionImportTimeout = Duration(minutes: 3);
+
 const _imageFormats = {
   clip.Formats.png: '.png',
   clip.Formats.jpeg: '.jpg',

@@ -82,12 +82,13 @@ class MediaImportOrchestrator {
               throw const MediaException(MediaFailure.invalid_media);
             }
             sink.add(chunk);
-            await sink.flush();
             if (expected > 0) {
               onProgress?.call((size / expected).clamp(0.0, 1.0));
             }
           }
         } finally {
+          // 每块都 flush 会让大视频导入慢十倍以上，界面看起来像卡死；
+          // 关闭时统一落盘即可。
           await sink.close();
         }
       }
@@ -218,11 +219,9 @@ class MediaImportOrchestrator {
               await ownedFile!.parent.create(recursive: true);
               await ownedFile!.create(exclusive: true);
               ownedCreated = true;
-              if (imagePart) {
-                await staged.rename(ownedFile!.path);
-              } else {
-                await staged.openRead().pipe(ownedFile!.openWrite());
-              }
+              // 暂存目录与作品目录同卷时直接移动，省掉一次整文件复制；
+              // 跨卷才退回复制。
+              await _placeStaged(staged, ownedFile!);
             }
             if (existing != null) {
               try {
@@ -311,6 +310,15 @@ class MediaImportOrchestrator {
         await ownedFile!.delete();
       }
       await temporary?.delete(recursive: true);
+    }
+  }
+
+  /// 把暂存文件落到作品目录：同卷移动，跨卷复制。
+  static Future<void> _placeStaged(File staged, File target) async {
+    try {
+      await staged.rename(target.path);
+    } on FileSystemException {
+      await staged.openRead().pipe(target.openWrite());
     }
   }
 }

@@ -3,12 +3,14 @@
 //       旧的 Linux 打包 CLI 用例随之删除。
 // 关联文件:
 //   lib/shared/services/production/ffmpeg_runner.dart
+import 'dart:async';
 import 'dart:convert';
 import 'package:ffmpeg_kit_flutter_new/level.dart';
 import 'package:ffmpeg_kit_flutter_new/abstract_session.dart';
 import 'package:ffmpeg_kit_flutter_new/return_code.dart';
 import 'package:ffmpeg_kit_flutter_new/log.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:reveric/shared/models/production/media.dart';
 import 'package:reveric/shared/services/production/ffmpeg_runner.dart';
 
 class _Session implements AbstractSession {
@@ -60,6 +62,42 @@ void main() {
       },
     );
   }
+  // 原生会话不回调时，看门狗必须在静默上限内把它判成超时，
+  // 否则导入与导出入口会永久挂住，界面整体失去响应。
+  test('watchdog fails a silent native session within the stall limit', () async {
+    final watchdog = NativeSessionWatchdog(
+      sessionId: 1,
+      stallLimit: const Duration(milliseconds: 120),
+      pollInterval: const Duration(milliseconds: 20),
+      cancel: (_) {},
+    );
+    watchdog.start();
+    final failure = await watchdog.stalled.timeout(
+      const Duration(seconds: 3),
+      onTimeout: () => throw StateError('watchdog never fired'),
+    );
+    watchdog.stop();
+    expect(failure.reason, MediaFailure.timeout);
+  });
+
+  test('watchdog heartbeat keeps a live native session running', () async {
+    final watchdog = NativeSessionWatchdog(
+      sessionId: 1,
+      stallLimit: const Duration(milliseconds: 120),
+      pollInterval: const Duration(milliseconds: 20),
+      cancel: (_) {},
+    );
+    watchdog.start();
+    var fired = false;
+    unawaited(watchdog.stalled.then((_) => fired = true));
+    for (var i = 0; i < 6; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      watchdog.beat();
+    }
+    watchdog.stop();
+    expect(fired, false);
+  });
+
   test('cancellation retains actual native code and diagnostics', () async {
     final result = await FfmpegExecutionResult.fromSession(
       _Session(1, 'interrupted'),

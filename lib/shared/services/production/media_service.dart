@@ -71,15 +71,11 @@ class MediaService {
               stackTrace: stack,
             );
           }
-          // cancel() only requests termination. The native callback must release
-          // its input before callers can clean up a temporary output file.
-          // This assumes the native media session eventually completes; a
-          // permanently hung session is outside this timeout's recovery scope.
+          // cancel() 只是请求终止，原生会话可能再也不回调。这里最多再等
+          // kNativeSettleLimit，超时直接放弃，否则导入会永久挂住拖放。
           try {
-            await native;
-          } catch (error) {
-            // The timeout remains the cause even if native termination reports
-            // cancellation or an encoding error afterwards.
+            await native.timeout(kNativeSettleLimit);
+          } on Object catch (error) {
             if (_log.isDebugEnabled) {
               _log.debug('timed-out probe finished: $error');
             }

@@ -858,11 +858,9 @@ class ProductionCanvasRegion extends HookConsumerWidget {
       await showImportProgress(
         () => addImportedMedia(
           files,
-          (file) => importer.importMedia(
-            File(file.path),
-            name: file.name,
-            service: service,
-          ),
+          (file) => importer
+              .importMedia(File(file.path), name: file.name, service: service)
+              .timeout(productionImportTimeout),
         ),
       );
     }
@@ -877,11 +875,9 @@ class ProductionCanvasRegion extends HookConsumerWidget {
       final importer = ProductionDropOrchestrator();
       await addImportedMedia(
         data.items,
-        (reader) => importer.pasteImage(
-          reader: reader,
-          service: service,
-          imageName: imageName,
-        ),
+        (reader) => importer
+            .pasteImage(reader: reader, service: service, imageName: imageName)
+            .timeout(productionImportTimeout),
       );
     });
 
