@@ -131,7 +131,9 @@ def parse_notes(path: str) -> tuple[str, list[str], str, str]:
             # 文档顶部的版本号标题不是用户可见的更新主题。
             if not title and version_heading.match(head):
                 continue
-            title = head
+            # 第一个小节标题就是本次更新的主题，后面同级的标题只当分组。
+            if not title:
+                title = head
             in_user_section = True
             current_group = ""
             continue
