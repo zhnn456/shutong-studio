@@ -1145,5 +1145,16 @@
   "screenplay.revision_title": "Episode Snapshots & Diff",
   "screenplay.revision_label_hint": "Snapshot label (e.g. Draft 1)",
   "screenplay.revision_save": "Save snapshot",
-  "screenplay.revision_empty": "No snapshots yet. Save one above to compare revisions."
+  "screenplay.revision_empty": "No snapshots yet. Save one above to compare revisions.",
+  "screenplay.refactor_action": "Refactor",
+  "screenplay.refactor_title": "Global Rename Refactor",
+  "screenplay.refactor_subtitle": "Rename a character or location and update all script body references.",
+  "screenplay.refactor_new_name_hint": "Enter new name",
+  "screenplay.refactor_apply": "Apply refactor",
+  "screenplay.refactor_done": "Refactored and updated {count} script references",
+  "screenplay.inline_check_toggle": "Inline craft check",
+  "screenplay.focus_all_characters": "All cast",
+  "screenplay.stats_ie_ratio": "INT / EXT",
+  "screenplay.stats_day_night": "Day / Night",
+  "screenplay.stats_dialogue_share": "Dialogue share"
 }

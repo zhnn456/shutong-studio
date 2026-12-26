@@ -39,6 +39,38 @@ class EpisodePacingPoint {
   final int dialogueLines;
 }
 
+class CharacterDialogueShare {
+  const CharacterDialogueShare({
+    required this.characterId,
+    required this.name,
+    required this.chars,
+    required this.ratio,
+  });
+
+  final String characterId;
+  final String name;
+  final int chars;
+  final double ratio;
+}
+
+class SeasonPacingSummary {
+  const SeasonPacingSummary({
+    required this.points,
+    required this.interiorCount,
+    required this.exteriorCount,
+    required this.dayCount,
+    required this.nightCount,
+    required this.topSpeakers,
+  });
+
+  final List<EpisodePacingPoint> points;
+  final int interiorCount;
+  final int exteriorCount;
+  final int dayCount;
+  final int nightCount;
+  final List<CharacterDialogueShare> topSpeakers;
+}
+
 class ScreenplayPacingCard extends ConsumerStatefulWidget {
   const ScreenplayPacingCard({
     super.key,
@@ -59,7 +91,7 @@ class ScreenplayPacingCard extends ConsumerStatefulWidget {
 }
 
 class _ScreenplayPacingCardState extends ConsumerState<ScreenplayPacingCard> {
-  Future<List<EpisodePacingPoint>>? _future;
+  Future<SeasonPacingSummary>? _future;
   String _signature = '';
 
   @override
@@ -86,26 +118,67 @@ class _ScreenplayPacingCardState extends ConsumerState<ScreenplayPacingCard> {
     _future = _load();
   }
 
-  Future<List<EpisodePacingPoint>> _load() async {
+  Future<SeasonPacingSummary> _load() async {
     if (widget.episodes.isEmpty) {
-      return const [];
+      return const SeasonPacingSummary(
+        points: [],
+        interiorCount: 0,
+        exteriorCount: 0,
+        dayCount: 0,
+        nightCount: 0,
+        topSpeakers: [],
+      );
     }
     final db = ref.read(novelContentDatabaseProvider(widget.databasePath));
     final dao = db.screenplayDao;
+    final profiles = await db.characterProfileDao.getAll();
+    final charNames = {for (final p in profiles) p.id: p.name};
     const params = ScriptGateParams();
     final points = <EpisodePacingPoint>[];
+    var interiorCount = 0;
+    var exteriorCount = 0;
+    var dayCount = 0;
+    var nightCount = 0;
+    final charsBySpeaker = <String, int>{};
+    var totalDialogueChars = 0;
+
     for (final ep in widget.episodes) {
       final scenes = await dao.getSceneRows(ep.id);
       final elements = await dao.getDocumentElements(ep.id);
       var dialogueChars = 0;
       var dialogueLines = 0;
       var actionCount = 0;
+      String? activeSpeakerId;
       for (final el in elements) {
-        if (el.type == ScreenplayElementType.dialogue) {
+        if (el.type == ScreenplayElementType.scene_heading) {
+          activeSpeakerId = null;
+          if (el.interiorExterior == 'exterior') {
+            exteriorCount += 1;
+          } else {
+            interiorCount += 1;
+          }
+          final time = (el.timeLabel ?? '').trim();
+          if (time.contains('夜') || time.toUpperCase().contains('NIGHT')) {
+            nightCount += 1;
+          } else {
+            dayCount += 1;
+          }
+        } else if (el.type == ScreenplayElementType.character) {
+          activeSpeakerId = el.characterId;
+        } else if (el.type == ScreenplayElementType.dialogue) {
           dialogueLines += 1;
-          dialogueChars += el.text.replaceAll(RegExp(r'\s+'), '').length;
+          final len = el.text.replaceAll(RegExp(r'\s+'), '').length;
+          dialogueChars += len;
+          totalDialogueChars += len;
+          if (activeSpeakerId != null) {
+            charsBySpeaker[activeSpeakerId] =
+                (charsBySpeaker[activeSpeakerId] ?? 0) + len;
+          }
         } else if (el.type == ScreenplayElementType.action) {
           actionCount += 1;
+          activeSpeakerId = null;
+        } else if (el.type != ScreenplayElementType.parenthetical) {
+          activeSpeakerId = null;
         }
       }
       final seconds =
@@ -122,7 +195,27 @@ class _ScreenplayPacingCardState extends ConsumerState<ScreenplayPacingCard> {
         ),
       );
     }
-    return points;
+
+    final sortedSpeakers = charsBySpeaker.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final topSpeakers = [
+      for (final entry in sortedSpeakers.take(4))
+        CharacterDialogueShare(
+          characterId: entry.key,
+          name: charNames[entry.key] ?? entry.key,
+          chars: entry.value,
+          ratio: totalDialogueChars == 0 ? 0 : entry.value / totalDialogueChars,
+        ),
+    ];
+
+    return SeasonPacingSummary(
+      points: points,
+      interiorCount: interiorCount,
+      exteriorCount: exteriorCount,
+      dayCount: dayCount,
+      nightCount: nightCount,
+      topSpeakers: topSpeakers,
+    );
   }
 
   @override
@@ -153,11 +246,11 @@ class _ScreenplayPacingCardState extends ConsumerState<ScreenplayPacingCard> {
             ],
           ),
           const SizedBox(height: RevericSpacing.md),
-          FutureBuilder<List<EpisodePacingPoint>>(
+          FutureBuilder<SeasonPacingSummary>(
             future: _future,
             builder: (context, snapshot) {
-              final points = snapshot.data;
-              if (points == null) {
+              final summary = snapshot.data;
+              if (summary == null) {
                 return const SizedBox(
                   height: 88,
                   child: Center(
@@ -169,6 +262,7 @@ class _ScreenplayPacingCardState extends ConsumerState<ScreenplayPacingCard> {
                   ),
                 );
               }
+              final points = summary.points;
               final maxSeconds = math.max(
                 120.0,
                 points.fold<double>(
@@ -176,22 +270,78 @@ class _ScreenplayPacingCardState extends ConsumerState<ScreenplayPacingCard> {
                   (prev, p) => math.max(prev, p.estimatedSeconds),
                 ),
               );
-              return SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    for (final point in points)
-                      _PacingBar(
-                        point: point,
-                        maxSeconds: maxSeconds,
-                        selected: point.episodeId == widget.currentEpisodeId,
-                        onTap: widget.onSelectEpisode == null
-                            ? null
-                            : () => widget.onSelectEpisode!(point.episodeId),
-                      ),
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        for (final point in points)
+                          _PacingBar(
+                            point: point,
+                            maxSeconds: maxSeconds,
+                            selected: point.episodeId == widget.currentEpisodeId,
+                            onTap: widget.onSelectEpisode == null
+                                ? null
+                                : () => widget.onSelectEpisode!(point.episodeId),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (summary.interiorCount + summary.exteriorCount > 0 ||
+                      summary.topSpeakers.isNotEmpty) ...[
+                    const SizedBox(height: RevericSpacing.md),
+                    Divider(height: 1, color: colors.borderSubtle),
+                    const SizedBox(height: RevericSpacing.md),
+                    Wrap(
+                      spacing: RevericSpacing.xl,
+                      runSpacing: RevericSpacing.sm,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          '${context.t(LocaleKeys.screenplayStatsIeRatio)}: ${summary.interiorCount} / ${summary.exteriorCount}',
+                          style: typo.uiTiny.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                        Text(
+                          '${context.t(LocaleKeys.screenplayStatsDayNight)}: ${summary.dayCount} / ${summary.nightCount}',
+                          style: typo.uiTiny.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                        if (summary.topSpeakers.isNotEmpty)
+                          for (final sp in summary.topSpeakers)
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  '${sp.name} ${(sp.ratio * 100).round()}%',
+                                  style: typo.uiTiny.copyWith(
+                                    color: colors.textMuted,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                SizedBox(
+                                  width: 42,
+                                  height: 5,
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(3),
+                                    child: LinearProgressIndicator(
+                                      value: sp.ratio,
+                                      backgroundColor: colors.borderSubtle,
+                                      color: colors.accent,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                      ],
+                    ),
                   ],
-                ),
+                ],
               );
             },
           ),

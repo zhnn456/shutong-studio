@@ -1145,5 +1145,16 @@
   "screenplay.revision_title": "单集版本快照与差异对比",
   "screenplay.revision_label_hint": "快照名称（如：一稿）",
   "screenplay.revision_save": "保存快照",
-  "screenplay.revision_empty": "暂无快照，点击右上角保存当前版本以便后续对比。"
+  "screenplay.revision_empty": "暂无快照，点击右上角保存当前版本以便后续对比。",
+  "screenplay.refactor_action": "全局改名",
+  "screenplay.refactor_title": "全局名称重构",
+  "screenplay.refactor_subtitle": "同步修改人物或景地档案名，并批量替换全剧正文中的提及。",
+  "screenplay.refactor_new_name_hint": "输入新名称",
+  "screenplay.refactor_apply": "应用重构",
+  "screenplay.refactor_done": "重构完成，已同步更新 {count} 处正文引用",
+  "screenplay.inline_check_toggle": "行内工艺检查",
+  "screenplay.focus_all_characters": "全部角色",
+  "screenplay.stats_ie_ratio": "内景/外景",
+  "screenplay.stats_day_night": "日戏/夜戏",
+  "screenplay.stats_dialogue_share": "角色台词占比"
 }

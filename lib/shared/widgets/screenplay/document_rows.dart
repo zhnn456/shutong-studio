@@ -26,6 +26,7 @@ import '../../localization/locale_keys.dart';
 import '../../models/screenplay.dart';
 import '../../models/screenplay_editing.dart';
 import '../../models/screenplay_element.dart';
+import '../../services/review/inline_craft_inspector.dart';
 import '../../theme/theme.dart';
 import 'document_editor.dart';
 import 'document_heading.dart';
@@ -37,6 +38,29 @@ import 'text_field.dart';
 import 'text_styles.dart';
 import '../../components/reveric_dialog.dart';
 import '../../components/reveric_button.dart';
+
+class ScreenplayEditorViewOptions extends InheritedWidget {
+  const ScreenplayEditorViewOptions({
+    super.key,
+    this.focusCharacterId,
+    this.showInlineInspections = false,
+    this.onInlineFixPrompt,
+    required super.child,
+  });
+
+  final String? focusCharacterId;
+  final bool showInlineInspections;
+  final ValueChanged<String>? onInlineFixPrompt;
+
+  static ScreenplayEditorViewOptions? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ScreenplayEditorViewOptions>();
+
+  @override
+  bool updateShouldNotify(ScreenplayEditorViewOptions oldWidget) =>
+      focusCharacterId != oldWidget.focusCharacterId ||
+      showInlineInspections != oldWidget.showInlineInspections ||
+      onInlineFixPrompt != oldWidget.onInlineFixPrompt;
+}
 
 class ScreenplayDocumentActions {
   ScreenplayDocumentActions(
@@ -588,7 +612,16 @@ class _DocumentNode extends HookWidget {
               ? '）'
               : '',
         );
-        return ScreenplayEditingRow(
+        final viewOptions = ScreenplayEditorViewOptions.maybeOf(context);
+        final focusCharId = viewOptions?.focusCharacterId;
+        final ownerCharId = _resolveOwnerCharacterId(c.value, index);
+        final dimmed = focusCharId != null && ownerCharId != focusCharId;
+        final issue =
+            (viewOptions?.showInlineInspections == true && !element.isHeading)
+            ? inspectScreenplayElement(element)
+            : null;
+
+        final Widget rowWidget = ScreenplayEditingRow(
           index: index,
           child: ScreenplayElementLayout(
             type: element.type,
@@ -609,7 +642,95 @@ class _DocumentNode extends HookWidget {
                 : field,
           ),
         );
+
+        Widget result = rowWidget;
+        if (issue != null) {
+          final colors = RevericTheme.colorsOf(context);
+          final typo = RevericTheme.typographyOf(context);
+          final isErr = issue.severity == InlineCraftSeverity.error;
+          final fg = isErr ? colors.error : colors.warningText;
+          result = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              rowWidget,
+              Padding(
+                padding: EdgeInsets.only(
+                  left: actions.mobile ? 0 : ScreenplayElementLayout.gutter,
+                  top: 2,
+                  bottom: 4,
+                ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: RevericSpacing.sm,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: fg.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(RevericRadius.small),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          issue.message,
+                          style: typo.uiTiny.copyWith(color: fg),
+                        ),
+                      ),
+                      if (viewOptions?.onInlineFixPrompt != null)
+                        TextButton(
+                          onPressed: () =>
+                              viewOptions!.onInlineFixPrompt!(issue.aiFixPrompt),
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: RevericSpacing.xs,
+                              vertical: 2,
+                            ),
+                            minimumSize: Size.zero,
+                          ),
+                          child: Text(
+                            context.t(LocaleKeys.screenplayReviewFixAction),
+                            style: typo.uiTiny.copyWith(color: colors.accent),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
+        if (dimmed) {
+          result = Opacity(opacity: 0.28, child: result);
+        }
+        return result;
       },
     );
   }
+}
+
+String? _resolveOwnerCharacterId(
+  List<ScreenplayElement> elements,
+  int index,
+) {
+  final current = elements[index];
+  if (current.type == ScreenplayElementType.character) {
+    return current.characterId;
+  }
+  if (current.type != ScreenplayElementType.dialogue &&
+      current.type != ScreenplayElementType.parenthetical) {
+    return null;
+  }
+  for (var i = index - 1; i >= 0; i--) {
+    final el = elements[i];
+    if (el.type == ScreenplayElementType.character) {
+      return el.characterId;
+    }
+    if (el.type != ScreenplayElementType.dialogue &&
+        el.type != ScreenplayElementType.parenthetical) {
+      return null;
+    }
+  }
+  return null;
 }

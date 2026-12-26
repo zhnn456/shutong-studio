@@ -7970,4 +7970,18 @@ abstract final class LocaleKeys {
   static const screenplayRevisionLabelHint = 'screenplay.revision_label_hint';
   static const screenplayRevisionSave = 'screenplay.revision_save';
   static const screenplayRevisionEmpty = 'screenplay.revision_empty';
+  static const screenplayRefactorAction = 'screenplay.refactor_action';
+  static const screenplayRefactorTitle = 'screenplay.refactor_title';
+  static const screenplayRefactorSubtitle = 'screenplay.refactor_subtitle';
+  static const screenplayRefactorNewNameHint =
+      'screenplay.refactor_new_name_hint';
+  static const screenplayRefactorApply = 'screenplay.refactor_apply';
+  static const screenplayRefactorDone = 'screenplay.refactor_done';
+  static const screenplayInlineCheckToggle = 'screenplay.inline_check_toggle';
+  static const screenplayFocusAllCharacters =
+      'screenplay.focus_all_characters';
+  static const screenplayStatsIeRatio = 'screenplay.stats_ie_ratio';
+  static const screenplayStatsDayNight = 'screenplay.stats_day_night';
+  static const screenplayStatsDialogueShare =
+      'screenplay.stats_dialogue_share';
 }

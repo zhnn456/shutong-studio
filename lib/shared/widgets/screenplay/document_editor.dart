@@ -59,6 +59,10 @@ class ScreenplayDocumentEditor extends HookConsumerWidget {
     required this.registerFlush,
     required this.pickCharacter,
     this.mobile = false,
+    this.focusCharacterId,
+    this.showInlineInspections = false,
+    this.onInlineFixPrompt,
+    this.subheaderBuilder,
     this.footerBuilder,
     this.toolbarTrailingBuilder,
     this.onVisibleSceneChanged,
@@ -68,6 +72,11 @@ class ScreenplayDocumentEditor extends HookConsumerWidget {
   final ValueChanged<Future<void> Function()?> registerFlush;
   final ScreenplayPickCharacter pickCharacter;
   final bool mobile;
+  final String? focusCharacterId;
+  final bool showInlineInspections;
+  final ValueChanged<String>? onInlineFixPrompt;
+  final Widget Function(BuildContext, ScreenplayDocumentSession)?
+  subheaderBuilder;
 
   /// 正文滚动到新场次时上报，供宿主把选中态跟到阅读位置。必须传稳定回调。
   final ValueChanged<String>? onVisibleSceneChanged;
@@ -387,7 +396,16 @@ class _DocumentEditorBody extends HookConsumerWidget {
             actions: actions,
             trailing: host.toolbarTrailingBuilder?.call(context, session),
           ),
-          Expanded(child: editor),
+          if (host.subheaderBuilder != null)
+            host.subheaderBuilder!(context, session),
+          Expanded(
+            child: ScreenplayEditorViewOptions(
+              focusCharacterId: host.focusCharacterId,
+              showInlineInspections: host.showInlineInspections,
+              onInlineFixPrompt: host.onInlineFixPrompt,
+              child: editor,
+            ),
+          ),
           if (host.footerBuilder != null) host.footerBuilder!(context, session),
         ],
       ),

@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>书童AI · 剧本工作台下一代增强 Demo（对标 Beat / Sceneform / ActOne / STARC / OpenDraft）</title>
+<style>
+  :root {
+    --bg: #f7f5f0;
+    --surface: #ffffff;
+    --surface-dim: #f2efe9;
+    --surface-hover: #ebe6dd;
+    --border: #e3ded4;
+    --border-strong: #cfc8ba;
+    --text-primary: #1f1e1b;
+    --text-secondary: #5c5850;
+    --text-muted: #8b857a;
+    --accent: #b85d2b;
+    --accent-soft: #f7ebe3;
+    --accent-warm: #d97706;
+    --success: #2e7d5b;
+    --success-soft: #e7f4ee;
+    --warning: #b45309;
+    --warning-soft: #fef3c7;
+    --error: #c2410c;
+    --error-soft: #ffedd5;
+    --line-a: #b85d2b;
+    --line-b: #2563eb;
+    --line-hook: #7c3aed;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --font-serif: Georgia, "Songti SC", "SimSun", serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+    --shadow-card: 0 1px 3px rgba(31, 30, 27, 0.06), 0 4px 14px rgba(31, 30, 27, 0.04);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* 顶栏 */
+  .topbar {
+    height: 52px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+    font-size: 14px;
+  }
+  .badge {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .tabs {
+    display: flex;
+    gap: 4px;
+    background: var(--surface-dim);
+    padding: 3px;
+    border-radius: 999px;
+  }
+  .tab {
+    border: none;
+    background: transparent;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .tab.active {
+    background: var(--surface);
+    color: var(--text-primary);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+  }
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .btn {
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text-primary);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .btn:hover { background: var(--surface-hover); }
+  .btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .btn.primary:hover { opacity: 0.92; }
+  .btn.playing {
+    background: var(--success);
+    border-color: var(--success);
+    color: #fff;
+  }
+
+  /* 主三栏布局 */
+  .workspace {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 248px 1fr 310px;
+    min-height: 0;
+  }
+  .workspace.hidden { display: none; }
+
+  /* 左侧场次导航 + 色标 */
+  .sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .panel-header {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .scene-list {
+    padding: 8px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .scene-card {
+    padding: 10px 11px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    background: var(--surface);
+    transition: border-color 0.15s, background 0.15s;
+    position: relative;
+  }
+  .scene-card:hover { background: var(--surface-dim); }
+  .scene-card.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .scene-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .storyline-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 5px;
+  }
+  .scene-card-meta {
+    font-size: 11px;
+    color: var(--text-muted);
+    display: flex;
+    justify-content: space-between;
+    margin-top: 4px;
+  }
+  .sync-pill {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 999px;
+  }
+  .sync-ok { background: var(--success-soft); color: var(--success); }
+  .sync-stale { background: var(--warning-soft); color: var(--warning); }
+
+  /* 中间剧本正文舞台 */
+  .editor-pane {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .filter-bar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .chip-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .chip-label {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    margin-right: 2px;
+  }
+  .chip {
+    border: 1px solid var(--border);
+    background: var(--surface-dim);
+    color: var(--text-secondary);
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .chip.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 600;
+  }
+  .script-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 26px 24px 60px;
+  }
+  .script-page {
+    max-width: 720px;
+    margin: 0 auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+    padding: 36px 48px;
+    font-family: var(--font-serif);
+  }
+  .scene-heading {
+    font-family: var(--font-sans);
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 0.3px;
+    padding-bottom: 8px;
+    border-bottom: 1.5px solid var(--border);
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .el-row {
+    position: relative;
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    margin-bottom: 6px;
+    transition: opacity 0.2s, background 0.2s;
+  }
+  .el-row.dimmed { opacity: 0.24; }
+  .el-row.highlighted { background: #fff7ed; box-shadow: inset 3px 0 0 var(--accent); }
+  .el-row.speaking { background: var(--success-soft); box-shadow: inset 3px 0 0 var(--success); }
+
+  .el-action {
+    font-size: 15px;
+    line-height: 1.75;
+    color: var(--text-primary);
+  }
+  .el-character {
+    font-family: var(--font-sans);
+    font-weight: 700;
+    font-size: 13.5px;
+    margin-left: 110px;
+    margin-top: 10px;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .voice-tag {
+    font-size: 10px;
+    font-weight: 500;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--surface-dim);
+    color: var(--text-muted);
+  }
+  .el-paren {
+    margin-left: 92px;
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+  .el-dialogue {
+    margin-left: 48px;
+    margin-right: 48px;
+    font-size: 15px;
+    line-height: 1.7;
+  }
+  .el-transition {
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 600;
+    text-align: right;
+    color: var(--text-secondary);
+    margin-top: 10px;
+  }
+
+  /* Sceneform 行内工艺检查提示 */
+  .inspection-bar {
+    font-family: var(--font-sans);
+    margin-top: 6px;
+    padding: 5px 9px;
+    border-radius: var(--radius-sm);
+    font-size: 11.5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .inspection-warn {
+    background: var(--warning-soft);
+    color: var(--warning);
+    border: 1px solid #fde68a;
+  }
+  .inspection-err {
+    background: var(--error-soft);
+    color: var(--error);
+    border: 1px solid #fed7aa;
+  }
+  .fix-btn {
+    border: none;
+    background: var(--surface);
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .fix-btn:hover { background: var(--accent-soft); }
+
+  /* 右侧统计、重构与骨架面板 */
+  .inspector {
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .card {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    background: var(--bg);
+  }
+  .card-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .stat-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 8px;
+  }
+  .stat-val { font-size: 16px; font-weight: 700; }
+  .stat-lbl { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+  .bar-row {
+    margin-bottom: 8px;
+    font-size: 11.5px;
+  }
+  .bar-head {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 3px;
+  }
+  .bar-track {
+    height: 7px;
+    background: var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 999px;
+  }
+
+  .refactor-row {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .input {
+    flex: 1;
+    min-width: 0;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    padding: 6px 8px;
+    font-size: 12px;
+    background: var(--surface);
+  }
+  .select {
+    width: 100%;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    padding: 6px 8px;
+    font-size: 12px;
+    background: var(--surface);
+    margin-bottom: 8px;
+  }
+
+  /* 整合开发计划视图 */
+  .plan-view {
+    flex: 1;
+    overflow-y: auto;
+    padding: 28px 32px;
+    display: none;
+  }
+  .plan-view.active { display: block; }
+  .plan-container {
+    max-width: 1040px;
+    margin: 0 auto;
+  }
+  .plan-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    font-size: 13px;
+  }
+  .plan-table th, .plan-table td {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+  }
+  .plan-table th {
+    background: var(--surface-dim);
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .prio {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+  }
+  .p0 { background: var(--error-soft); color: var(--error); }
+  .p1 { background: var(--warning-soft); color: var(--warning); }
+  .p2 { background: var(--success-soft); color: var(--success); }
+
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: var(--text-primary);
+    color: #fff;
+    padding: 9px 14px;
+    border-radius: var(--radius-md);
+    font-size: 12.5px;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: all 0.2s;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span>书童AI · 剧本工作台增强 Demo</span>
+    <span class="badge">融合 Beat / Sceneform / ActOne / STARC / OpenDraft</span>
+  </div>
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('studio', this)">交互工作台 Demo</button>
+    <button class="tab" onclick="switchTab('plan', this)">整合研发计划</button>
+  </div>
+  <div class="actions">
+    <button class="btn" id="tableReadBtn" onclick="toggleTableRead()">▶ 多音色围读试听</button>
+    <button class="btn primary" onclick="syncStoryboard()">同步变更到下游分镜</button>
+  </div>
+</header>
+
+<!-- 交互工作台 -->
+<main class="workspace" id="studioView">
+  <!-- 左栏：Beat 故事线色标 + 分镜同步状态 -->
+  <aside class="sidebar">
+    <div class="panel-header">
+      <span>第 1 集 · 场次与故事线</span>
+      <span style="font-weight:400;color:var(--text-muted)">3 场</span>
+    </div>
+    <div class="scene-list" id="sceneList"></div>
+  </aside>
+
+  <!-- 中栏：Beat 角色过滤 + Sceneform 行内工艺检查 + 正文 -->
+  <section class="editor-pane">
+    <div class="filter-bar">
+      <div class="chip-group">
+        <span class="chip-label">Beat 角色聚焦：</span>
+        <button class="chip active" onclick="setFocusChar(null, this)">全部</button>
+        <button class="chip" onclick="setFocusChar('林默', this)">林默</button>
+        <button class="chip" onclick="setFocusChar('沈总', this)">沈总</button>
+        <button class="chip" onclick="setFocusChar('苏晚', this)">苏晚</button>
+      </div>
+      <div class="chip-group">
+        <label style="font-size:12px;color:var(--text-secondary);cursor:pointer;display:flex;align-items:center;gap:4px;">
+          <input type="checkbox" id="inlineCheckToggle" checked onchange="renderScript()" />
+          开启 Sceneform 行内工艺检查
+        </label>
+      </div>
+    </div>
+
+    <div class="script-scroll">
+      <div class="script-page" id="scriptPage"></div>
+    </div>
+  </section>
+
+  <!-- 右栏：STARC 统计 + Sceneform 全局重构 + 短剧骨架 -->
+  <aside class="inspector">
+    <div class="card">
+      <div class="card-title">
+        <span>STARC 式剧本统计</span>
+        <span style="font-weight:400;color:var(--accent)" id="durationBadge">预估 58s</span>
+      </div>
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div class="stat-val" id="statRatio">67% / 33%</div>
+          <div class="stat-lbl">内景 / 外景比</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="statDayNight">1 / 2</div>
+          <div class="stat-lbl">日戏 / 夜戏</div>
+        </div>
+      </div>
+      <div style="margin-top:12px;" id="charBars"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Sceneform 式全局重构</div>
+      <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:6px;">
+        一键同步修改人物/地点在全集场头、角色行与动作描写中的名称
+      </div>
+      <select class="select" id="refactorOld">
+        <option value="林默">角色：林默</option>
+        <option value="沈总">角色：沈总</option>
+        <option value="总裁办公室">地点：总裁办公室</option>
+      </select>
+      <div class="refactor-row">
+        <input class="input" id="refactorNew" placeholder="输入新名称（如：陆沉）" />
+        <button class="btn primary" onclick="applyRefactor()">全局改名</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">短剧钩子骨架模板</div>
+      <select class="select" id="templateSelect">
+        <option value="urban">都市逆袭打脸（0-5s 羞辱 -> 30s 亮底牌 -> 集末卡点）</option>
+        <option value="suspense">悬疑全员恶人（不可能现场 -> 线索误导 -> 时间表反转）</option>
+        <option value="romance">豪门契约虐恋（契约条款 -> 现实打脸 -> 情绪反扑）</option>
+      </select>
+      <button class="btn" style="width:100%;justify-content:center;" onclick="applyTemplateHint()">插入本场节拍骨架提示</button>
+    </div>
+  </aside>
+</main>
+
+<!-- 整合开发计划 -->
+<section class="plan-view" id="planView">
+  <div class="plan-container">
+    <h2 style="margin-top:0;font-size:20px;">书童AI 剧本功能「竞品融合」研发计划</h2>
+    <p style="color:var(--text-secondary);font-size:13.5px;margin-bottom:18px;">
+      结合 GitHub 开源标杆（Beat / Sceneform / ActOne / STARC / OpenDraft / ai-drama-script）与我方现有架构，按 P0–P2 分阶段落地（GPL 类项目严格仅参考交互与结构，纯 Dart 原生重写）。
+    </p>
+    <table class="plan-table">
+      <thead>
+        <tr>
+          <th style="width:70px;">优先级</th>
+          <th style="width:150px;">借鉴来源</th>
+          <th style="width:200px;">融合功能</th>
+          <th>在我方架构中的落点与实现要点</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="prio p0">P0</span></td>
+          <td><b>Sceneform</b></td>
+          <td>行内实时工艺检查 + 就地一键修复</td>
+          <td>复用 <code>script_gates.dart</code> 规则，在 <code>document_rows.dart</code> 失焦/停顿时轻量检测单句超 15 字、动作混台词、缺 V.O.，行下挂微提示条与一键 AI/规则修复。</td>
+        </tr>
+        <tr>
+          <td><span class="prio p0">P0</span></td>
+          <td><b>Beat</b></td>
+          <td>按角色聚焦高亮（Character Focus）</td>
+          <td>在 <code>ScreenplayDocumentEditor</code> 顶部加角色 Filter 芯片，选中角色后非该角色元素降透明度（0.25），方便通读校验单一角色口吻。</td>
+        </tr>
+        <tr>
+          <td><span class="prio p0">P0</span></td>
+          <td><b>Sceneform / ActOne</b></td>
+          <td>全局重构（角色/地点全剧改名）+ 输入自动补全</td>
+          <td>扩展 <code>ScreenplayService</code> 事务：改名时同步替换 <code>character_profiles</code>/<code>locations</code> 及所有场次动作文本里的旧名；场头与 <code>@</code> 触发地点/角色补全弹层。</td>
+        </tr>
+        <tr>
+          <td><span class="prio p1">P1</span></td>
+          <td><b>STARC</b></td>
+          <td>角色台词占比 & 内外景/昼夜统计面板</td>
+          <td>扩展 <code>pacing_chart.dart</code> 与 <code>screenplay_metrics.dart</code>，增加全剧角色台词占比条、昼夜/内外景比，辅助控场与控制拍摄成本。</td>
+        </tr>
+        <tr>
+          <td><span class="prio p1">P1</span></td>
+          <td><b>OpenDraft / Beat</b></td>
+          <td>围读逐句高亮跟随 + 场次故事线色标</td>
+          <td>联动 <code>NarrationOrchestrator</code> 当前播放索引，正文自动滚动并高亮正在朗读的台词块；场次增加 <code>storylineColor</code> 标记 A/B 线与钩子线。</td>
+        </tr>
+        <tr>
+          <td><span class="prio p2">P2</span></td>
+          <td><b>ai-drama-script / Open-AI-Micro-Drama</b></td>
+          <td>短剧节拍骨架一键套用 + 剧本→分镜变更标脏</td>
+          <td>将 <code>short_drama_packs.json</code> 转为可插入场次的节拍模板；保存正文后对比场次哈希，自动标记下游分镜镜头为“需复核”。</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const scenes = [
+    {
+      id: 's1',
+      num: 1,
+      ie: '内景',
+      location: '总裁办公室',
+      time: '夜',
+      storyline: 'A线 · 逆袭',
+      color: 'var(--line-a)',
+      sync: 'ok',
+      elements: [
+        { id: 'e1', type: 'action', text: '雨点砸在落地窗上。一份年终奖回执被狠狠甩在桌面。' },
+        { id: 'e2', type: 'character', char: '沈总', ext: '', voice: '低沉傲慢' },
+        { id: 'e3', type: 'paren', text: '轻蔑一笑' },
+        { id: 'e4', type: 'dialogue', char: '沈总', text: '林默，你在公司干了三年，今年年终奖就这六百块，嫌少的话明天可以不用来了，外面大把年轻人等着接你的位置。', issue: { level: 'warn', msg: '单句台词 54 字，超出短剧 15 字建议上限', fix: '六百块年终奖，嫌少明天别来了。' } },
+        { id: 'e5', type: 'character', char: '林默', ext: '', voice: '冷静克制' },
+        { id: 'e6', type: 'dialogue', char: '林默', text: '六百？沈总，城西那六千万的订单，是我签的。' },
+        { id: 'e7', type: 'action', text: '苏晚推门进来，心里其实非常慌张，生怕事情闹大。', issue: { level: 'err', msg: '动作描写包含不可拍心理活动（“心里其实非常慌张”）', fix: '苏晚推门进来，指尖攥紧文件夹，目光频频瞟向桌面。' } },
+        { id: 'e8', type: 'character', char: '苏晚', ext: 'O.S.', voice: '急促焦虑' },
+        { id: 'e9', type: 'dialogue', char: '苏晚', text: '沈总，华盛集团的王总带人到楼下了，说只认林默！' },
+        { id: 'e10', type: 'transition', text: '切至：大厅电梯口' }
+      ]
+    },
+    {
+      id: 's2',
+      num: 2,
+      ie: '内景',
+      location: '公司大厅',
+      time: '夜',
+      storyline: '钩子 · 亮牌',
+      color: 'var(--line-hook)',
+      sync: 'stale',
+      elements: [
+        { id: 'e11', type: 'action', text: '电梯门滑开，林默拎着纸箱走出，与迎面而来的王总擦肩而过。' },
+        { id: 'e12', type: 'character', char: '林默', ext: '', voice: '冷静克制' },
+        { id: 'e13', type: 'dialogue', char: '林默', text: '王总，合同作废，我辞职了。' }
+      ]
+    },
+    {
+      id: 's3',
+      num: 3,
+      ie: '外景',
+      location: '写字楼门口',
+      time: '日',
+      storyline: 'B线 · 余波',
+      color: 'var(--line-b)',
+      sync: 'ok',
+      elements: [
+        { id: 'e14', type: 'action', text: '阳光刺眼。林默把工牌扔进垃圾桶，手机屏幕亮起一条加密短信。' },
+        { id: 'e15', type: 'character', char: '林默', ext: 'V.O.', voice: '冷静克制' },
+        { id: 'e16', type: 'dialogue', char: '林默', text: '游戏，现在才刚开始。' }
+      ]
+    }
+  ];
+
+  let activeSceneId = 's1';
+  let focusChar = null;
+  let speakingIdx = -1;
+  let tableReadTimer = null;
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  function switchTab(tab, btn) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    const studio = document.getElementById('studioView');
+    const plan = document.getElementById('planView');
+    if (tab === 'studio') {
+      studio.classList.remove('hidden');
+      plan.classList.remove('active');
+    } else {
+      studio.classList.add('hidden');
+      plan.classList.add('active');
+    }
+  }
+
+  function renderScenes() {
+    const container = document.getElementById('sceneList');
+    container.innerHTML = scenes.map(s => `
+      <div class="scene-card ${s.id === activeSceneId ? 'active' : ''}" onclick="selectScene('${s.id}')">
+        <div class="scene-card-top">
+          <span><span class="storyline-dot" style="background:${s.color}"></span>第 ${s.num} 场 · ${s.location}</span>
+          <span class="sync-pill ${s.sync === 'ok' ? 'sync-ok' : 'sync-stale'}">${s.sync === 'ok' ? '分镜已同步' : '待复核'}</span>
+        </div>
+        <div class="scene-card-meta">
+          <span>${s.ie} · ${s.time}</span>
+          <span>${s.storyline}</span>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function selectScene(id) {
+    stopTableRead();
+    activeSceneId = id;
+    renderScenes();
+    renderScript();
+  }
+
+  function setFocusChar(name, btn) {
+    focusChar = name;
+    btn.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    renderScript();
+  }
+
+  function fixIssue(elId) {
+    const scene = scenes.find(s => s.id === activeSceneId);
+    const el = scene.elements.find(e => e.id === elId);
+    if (!el || !el.issue) return;
+    el.text = el.issue.fix;
+    delete el.issue;
+    scene.sync = 'stale';
+    renderScenes();
+    renderScript();
+    renderStats();
+    showToast('已就地修复该行，并标记下游分镜为「待复核」');
+  }
+
+  function renderScript() {
+    const scene = scenes.find(s => s.id === activeSceneId);
+    const showInspections = document.getElementById('inlineCheckToggle').checked;
+    const page = document.getElementById('scriptPage');
+
+    const headerHtml = `
+      <div class="scene-heading">
+        <span><span class="storyline-dot" style="background:${scene.color}"></span>第 ${scene.num} 场  ${scene.ie} ${scene.location} - ${scene.time}</span>
+        <span style="font-size:12px;font-weight:500;color:var(--text-muted)">${scene.storyline}</span>
+      </div>
+    `;
+
+    const rowsHtml = scene.elements.map((el, idx) => {
+      const isCharMatch = !focusChar || el.char === focusChar;
+      const cls = [
+        'el-row',
+        focusChar ? (isCharMatch ? 'highlighted' : 'dimmed') : '',
+        speakingIdx === idx ? 'speaking' : ''
+      ].join(' ');
+
+      let inner = '';
+      if (el.type === 'action') inner = `<div class="el-action">${el.text}</div>`;
+      if (el.type === 'character') inner = `<div class="el-character">${el.char}${el.ext ? ` (${el.ext})` : ''} <span class="voice-tag">音色：${el.voice}</span></div>`;
+      if (el.type === 'paren') inner = `<div class="el-paren">（${el.text}）</div>`;
+      if (el.type === 'dialogue') inner = `<div class="el-dialogue">${el.text}</div>`;
+      if (el.type === 'transition') inner = `<div class="el-transition">${el.text}</div>`;
+
+      let insp = '';
+      if (showInspections && el.issue) {
+        const icls = el.issue.level === 'err' ? 'inspection-err' : 'inspection-warn';
+        insp = `
+          <div class="inspection-bar ${icls}">
+            <span>⚠ ${el.issue.msg}</span>
+            <button class="fix-btn" onclick="fixIssue('${el.id}')">一键就地修复</button>
+          </div>
+        `;
+      }
+      return `<div class="${cls}">${inner}${insp}</div>`;
+    }).join('');
+
+    page.innerHTML = headerHtml + rowsHtml;
+  }
+
+  function renderStats() {
+    let totalDialogueChars = 0;
+    let totalActions = 0;
+    const byChar = {};
+    let interior = 0, exterior = 0, day = 0, night = 0;
+
+    scenes.forEach(s => {
+      if (s.ie.includes('内')) interior++; else exterior++;
+      if (s.time === '日') day++; else night++;
+      s.elements.forEach(e => {
+        if (e.type === 'action') totalActions++;
+        if (e.type === 'dialogue') {
+          const len = e.text.length;
+          totalDialogueChars += len;
+          byChar[e.char] = (byChar[e.char] || 0) + len;
+        }
+      });
+    });
+
+    const sec = Math.round(totalDialogueChars / 4.5 + totalActions * 2.5);
+    document.getElementById('durationBadge').textContent = `全集预估 ${sec}s`;
+    const totalScenes = scenes.length;
+    document.getElementById('statRatio').textContent = `${Math.round(interior/totalScenes*100)}% / ${Math.round(exterior/totalScenes*100)}%`;
+    document.getElementById('statDayNight').textContent = `${day} / ${night}`;
+
+    const bars = Object.entries(byChar).sort((a,b) => b[1] - a[1]).map(([name, len]) => {
+      const pct = totalDialogueChars ? Math.round(len / totalDialogueChars * 100) : 0;
+      return `
+        <div class="bar-row">
+          <div class="bar-head"><span>${name}</span><span>${pct}% (${len}字)</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+        </div>
+      `;
+    }).join('');
+    document.getElementById('charBars').innerHTML = bars;
+  }
+
+  function applyRefactor() {
+    const oldVal = document.getElementById('refactorOld').value;
+    const newVal = document.getElementById('refactorNew').value.trim();
+    if (!newVal) {
+      showToast('请输入新的名称');
+      return;
+    }
+    let count = 0;
+    scenes.forEach(s => {
+      if (s.location === oldVal) { s.location = newVal; count++; }
+      s.elements.forEach(e => {
+        if (e.char === oldVal) { e.char = newVal; count++; }
+        if (e.text && e.text.includes(oldVal)) {
+          e.text = e.text.split(oldVal).join(newVal);
+          count++;
+        }
+      });
+    });
+    const opt = document.querySelector(`#refactorOld option[value="${oldVal}"]`);
+    if (opt) {
+      opt.value = newVal;
+      opt.textContent = opt.textContent.split('：')[0] + '：' + newVal;
+    }
+    document.getElementById('refactorNew').value = '';
+    renderScenes();
+    renderScript();
+    renderStats();
+    showToast(`已完成全局重构：更新了 ${count} 处引用`);
+  }
+
+  function applyTemplateHint() {
+    const val = document.getElementById('templateSelect').value;
+    const map = {
+      urban: '【节拍骨架】0-5s 量化羞辱 → 25s 隐忍亮底牌 → 50s 见证人打脸 → 集末卡在对方破防瞬间',
+      suspense: '【节拍骨架】0-5s 异常现场 → 25s 证词矛盾 → 50s 监控时间差反转 → 集末新嫌疑人推门',
+      romance: '【节拍骨架】0-5s 契约甩脸 → 25s 暗中护短 → 50s 误会升温 → 集末旧人突然归来'
+    };
+    const scene = scenes.find(s => s.id === activeSceneId);
+    scene.elements.unshift({ id: 'tpl_' + Date.now(), type: 'action', text: map[val] });
+    renderScript();
+    showToast('已将短剧节拍骨架插入当前场次顶部');
+  }
+
+  function stopTableRead() {
+    if (tableReadTimer) {
+      clearInterval(tableReadTimer);
+      tableReadTimer = null;
+    }
+    speakingIdx = -1;
+    const btn = document.getElementById('tableReadBtn');
+    btn.textContent = '▶ 多音色围读试听';
+    btn.classList.remove('playing');
+  }
+
+  function toggleTableRead() {
+    if (tableReadTimer) {
+      stopTableRead();
+      renderScript();
+      return;
+    }
+    const scene = scenes.find(s => s.id === activeSceneId);
+    const btn = document.getElementById('tableReadBtn');
+    btn.textContent = '⏹ 停止围读';
+    btn.classList.add('playing');
+    speakingIdx = 0;
+    renderScript();
+    tableReadTimer = setInterval(() => {
+      speakingIdx++;
+      if (speakingIdx >= scene.elements.length) {
+        stopTableRead();
+      }
+      renderScript();
+    }, 1100);
+  }
+
+  function syncStoryboard() {
+    scenes.forEach(s => s.sync = 'ok');
+    renderScenes();
+    showToast('已将改动场次增量同步至下游分镜与配音清单');
+  }
+
+  renderScenes();
+  renderScript();
+  renderStats();
+</script>
+</body>
+</html>

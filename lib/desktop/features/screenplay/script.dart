@@ -33,6 +33,7 @@ import '../../../shared/widgets/screenplay/document_editor.dart';
 import '../../../shared/widgets/screenplay/document_session.dart';
 import '../narration/button.dart';
 import 'character_picker.dart';
+import 'refactor_dialog.dart';
 import 'review_dialog.dart';
 import 'revision_dialog.dart';
 
@@ -73,6 +74,9 @@ class ScreenplayScriptRegion extends HookConsumerWidget {
     if (episode == null) {
       return const SizedBox.shrink();
     }
+    final showCraftBar = useState(false);
+    final focusCharacterId = useState<String?>(null);
+    final showInlineInspections = useState(true);
 
     ScreenplayExportImportService buildIoService() {
       final db = ref.read(novelContentDatabaseProvider(path));
@@ -260,11 +264,85 @@ class ScreenplayScriptRegion extends HookConsumerWidget {
       scope: ScreenplayEditorScope(episode, selectedSceneId: workspace.sceneId),
       registerFlush: registerFlush,
       onVisibleSceneChanged: onVisibleSceneChanged,
+      focusCharacterId: showCraftBar.value ? focusCharacterId.value : null,
+      showInlineInspections: showCraftBar.value && showInlineInspections.value,
+      onInlineFixPrompt: onSendAiPrompt,
+      subheaderBuilder: !showCraftBar.value
+          ? null
+          : (context, session) {
+              final colors = RevericTheme.colorsOf(context);
+              final typo = RevericTheme.typographyOf(context);
+              final characters =
+                  ref.watch(characterProfilesProvider(path)).value ?? const [];
+              final inEpisodeIds = <String>{
+                for (final el in session.controller.value)
+                  if (el.characterId != null) el.characterId!,
+              };
+              final visibleChars = characters
+                  .where((c) => inEpisodeIds.contains(c.id))
+                  .toList();
+              return Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: RevericSpacing.x3l,
+                  vertical: RevericSpacing.xs,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainer,
+                  border: Border(
+                    bottom: BorderSide(color: colors.borderSubtle),
+                  ),
+                ),
+                child: Wrap(
+                  spacing: RevericSpacing.sm,
+                  runSpacing: RevericSpacing.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    ChoiceChip(
+                      label: Text(
+                        context.t(LocaleKeys.screenplayFocusAllCharacters),
+                        style: typo.uiTiny,
+                      ),
+                      selected: focusCharacterId.value == null,
+                      onSelected: (_) => focusCharacterId.value = null,
+                    ),
+                    for (final ch in visibleChars)
+                      ChoiceChip(
+                        label: Text(ch.name, style: typo.uiTiny),
+                        selected: focusCharacterId.value == ch.id,
+                        onSelected: (_) => focusCharacterId.value =
+                            focusCharacterId.value == ch.id ? null : ch.id,
+                      ),
+                    FilterChip(
+                      label: Text(
+                        context.t(LocaleKeys.screenplayInlineCheckToggle),
+                        style: typo.uiTiny,
+                      ),
+                      selected: showInlineInspections.value,
+                      onSelected: (v) => showInlineInspections.value = v,
+                    ),
+                    RevericButton.text(
+                      size: RevericButtonSize.compact,
+                      label: context.t(LocaleKeys.screenplayRefactorAction),
+                      icon: RevericIcons.edit_outlined,
+                      onPressed: () =>
+                          showScreenplayRefactorDialog(context, databasePath: path),
+                    ),
+                  ],
+                ),
+              );
+            },
       toolbarTrailingBuilder: (context, session) => SizedBox(
         height: 36,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            RevericIconButton(
+              key: const ValueKey('screenplay-craft-bar-toggle'),
+              tooltip: context.t(LocaleKeys.screenplayInlineCheckToggle),
+              icon: RevericIcons.edit_note_outlined,
+              onPressed: () => showCraftBar.value = !showCraftBar.value,
+            ),
+            const SizedBox(width: RevericSpacing.xs),
           if (onSendAiPrompt != null) ...[
             Builder(
               builder: (buttonContext) => RevericButton.text(
