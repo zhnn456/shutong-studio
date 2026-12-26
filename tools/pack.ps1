@@ -32,10 +32,11 @@ $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
 
 # 1. 解析目标版本：显式传入优先，否则沿用 pubspec 当前版本。
 $pubspecPath = Join-Path $repo 'pubspec.yaml'
-$pubspec = Get-Content $pubspecPath -Raw
+$utf8NoBom = [Text.UTF8Encoding]::new($false)
+$pubspec = [IO.File]::ReadAllText($pubspecPath, $utf8NoBom)
 if ($Version) {
   $pubspec = [regex]::Replace($pubspec, '(?m)^version: .+$', "version: $Version+1")
-  Set-Content $pubspecPath -Value $pubspec -Encoding utf8 -NoNewline
+  [IO.File]::WriteAllText($pubspecPath, $pubspec, $utf8NoBom)
 }
 $match = [regex]::Match($pubspec, '(?m)^version:\s*([0-9]+\.[0-9]+\.[0-9]+)')
 if (-not $match.Success) { throw 'pubspec.yaml 里找不到 version' }
@@ -53,9 +54,9 @@ $setupIss = Join-Path $versionDir "shutong-ai-writing-$Version.iss"
 
 # 2. 关于页显示的版本常量必须同步，否则用户看到的是旧号。
 $configPath = Join-Path $repo 'lib\shared\app_config.dart'
-$config = Get-Content $configPath -Raw
+$config = [IO.File]::ReadAllText($configPath, $utf8NoBom)
 $config = [regex]::Replace($config, "const appVersion = '[^']*';", "const appVersion = '$Version';")
-Set-Content $configPath -Value $config -Encoding utf8 -NoNewline
+[IO.File]::WriteAllText($configPath, $config, $utf8NoBom)
 
 # 3. 从仓库内模板生成当前版本的 Inno 脚本，输出目录和文件名不再带 latest。
 if (-not (Test-Path $templateIss)) { throw "找不到 Inno 模板：$templateIss" }
