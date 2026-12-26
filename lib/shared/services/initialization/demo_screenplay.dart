@@ -21,6 +21,7 @@ import '../novel_content.dart';
 import '../screenplay_service.dart';
 import '../../utils/short_entity_id.dart';
 import 'demo_screenplay_data.dart';
+import 'demo_short_drama_data.dart';
 import '../image_library_service.dart';
 
 final _log = AppLogger.forModule('DemoScreenplay');
@@ -34,9 +35,73 @@ Future<void> seedDemoScreenplay(AppDatabase database) async {
   await createDemoScreenplay(database);
 }
 
+Future<void> seedShortDramaSampleScreenplay(AppDatabase database) async {
+  final existing = await database.novelDao.getShelfByTitle(
+    shortDramaSampleTitle,
+  );
+  if (existing != null) {
+    _log.info('skip short drama sample: shelf title exists id=${existing.id}');
+    return;
+  }
+  await createShortDramaSampleScreenplay(database);
+}
+
 Future<String> createDemoScreenplay(
   AppDatabase database, {
   ShortEntityIdBuilder idBuilder = buildShortEntityId,
+}) {
+  return _createSeededScreenplay(
+    database,
+    idBuilder: idBuilder,
+    title: demoScreenplayTitle,
+    seasonTitle: demoScreenplaySeasonTitle,
+    description: demoScreenplayDescription,
+    tags: demoScreenplayTags,
+    category: demoScreenplayCategory,
+    episodes: demoScreenplayEpisodes,
+    characters: demoScreenplayCharacters,
+    locations: demoScreenplayLocations,
+    documents: demoScreenplayDocuments,
+    beats: demoScreenplayBeats,
+    scenes: demoScreenplayScenes,
+  );
+}
+
+Future<String> createShortDramaSampleScreenplay(
+  AppDatabase database, {
+  ShortEntityIdBuilder idBuilder = buildShortEntityId,
+}) {
+  return _createSeededScreenplay(
+    database,
+    idBuilder: idBuilder,
+    title: shortDramaSampleTitle,
+    seasonTitle: shortDramaSampleSeasonTitle,
+    description: shortDramaSampleDescription,
+    tags: shortDramaSampleTags,
+    category: shortDramaSampleCategory,
+    episodes: shortDramaSampleEpisodes,
+    characters: shortDramaSampleCharacters,
+    locations: shortDramaSampleLocations,
+    documents: shortDramaSampleDocuments,
+    beats: shortDramaSampleBeats,
+    scenes: shortDramaSampleScenes,
+  );
+}
+
+Future<String> _createSeededScreenplay(
+  AppDatabase database, {
+  required ShortEntityIdBuilder idBuilder,
+  required String title,
+  required String seasonTitle,
+  required String description,
+  required List<String> tags,
+  required String category,
+  required List<DemoScreenplayEpisodeSeed> episodes,
+  required List<DemoScreenplayCharacterSeed> characters,
+  required List<DemoScreenplayLocationSeed> locations,
+  required List<DemoScreenplayDocumentSeed> documents,
+  required List<DemoScreenplayBeatSeed> beats,
+  required List<DemoScreenplaySceneSeed> scenes,
 }) async {
   final screenplayId = idBuilder(ShortEntityIdType.screenplay);
   // 先建内容库再登记作品：失败只需删掉刚建的库文件，不会留下残缺作品。
@@ -44,7 +109,17 @@ Future<String> createDemoScreenplay(
   try {
     final contentDatabase = NovelContentDatabase(contentDatabasePath);
     try {
-      await _seedDemoContent(contentDatabase, idBuilder: idBuilder);
+      await _seedDemoContent(
+        contentDatabase,
+        idBuilder: idBuilder,
+        seasonTitle: seasonTitle,
+        episodes: episodes,
+        characters: characters,
+        locations: locations,
+        documents: documents,
+        beats: beats,
+        scenes: scenes,
+      );
     } finally {
       await contentDatabase.close();
     }
@@ -54,12 +129,12 @@ Future<String> createDemoScreenplay(
     );
     await database.novelDao.create(
       id: screenplayId,
-      title: demoScreenplayTitle,
-      description: demoScreenplayDescription,
+      title: title,
+      description: description,
       coverAssetId: coverAssetId,
       contentDatabasePath: contentDatabasePath,
-      tags: demoScreenplayTags,
-      category: demoScreenplayCategory,
+      tags: tags,
+      category: category,
       contentKind: contentKindScreenplay,
       type: novelTypeOriginal,
     );
@@ -97,20 +172,27 @@ Future<String?> _prepareDemoScreenplayCover(
 Future<void> _seedDemoContent(
   NovelContentDatabase database, {
   required ShortEntityIdBuilder idBuilder,
+  required String seasonTitle,
+  required List<DemoScreenplayEpisodeSeed> episodes,
+  required List<DemoScreenplayCharacterSeed> characters,
+  required List<DemoScreenplayLocationSeed> locations,
+  required List<DemoScreenplayDocumentSeed> documents,
+  required List<DemoScreenplayBeatSeed> beats,
+  required List<DemoScreenplaySceneSeed> scenes,
 }) async {
   final contentService = NovelContentService(database, idBuilder: idBuilder);
   final screenplayService = ScreenplayService(database, idBuilder: idBuilder);
   final structure = await screenplayService.createInitialStructure(
-    plannedEpisodeCount: demoScreenplayEpisodes.length,
+    plannedEpisodeCount: episodes.length,
   );
   await screenplayService.updateSeason(
     seasonId: structure.seasonId,
-    title: demoScreenplaySeasonTitle,
-    plannedEpisodeCount: Value<int?>(demoScreenplayEpisodes.length),
+    title: seasonTitle,
+    plannedEpisodeCount: Value<int?>(episodes.length),
   );
 
   final episodeIds = <int, String>{1: structure.episodeId};
-  for (final episode in demoScreenplayEpisodes) {
+  for (final episode in episodes) {
     final episodeId = episode.number == 1
         ? structure.episodeId
         : await screenplayService.createEpisode(
@@ -129,7 +211,7 @@ Future<void> _seedDemoContent(
   }
 
   final characterIds = <String, String>{};
-  for (final character in demoScreenplayCharacters) {
+  for (final character in characters) {
     final id = await contentService.createCharacterProfile(
       name: character.name,
       role: character.role,
@@ -154,7 +236,7 @@ Future<void> _seedDemoContent(
   }
 
   final locationIds = <String, String>{};
-  for (final location in demoScreenplayLocations) {
+  for (final location in locations) {
     final parentId = location.parentKey == null
         ? null
         : locationIds[location.parentKey];
@@ -170,7 +252,7 @@ Future<void> _seedDemoContent(
     locationIds[location.key] = id;
   }
 
-  for (final document in demoScreenplayDocuments) {
+  for (final document in documents) {
     await contentService.documentsService.createDocument(
       type: document.type,
       title: document.title,
@@ -186,7 +268,7 @@ Future<void> _seedDemoContent(
     throw StateError('Demo screenplay root was not created.');
   }
   final beatIds = <String, String>{};
-  for (final beat in demoScreenplayBeats) {
+  for (final beat in beats) {
     final episodeId = episodeIds[beat.episodeNumber];
     if (episodeId == null) {
       throw StateError(
@@ -202,7 +284,7 @@ Future<void> _seedDemoContent(
     );
   }
 
-  for (final scene in demoScreenplayScenes) {
+  for (final scene in scenes) {
     final episodeId = episodeIds[scene.episodeNumber];
     if (episodeId == null) {
       throw StateError(

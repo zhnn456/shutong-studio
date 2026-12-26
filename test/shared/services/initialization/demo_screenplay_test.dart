@@ -18,6 +18,7 @@ import 'package:reveric/shared/services/initialization/demo_screenplay.dart';
 import 'package:reveric/shared/services/app_initialization.dart';
 import 'package:reveric/shared/services/demo_novel.dart';
 import 'package:reveric/shared/services/initialization/demo_screenplay_data.dart';
+import 'package:reveric/shared/services/initialization/demo_short_drama_data.dart';
 import 'package:reveric/shared/utils/storage_paths.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -203,4 +204,47 @@ void main() {
       },
     );
   }
+
+  test('seeds short_drama_template_v1 sample with guide and 3 episodes', () async {
+    final tasks = defaultAppInitializationTasks()
+        .where((task) => task.id == 'short_drama_template_v1')
+        .toList();
+    expect(tasks, hasLength(1));
+
+    await ensureAppInitializationTasks(database: appDatabase, tasks: tasks);
+    await seedShortDramaSampleScreenplay(appDatabase);
+
+    final works = await appDatabase.novelDao.getAll();
+    expect(works, hasLength(1));
+    final sample = works.single;
+    expect(sample.title, shortDramaSampleTitle);
+    expect(sample.contentKind, contentKindScreenplay);
+
+    final contentDatabase = NovelContentDatabase(sample.contentDatabasePath!);
+    addTearDown(contentDatabase.close);
+    expect(
+      await contentDatabase.select(contentDatabase.screenplayEpisodes).get(),
+      hasLength(3),
+    );
+    expect(
+      await contentDatabase.select(contentDatabase.screenplayBeats).get(),
+      hasLength(6),
+    );
+    expect(
+      await contentDatabase.select(contentDatabase.screenplayScenes).get(),
+      hasLength(6),
+    );
+    expect(
+      await contentDatabase.select(contentDatabase.characterProfiles).get(),
+      hasLength(4),
+    );
+    expect(
+      await contentDatabase.select(contentDatabase.locations).get(),
+      hasLength(3),
+    );
+    expect(
+      await contentDatabase.select(contentDatabase.documents).get(),
+      hasLength(2),
+    );
+  });
 }

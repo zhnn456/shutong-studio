@@ -73,6 +73,10 @@ List<AppInitializationTask> defaultAppInitializationTasks() {
       run: seedDefaultAiShortcutActions,
     ),
     AppInitializationTask(id: 'demo_works_v1', run: _seedDemoWorks),
+    AppInitializationTask(
+      id: 'short_drama_template_v1',
+      run: seedShortDramaSampleScreenplay,
+    ),
   ];
 }
 
