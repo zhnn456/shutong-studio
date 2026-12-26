@@ -228,7 +228,7 @@ class ScreenplayScriptRegion extends HookConsumerWidget {
       );
     }
 
-    void showIoMenu(
+    void showMoreToolsMenu(
       BuildContext buttonContext,
       ScreenplayDocumentSession session,
     ) {
@@ -240,8 +240,54 @@ class ScreenplayScriptRegion extends HookConsumerWidget {
               box.localToGlobal(box.size.bottomRight(Offset.zero)) +
               const Offset(0, RevericSpacing.xs),
           anchor: Alignment.topRight,
-          minWidth: 190,
+          minWidth: 210,
           entries: [
+            RevericMenuItem(
+              label: buttonContext.t(LocaleKeys.screenplayInlineCheckToggle),
+              icon: RevericIcons.edit_note_outlined,
+              onTap: () => showCraftBar.value = !showCraftBar.value,
+            ),
+            RevericMenuItem(
+              label: buttonContext.t(LocaleKeys.screenplayReviewAction),
+              icon: RevericIcons.checklist_rounded,
+              onTap: () => unawaited(
+                showScreenplayReviewDialog(
+                  buttonContext,
+                  databasePath: path,
+                  onFixGate: onSendAiPrompt == null
+                      ? null
+                      : (gate) {
+                          onSendAiPrompt!(
+                            '剧本体检未通过「${gate.label}」(${gate.id})。\n'
+                            '问题详情：${gate.detail}\n'
+                            '请定位对应集/场次并给出并执行修复方案。',
+                          );
+                        },
+                ),
+              ),
+            ),
+            RevericMenuItem(
+              label: buttonContext.t(LocaleKeys.screenplayRevisionAction),
+              icon: RevericIcons.history_outlined,
+              onTap: () async {
+                await session.flush();
+                final doc = session.controller.screenplay;
+                if (doc != null && buttonContext.mounted) {
+                  await showScreenplayRevisionDialog(
+                    buttonContext,
+                    databasePath: path,
+                    document: doc,
+                  );
+                }
+              },
+            ),
+            RevericMenuItem(
+              label: buttonContext.t(LocaleKeys.screenplayRefactorAction),
+              icon: RevericIcons.edit_outlined,
+              onTap: () => unawaited(
+                showScreenplayRefactorDialog(buttonContext, databasePath: path),
+              ),
+            ),
             RevericMenuItem(
               label: buttonContext.t(LocaleKeys.screenplayImportFountainAction),
               icon: RevericIcons.upload_outlined,
@@ -336,77 +382,33 @@ class ScreenplayScriptRegion extends HookConsumerWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            RevericIconButton(
-              key: const ValueKey('screenplay-craft-bar-toggle'),
-              tooltip: context.t(LocaleKeys.screenplayInlineCheckToggle),
-              icon: RevericIcons.edit_note_outlined,
-              onPressed: () => showCraftBar.value = !showCraftBar.value,
+            if (onSendAiPrompt != null) ...[
+              Builder(
+                builder: (buttonContext) => RevericButton.text(
+                  key: const ValueKey('screenplay-ai-rewrite'),
+                  size: RevericButtonSize.compact,
+                  label: context.t(LocaleKeys.screenplayAiRewriteAction),
+                  icon: RevericIcons.auto_awesome,
+                  onPressed: () => showAiRewriteMenu(buttonContext, session),
+                ),
+              ),
+              const SizedBox(width: RevericSpacing.xs),
+            ],
+            NarrationButton(
+              workId: novel.id,
+              session: session,
+              sceneId: workspace.sceneId,
             ),
             const SizedBox(width: RevericSpacing.xs),
-          if (onSendAiPrompt != null) ...[
             Builder(
-              builder: (buttonContext) => RevericButton.text(
-                key: const ValueKey('screenplay-ai-rewrite'),
-                size: RevericButtonSize.compact,
-                label: context.t(LocaleKeys.screenplayAiRewriteAction),
-                icon: RevericIcons.auto_awesome,
-                onPressed: () => showAiRewriteMenu(buttonContext, session),
+              builder: (buttonContext) => RevericIconButton(
+                key: const ValueKey('screenplay-more-tools'),
+                tooltip: context.t(LocaleKeys.screenplayMoreToolsAction),
+                icon: RevericIcons.more_horiz,
+                onPressed: () => showMoreToolsMenu(buttonContext, session),
               ),
             ),
-            const SizedBox(width: RevericSpacing.xs),
           ],
-          RevericButton.text(
-            key: const ValueKey('screenplay-review'),
-            size: RevericButtonSize.compact,
-            label: context.t(LocaleKeys.screenplayReviewAction),
-            icon: RevericIcons.checklist_rounded,
-            onPressed: () => showScreenplayReviewDialog(
-              context,
-              databasePath: path,
-              onFixGate: onSendAiPrompt == null
-                  ? null
-                  : (gate) {
-                      onSendAiPrompt!(
-                        '剧本体检未通过「${gate.label}」(${gate.id})。\n'
-                        '问题详情：${gate.detail}\n'
-                        '请定位对应集/场次并给出并执行修复方案。',
-                      );
-                    },
-            ),
-          ),
-          const SizedBox(width: RevericSpacing.xs),
-          RevericIconButton(
-            key: const ValueKey('screenplay-revision'),
-            tooltip: context.t(LocaleKeys.screenplayRevisionAction),
-            icon: RevericIcons.history_outlined,
-            onPressed: () async {
-              await session.flush();
-              final doc = session.controller.screenplay;
-              if (doc != null && context.mounted) {
-                await showScreenplayRevisionDialog(
-                  context,
-                  databasePath: path,
-                  document: doc,
-                );
-              }
-            },
-          ),
-          const SizedBox(width: RevericSpacing.xs),
-          Builder(
-            builder: (buttonContext) => RevericIconButton(
-              key: const ValueKey('screenplay-io'),
-              tooltip: context.t(LocaleKeys.screenplayExportAction),
-              icon: RevericIcons.arrows_clockwise,
-              onPressed: () => showIoMenu(buttonContext, session),
-            ),
-          ),
-          const SizedBox(width: RevericSpacing.xs),
-          NarrationButton(
-            workId: novel.id,
-            session: session,
-            sceneId: workspace.sceneId,
-          ),
-        ],
         ),
       ),
       pickCharacter: (context, element) async {

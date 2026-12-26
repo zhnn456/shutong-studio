@@ -1158,5 +1158,7 @@
   "screenplay.stats_day_night": "Day / Night",
   "screenplay.stats_dialogue_share": "Dialogue share",
   "screenplay.revision_restore": "Restore",
-  "screenplay.revision_restored": "Restored {count} scenes to snapshot"
+  "screenplay.revision_restored": "Restored {count} scenes to snapshot",
+  "screenplay.empty_scene_hint": "Click to write action, or type \"Character:\" + Enter for dialogue…",
+  "screenplay.more_tools_action": "More tools"
 }

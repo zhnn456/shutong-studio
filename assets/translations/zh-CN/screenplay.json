@@ -1158,5 +1158,7 @@
   "screenplay.stats_day_night": "日戏/夜戏",
   "screenplay.stats_dialogue_share": "角色台词占比",
   "screenplay.revision_restore": "恢复此版本",
-  "screenplay.revision_restored": "已恢复 {count} 个场次到该快照版本"
+  "screenplay.revision_restored": "已恢复 {count} 个场次到该快照版本",
+  "screenplay.empty_scene_hint": "点击此处开始写动作，或输入「角色名：」回车直接写对白…",
+  "screenplay.more_tools_action": "更多工具"
 }

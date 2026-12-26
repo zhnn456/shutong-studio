@@ -262,15 +262,74 @@ class ScreenplayDocumentActions {
     if (c.value.isEmpty) {
       return;
     }
-    final type = c.value[c.positionAt(c.selection.extentOffset).index].type;
-    final index = screenplayBodyElementTypes.indexOf(type);
-    unawaited(
-      pick(
-        context,
-        screenplayBodyElementTypes[(index + (backward ? -1 : 1)) %
-            screenplayBodyElementTypes.length],
-      ),
+    final pos = c.positionAt(c.selection.extentOffset).index;
+    final type = c.value[pos].type;
+    // Tab 不弹出选人模态框：在对话块内流转 动作/括号/对白，块外流转 动作/转场/字幕/注释。
+    final inDialogue =
+        type == ScreenplayElementType.dialogue ||
+        type == ScreenplayElementType.parenthetical;
+    final ring = inDialogue || canChangeScreenplayElementType(c.value, pos, ScreenplayElementType.dialogue)
+        ? const <ScreenplayElementType>[
+            ScreenplayElementType.action,
+            ScreenplayElementType.parenthetical,
+            ScreenplayElementType.dialogue,
+            ScreenplayElementType.transition,
+            ScreenplayElementType.subtitle,
+            ScreenplayElementType.note,
+          ]
+        : const <ScreenplayElementType>[
+            ScreenplayElementType.action,
+            ScreenplayElementType.transition,
+            ScreenplayElementType.subtitle,
+            ScreenplayElementType.note,
+          ];
+    final idx = ring.indexOf(type);
+    final nextType = idx < 0
+        ? ScreenplayElementType.action
+        : ring[(idx + (backward ? -1 : 1)) % ring.length];
+    unawaited(pick(context, nextType));
+  }
+
+  /// 在动作行输入「角色名：」并回车时，若匹配已有角色档案则自动转为角色+对白。
+  bool tryConvertCharacterCueOnEnter(String id) {
+    final c = session.controller;
+    final index = session.indices[id];
+    if (index == null || index < 0 || index >= c.value.length) {
+      return false;
+    }
+    final current = c.value[index];
+    if (current.type != ScreenplayElementType.action) {
+      return false;
+    }
+    final match = RegExp(r'^([^\s：:]{1,16})[：:]$').firstMatch(
+      current.text.trim(),
     );
+    if (match == null) {
+      return false;
+    }
+    final rawName = match.group(1)!.trim();
+    String? matchedId;
+    for (final entry in c.characterNames.entries) {
+      if (entry.value.trim() == rawName) {
+        matchedId = entry.key;
+        break;
+      }
+    }
+    if (matchedId == null) {
+      return false;
+    }
+    final updated = changeScreenplayElementType(
+      current,
+      ScreenplayElementType.character,
+      characterId: matchedId,
+    );
+    final nodes = [...c.value]..[index] = updated;
+    final dialogue = prepareScreenplayDialogue(nodes, index);
+    c.edit(dialogue.elements);
+    c.select(
+      TextSelection.collapsed(offset: c.startOf(dialogue.index)),
+    );
+    return true;
   }
 
   void update(String id, String text) {
@@ -519,12 +578,27 @@ class _DocumentNode extends HookWidget {
                 },
                 child: MouseRegion(
                   cursor: SystemMouseCursors.text,
-                  child: SizedBox(
+                  child: Container(
                     height:
                         screenplayElementTopSpacing(
                           ScreenplayElementType.action,
                         ) +
                         lineHeight,
+                    padding: EdgeInsets.only(
+                      left: actions.mobile ? 0 : ScreenplayElementLayout.gutter,
+                      top: screenplayElementTopSpacing(
+                        ScreenplayElementType.action,
+                      ),
+                    ),
+                    alignment: Alignment.topLeft,
+                    child: Text(
+                      context.t(LocaleKeys.screenplayEmptySceneHint),
+                      style: styles.action.copyWith(
+                        color: RevericTheme.colorsOf(
+                          context,
+                        ).textSubtle.withValues(alpha: 0.65),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -601,7 +675,11 @@ class _DocumentNode extends HookWidget {
               : TextAlign.left,
           onChanged: (text) => actions.update(id, text),
           onFocused: () {},
-          onEnter: (_) => unawaited(c.enter(soft: false)),
+          onEnter: (_) {
+            if (!actions.tryConvertCharacterCueOnEnter(id)) {
+              unawaited(c.enter(soft: false));
+            }
+          },
           onTab: (backward) => actions.cycleType(context, backward),
           prefix: element.type == ScreenplayElementType.parenthetical
               ? '（'

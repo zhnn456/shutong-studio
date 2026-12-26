@@ -7986,4 +7986,6 @@ abstract final class LocaleKeys {
       'screenplay.stats_dialogue_share';
   static const screenplayRevisionRestore = 'screenplay.revision_restore';
   static const screenplayRevisionRestored = 'screenplay.revision_restored';
+  static const screenplayEmptySceneHint = 'screenplay.empty_scene_hint';
+  static const screenplayMoreToolsAction = 'screenplay.more_tools_action';
 }
