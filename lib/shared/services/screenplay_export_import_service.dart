@@ -81,16 +81,27 @@ class ScreenplayExportImportService {
 
     final characterNames = await loadCharacterNames();
     final locationNames = await loadLocationNames();
-    final content = ScreenplayFormatCodec.export(
-      document,
-      format: format,
-      characterNames: characterNames,
-      locationNames: locationNames,
-      title: title,
-      episodeTitle: episodeTitle,
-    );
     final file = File(location.path);
-    await file.writeAsString(content, flush: true);
+    if (format == ScreenplayExportFormat.docx) {
+      final bytes = ScreenplayFormatCodec.exportToDocxBytes(
+        document,
+        characterNames: characterNames,
+        locationNames: locationNames,
+        title: title,
+        episodeTitle: episodeTitle,
+      );
+      await file.writeAsBytes(bytes, flush: true);
+    } else {
+      final content = ScreenplayFormatCodec.export(
+        document,
+        format: format,
+        characterNames: characterNames,
+        locationNames: locationNames,
+        title: title,
+        episodeTitle: episodeTitle,
+      );
+      await file.writeAsString(content, flush: true);
+    }
     return location.path;
   }
 

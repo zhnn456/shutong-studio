@@ -154,6 +154,43 @@ class _ScreenplayRevisionPanelState
     }
   }
 
+  Future<void> _restoreSnapshot(ScreenplaySnapshot snapshot) async {
+    if (_saving || snapshot.elements.isEmpty) {
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      final snapshotService = ScreenplaySnapshotService(
+        ref.read(appDatabaseProvider),
+      );
+      final count = await snapshotService.restoreSnapshot(
+        screenplayService: ref.read(
+          screenplayServiceProvider(widget.databasePath),
+        ),
+        currentDocument: widget.document,
+        snapshot: snapshot,
+      );
+      if (!mounted) {
+        return;
+      }
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.t(
+              LocaleKeys.screenplayRevisionRestored,
+              namedArgs: {'count': '$count'},
+            ),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _saving = false);
+      }
+    }
+  }
+
   Future<void> _deleteSnapshot(ScreenplaySnapshot snapshot) async {
     await ScreenplaySnapshotService(
       ref.read(appDatabaseProvider),
@@ -212,6 +249,14 @@ class _ScreenplayRevisionPanelState
                 label: context.t(LocaleKeys.screenplayRevisionSave),
                 onPressed: _saving ? null : _saveSnapshot,
               ),
+              if (selected != null && selected.elements.isNotEmpty) ...[
+                const SizedBox(width: RevericSpacing.xs),
+                RevericButton.secondary(
+                  size: RevericButtonSize.compact,
+                  label: context.t(LocaleKeys.screenplayRevisionRestore),
+                  onPressed: _saving ? null : () => _restoreSnapshot(selected),
+                ),
+              ],
               const SizedBox(width: RevericSpacing.sm),
               IconButton(
                 icon: Icon(Icons.close, size: 18, color: colors.textSecondary),

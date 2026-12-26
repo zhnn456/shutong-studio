@@ -1156,5 +1156,7 @@
   "screenplay.focus_all_characters": "All cast",
   "screenplay.stats_ie_ratio": "INT / EXT",
   "screenplay.stats_day_night": "Day / Night",
-  "screenplay.stats_dialogue_share": "Dialogue share"
+  "screenplay.stats_dialogue_share": "Dialogue share",
+  "screenplay.revision_restore": "Restore",
+  "screenplay.revision_restored": "Restored {count} scenes to snapshot"
 }

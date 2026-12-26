@@ -7984,4 +7984,6 @@ abstract final class LocaleKeys {
   static const screenplayStatsDayNight = 'screenplay.stats_day_night';
   static const screenplayStatsDialogueShare =
       'screenplay.stats_dialogue_share';
+  static const screenplayRevisionRestore = 'screenplay.revision_restore';
+  static const screenplayRevisionRestored = 'screenplay.revision_restored';
 }

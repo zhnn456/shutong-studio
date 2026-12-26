@@ -12,8 +12,10 @@ import 'dart:math' as math;
 
 import '../database/app_database.dart';
 import '../models/screenplay_document.dart';
+import '../models/screenplay_element.dart';
 import 'screenplay_format_codec.dart';
 import 'screenplay_metrics.dart';
+import 'screenplay_service.dart';
 
 enum ScreenplayDiffKind { equal, added, removed }
 
@@ -22,6 +24,40 @@ class ScreenplayDiffLine {
 
   final ScreenplayDiffKind kind;
   final String text;
+}
+
+class ScreenplaySnapshotElement {
+  const ScreenplaySnapshotElement({
+    required this.sceneId,
+    required this.type,
+    this.text = '',
+    this.characterId,
+    this.extension = '',
+  });
+
+  final String sceneId;
+  final String type;
+  final String text;
+  final String? characterId;
+  final String extension;
+
+  Map<String, dynamic> toJson() => {
+    'sceneId': sceneId,
+    'type': type,
+    if (text.isNotEmpty) 'text': text,
+    if (characterId != null) 'characterId': characterId,
+    if (extension.isNotEmpty) 'extension': extension,
+  };
+
+  factory ScreenplaySnapshotElement.fromJson(Map<String, dynamic> json) {
+    return ScreenplaySnapshotElement(
+      sceneId: json['sceneId'] as String? ?? '',
+      type: json['type'] as String? ?? 'action',
+      text: json['text'] as String? ?? '',
+      characterId: json['characterId'] as String?,
+      extension: json['extension'] as String? ?? '',
+    );
+  }
 }
 
 class ScreenplaySnapshot {
@@ -33,6 +69,7 @@ class ScreenplaySnapshot {
     required this.sceneCount,
     required this.wordCount,
     required this.lines,
+    this.elements = const [],
   });
 
   final String id;
@@ -42,6 +79,7 @@ class ScreenplaySnapshot {
   final int sceneCount;
   final int wordCount;
   final List<String> lines;
+  final List<ScreenplaySnapshotElement> elements;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -51,6 +89,8 @@ class ScreenplaySnapshot {
     'sceneCount': sceneCount,
     'wordCount': wordCount,
     'lines': lines,
+    if (elements.isNotEmpty)
+      'elements': [for (final el in elements) el.toJson()],
   };
 
   factory ScreenplaySnapshot.fromJson(Map<String, dynamic> json) {
@@ -63,6 +103,10 @@ class ScreenplaySnapshot {
       wordCount: json['wordCount'] as int? ?? 0,
       lines: (json['lines'] as List<dynamic>? ?? const [])
           .map((e) => e.toString())
+          .toList(),
+      elements: (json['elements'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(ScreenplaySnapshotElement.fromJson)
           .toList(),
     );
   }
@@ -113,6 +157,17 @@ class ScreenplaySnapshotService {
       sceneCount: document.sceneOrder.length,
       wordCount: metrics.wordCount,
       lines: text.split('\n'),
+      elements: [
+        for (final raw in document.elements)
+          if (!raw.isHeading && raw.sceneId != null)
+            ScreenplaySnapshotElement(
+              sceneId: raw.sceneId!,
+              type: raw.type.name,
+              text: raw.text,
+              characterId: raw.characterId,
+              extension: raw.extension,
+            ),
+      ],
     );
     final existing = await listSnapshots(document.episodeId);
     final updated = [snapshot, ...existing].take(maxSnapshotsPerEpisode).toList();
@@ -121,6 +176,45 @@ class ScreenplaySnapshotService {
       value: jsonEncode([for (final item in updated) item.toJson()]),
     );
     return snapshot;
+  }
+
+  Future<int> restoreSnapshot({
+    required ScreenplayService screenplayService,
+    required ScreenplayDocument currentDocument,
+    required ScreenplaySnapshot snapshot,
+  }) async {
+    if (snapshot.elements.isEmpty) {
+      return 0;
+    }
+    final byScene = <String, List<ScreenplayElement>>{};
+    for (final item in snapshot.elements) {
+      if (!currentDocument.scenes.containsKey(item.sceneId)) {
+        continue;
+      }
+      byScene.putIfAbsent(item.sceneId, () => []).add(
+        ScreenplayElement(
+          type: screenplayElementTypeFromName(item.type),
+          text: item.text,
+          characterId: item.characterId,
+          extension: item.extension,
+        ),
+      );
+    }
+
+    var restoredScenes = 0;
+    for (final sceneId in currentDocument.sceneOrder) {
+      final elements = byScene[sceneId];
+      if (elements == null) {
+        continue;
+      }
+      await screenplayService.writeElements(
+        sceneId: sceneId,
+        elements: elements,
+        restoreHistory: true,
+      );
+      restoredScenes += 1;
+    }
+    return restoredScenes;
   }
 
   Future<void> deleteSnapshot(String episodeId, String snapshotId) async {

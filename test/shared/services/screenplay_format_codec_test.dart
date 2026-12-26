@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reveric/shared/models/screenplay_document.dart';
 import 'package:reveric/shared/models/screenplay_element.dart';
@@ -117,5 +120,32 @@ void main() {
     expect(paragraphs[1].getAttribute('Type'), 'Action');
     expect(paragraphs[2].getAttribute('Type'), 'Character');
     expect(paragraphs[2].innerText.trim(), '林默 (V.O.)');
+  });
+
+  test('exports valid Word .docx archive and printable HTML', () {
+    final docxBytes = ScreenplayFormatCodec.exportToDocxBytes(
+      doc,
+      characterNames: charNames,
+      locationNames: locNames,
+      title: '逆袭',
+    );
+    final archive = ZipDecoder().decodeBytes(docxBytes);
+    final docXmlEntry = archive.findFile('word/document.xml');
+    expect(docXmlEntry, isNotNull);
+    final docXml = XmlDocument.parse(
+      utf8.decode(docXmlEntry!.content as List<int>),
+    );
+    expect(docXml.rootElement.innerText, contains('林默 (V.O.)'));
+    expect(docXml.rootElement.innerText, contains('这笔账，今天算清楚。'));
+
+    final html = ScreenplayFormatCodec.exportToPrintableHtml(
+      doc,
+      characterNames: charNames,
+      locationNames: locNames,
+      title: '逆袭',
+    );
+    expect(html, contains('@media print'));
+    expect(html, contains('第 1 场'));
+    expect(html, contains('林默 (V.O.)'));
   });
 }

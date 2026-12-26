@@ -6,6 +6,10 @@
 // 遵循的 Rules:
 //   .agents/rules/code-style.md
 
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
 import 'package:xml/xml.dart';
 
 import '../models/screenplay_document.dart';
@@ -14,6 +18,8 @@ import '../models/screenplay_element.dart';
 enum ScreenplayExportFormat {
   fountain('fountain', 'Fountain (.fountain)'),
   fdx('fdx', 'Final Draft (.fdx)'),
+  docx('docx', 'Word (.docx)'),
+  printableHtml('html', 'Print / PDF (.html)'),
   markdown('md', 'Markdown (.md)'),
   plainText('txt', 'Plain Text (.txt)');
 
@@ -92,7 +98,265 @@ class ScreenplayFormatCodec {
         title: title,
         episodeTitle: episodeTitle,
       ),
+      ScreenplayExportFormat.printableHtml => exportToPrintableHtml(
+        document,
+        characterNames: characterNames,
+        locationNames: locationNames,
+        title: title,
+        episodeTitle: episodeTitle,
+      ),
+      ScreenplayExportFormat.docx => exportToPlainText(
+        document,
+        characterNames: characterNames,
+        locationNames: locationNames,
+        title: title,
+        episodeTitle: episodeTitle,
+      ),
     };
+  }
+
+  static String exportToPrintableHtml(
+    ScreenplayDocument document, {
+    Map<String, String> characterNames = const {},
+    Map<String, String> locationNames = const {},
+    String? title,
+    String? episodeTitle,
+  }) {
+    final body = StringBuffer();
+    if (title != null && title.trim().isNotEmpty) {
+      body.writeln('<h1 class="doc-title">${_htmlEscape(title.trim())}</h1>');
+      if (episodeTitle != null && episodeTitle.trim().isNotEmpty) {
+        body.writeln(
+          '<div class="doc-sub">${_htmlEscape(episodeTitle.trim())}</div>',
+        );
+      }
+    }
+    var sceneNum = 0;
+    for (final raw in document.elements) {
+      final el = raw.normalized();
+      switch (el.type) {
+        case ScreenplayElementType.scene_heading:
+          sceneNum += 1;
+          final heading = formatHeading(
+            el,
+            locationNames: locationNames,
+            englishPrefix: false,
+          );
+          body.writeln(
+            '<div class="scene-heading">第 $sceneNum 场  ${_htmlEscape(heading)}</div>',
+          );
+        case ScreenplayElementType.action:
+          body.writeln('<div class="action">${_htmlEscape(el.text)}</div>');
+        case ScreenplayElementType.character:
+          final name = _resolveCharacterName(el.characterId, characterNames);
+          final ext = el.extension.isEmpty ? '' : ' (${el.extension})';
+          body.writeln(
+            '<div class="character">${_htmlEscape('$name$ext')}</div>',
+          );
+        case ScreenplayElementType.parenthetical:
+          body.writeln(
+            '<div class="paren">（${_htmlEscape(el.text.trim())}）</div>',
+          );
+        case ScreenplayElementType.dialogue:
+          body.writeln('<div class="dialogue">${_htmlEscape(el.text)}</div>');
+        case ScreenplayElementType.transition:
+          body.writeln(
+            '<div class="transition">${_htmlEscape(el.text.trim())}</div>',
+          );
+        case ScreenplayElementType.subtitle:
+          body.writeln(
+            '<div class="subtitle">${_htmlEscape(el.text.trim())}</div>',
+          );
+        case ScreenplayElementType.note:
+          body.writeln(
+            '<div class="note">[注] ${_htmlEscape(el.text.trim())}</div>',
+          );
+      }
+    }
+
+    return '''<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>${_htmlEscape(title ?? '剧本')}</title>
+<style>
+  @page { size: A4; margin: 22mm 24mm; }
+  body { font-family: "Songti SC", "SimSun", Georgia, serif; color: #1a1a1a; margin: 0; background: #f5f5f5; }
+  .toolbar { position: sticky; top: 0; background: #fff; border-bottom: 1px solid #ddd; padding: 10px 20px; display: flex; justify-content: flex-end; }
+  .print-btn { background: #b85d2b; color: #fff; border: none; border-radius: 999px; padding: 7px 16px; cursor: pointer; font-size: 13px; }
+  .page { max-width: 720px; margin: 24px auto; background: #fff; padding: 48px 56px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); line-height: 1.7; font-size: 14.5px; }
+  .doc-title { text-align: center; font-size: 22px; margin: 0 0 6px; }
+  .doc-sub { text-align: center; color: #666; margin-bottom: 28px; font-size: 14px; }
+  .scene-heading { font-weight: 700; margin: 22px 0 10px; border-bottom: 1px solid #ccc; padding-bottom: 4px; page-break-after: avoid; }
+  .action { margin: 8px 0; }
+  .character { font-weight: 700; margin: 12px 0 2px 120px; page-break-after: avoid; }
+  .paren { margin: 0 0 2px 100px; color: #555; font-size: 13px; }
+  .dialogue { margin: 0 56px 8px 56px; }
+  .transition { text-align: right; font-weight: 700; margin: 12px 0; }
+  .subtitle { text-align: center; margin: 10px 0; font-style: italic; }
+  .note { color: #777; font-size: 12.5px; margin: 6px 0; }
+  @media print {
+    body { background: #fff; }
+    .toolbar { display: none; }
+    .page { box-shadow: none; margin: 0; padding: 0; max-width: none; }
+  }
+</style>
+</head>
+<body>
+<div class="toolbar"><button class="print-btn" onclick="window.print()">打印 / 另存为 PDF</button></div>
+<div class="page">
+$body
+</div>
+</body>
+</html>''';
+  }
+
+  /// 生成标准 Word OOXML (.docx) 字节流。
+  static Uint8List exportToDocxBytes(
+    ScreenplayDocument document, {
+    Map<String, String> characterNames = const {},
+    Map<String, String> locationNames = const {},
+    String? title,
+    String? episodeTitle,
+  }) {
+    const wNs = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+    final docBuilder = XmlBuilder();
+    docBuilder.processing('xml', 'version="1.0" encoding="UTF-8" standalone="yes"');
+    docBuilder.element(
+      'w:document',
+      attributes: {'xmlns:w': wNs},
+      nest: () {
+        docBuilder.element(
+          'w:body',
+          nest: () {
+            void addParagraph(
+              String text, {
+              bool bold = false,
+              int leftIndentTwips = 0,
+              String? align,
+            }) {
+              docBuilder.element(
+                'w:p',
+                nest: () {
+                  if (leftIndentTwips > 0 || align != null) {
+                    docBuilder.element(
+                      'w:pPr',
+                      nest: () {
+                        if (leftIndentTwips > 0) {
+                          docBuilder.element(
+                            'w:ind',
+                            attributes: {'w:left': '$leftIndentTwips'},
+                          );
+                        }
+                        if (align != null) {
+                          docBuilder.element('w:jc', attributes: {'w:val': align});
+                        }
+                      },
+                    );
+                  }
+                  docBuilder.element(
+                    'w:r',
+                    nest: () {
+                      if (bold) {
+                        docBuilder.element(
+                          'w:rPr',
+                          nest: () => docBuilder.element('w:b'),
+                        );
+                      }
+                      docBuilder.element(
+                        'w:t',
+                        attributes: {'xml:space': 'preserve'},
+                        nest: text,
+                      );
+                    },
+                  );
+                },
+              );
+            }
+
+            if (title != null && title.trim().isNotEmpty) {
+              addParagraph(title.trim(), bold: true, align: 'center');
+              if (episodeTitle != null && episodeTitle.trim().isNotEmpty) {
+                addParagraph(episodeTitle.trim(), align: 'center');
+              }
+            }
+
+            var sceneNum = 0;
+            for (final raw in document.elements) {
+              final el = raw.normalized();
+              switch (el.type) {
+                case ScreenplayElementType.scene_heading:
+                  sceneNum += 1;
+                  final heading = formatHeading(
+                    el,
+                    locationNames: locationNames,
+                    englishPrefix: false,
+                  );
+                  addParagraph('第 $sceneNum 场  $heading', bold: true);
+                case ScreenplayElementType.action:
+                  addParagraph(el.text);
+                case ScreenplayElementType.character:
+                  final name = _resolveCharacterName(
+                    el.characterId,
+                    characterNames,
+                  );
+                  final ext = el.extension.isEmpty ? '' : ' (${el.extension})';
+                  addParagraph('$name$ext', bold: true, leftIndentTwips: 1800);
+                case ScreenplayElementType.parenthetical:
+                  addParagraph(
+                    '（${el.text.trim()}）',
+                    leftIndentTwips: 1400,
+                  );
+                case ScreenplayElementType.dialogue:
+                  addParagraph(el.text, leftIndentTwips: 900);
+                case ScreenplayElementType.transition:
+                  addParagraph(el.text.trim(), bold: true, align: 'right');
+                case ScreenplayElementType.subtitle:
+                  addParagraph(el.text.trim(), align: 'center');
+                case ScreenplayElementType.note:
+                  addParagraph('[注] ${el.text.trim()}');
+              }
+            }
+          },
+        );
+      },
+    );
+
+    const contentTypesXml =
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        '<Default Extension="xml" ContentType="application/xml"/>'
+        '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+        '</Types>';
+
+    const relsXml =
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+        '</Relationships>';
+
+    final documentXml = docBuilder.buildDocument().toXmlString();
+    final archive = Archive()
+      ..addFile(_utf8ArchiveFile('[Content_Types].xml', contentTypesXml))
+      ..addFile(_utf8ArchiveFile('_rels/.rels', relsXml))
+      ..addFile(_utf8ArchiveFile('word/document.xml', documentXml));
+
+    final encoded = ZipEncoder().encode(archive);
+    return Uint8List.fromList(encoded);
+  }
+
+  static ArchiveFile _utf8ArchiveFile(String name, String content) {
+    final bytes = utf8.encode(content);
+    return ArchiveFile(name, bytes.length, bytes);
+  }
+
+  static String _htmlEscape(String text) {
+    return text
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;');
   }
 
   static String formatHeading(
