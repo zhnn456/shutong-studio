@@ -30,6 +30,7 @@ import '../../../shared/theme/theme.dart';
 import 'chips.dart';
 import 'chrome.dart';
 import 'overview_cards.dart';
+import 'pacing_chart.dart';
 import 'support.dart';
 
 /// 概览的统计范围。单季作品这一层在界面上根本不存在，范围恒为整部剧集。
@@ -166,13 +167,34 @@ class ScreenplayOverviewRegion extends HookConsumerWidget {
               else
                 // 概览不挂剧集/场次中栏，分集入口由这张看板给出；集号跨季会从 1
                 // 重来，所以多季时只排当前季。
-                ScreenplayEpisodeBoard(
-                  novelId: novel.id,
-                  path: path,
-                  episodes:
-                      episodesBySeason[currentSeason?.id] ??
-                      const <ScreenplayEpisodeRow>[],
-                  currentEpisodeId: currentEpisode?.id,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ScreenplayPacingCard(
+                      databasePath: path,
+                      episodes:
+                          episodesBySeason[currentSeason?.id] ??
+                          const <ScreenplayEpisodeRow>[],
+                      currentEpisodeId: currentEpisode?.id,
+                      onSelectEpisode: (episodeId) => ref
+                          .read(stateProvider.notifier)
+                          .update(
+                            workspace.copyWith(
+                              episodeId: episodeId,
+                              clearSceneId: true,
+                            ),
+                          ),
+                    ),
+                    const SizedBox(height: RevericSpacing.x3l),
+                    ScreenplayEpisodeBoard(
+                      novelId: novel.id,
+                      path: path,
+                      episodes:
+                          episodesBySeason[currentSeason?.id] ??
+                          const <ScreenplayEpisodeRow>[],
+                      currentEpisodeId: currentEpisode?.id,
+                    ),
+                  ],
                 ),
             ],
           ),

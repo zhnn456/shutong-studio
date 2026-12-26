@@ -4588,6 +4588,17 @@ class NovelEditorPage extends HookConsumerWidget {
                   onRegisterScreenplaySceneFlush: (flush) {
                     screenplaySceneFlush.value = flush;
                   },
+                  onScreenplayAiPrompt: (prompt) {
+                    contentSelection.value =
+                        const _EditorWorkspaceContentSelection();
+                    aiPanelCollapsed.value = false;
+                    pendingShortcutDraft.value = AiChatShortcutDraft(
+                      id:
+                          'screenplay_ai_${DateTime.now().microsecondsSinceEpoch}',
+                      text: prompt,
+                      autoSend: true,
+                    );
+                  },
                   chapters: chapters,
                   selectedChapterDetails: selectedChapterAsync.asData?.value,
                   lastWrittenChapter: lastWrittenChapter,

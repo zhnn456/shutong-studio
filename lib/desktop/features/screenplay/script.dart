@@ -1,26 +1,41 @@
-// 职责: 将桌面当前集挂接到共享剧本文档编辑器，提供朗读入口并按场次 ID 双向同步定位。
+// 职责: 将桌面当前集挂接到共享剧本文档编辑器，提供朗读、体检、快照、AI 润色与导入导出入口。
 // 关联文件:
 //   lib/shared/widgets/screenplay/document_editor.dart
 //   lib/shared/providers/screenplay_workspace_state_provider.dart
 //   lib/desktop/features/screenplay/character_picker.dart
+//   lib/desktop/features/screenplay/revision_dialog.dart
+//   lib/shared/services/screenplay_export_import_service.dart
 // 遵循的 Rules:
 //   .agents/rules/state-management.md
 //   .agents/rules/hooks.md
 //   .agents/rules/design-system.md
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import '../../../shared/database/app_database.dart';
+
 import '../../../shared/components/reveric_button.dart';
+import '../../../shared/components/reveric_context_menu.dart';
+import '../../../shared/components/reveric_icon_button.dart';
+import '../../../shared/database/app_database.dart';
 import '../../../shared/localization/app_localization.dart';
 import '../../../shared/localization/locale_keys.dart';
+import '../../../shared/providers/maps_providers.dart';
+import '../../../shared/providers/novel_providers.dart';
+import '../../../shared/providers/screenplay_providers.dart';
 import '../../../shared/providers/screenplay_workspace_state_provider.dart';
+import '../../../shared/services/screenplay_export_import_service.dart';
+import '../../../shared/services/screenplay_format_codec.dart';
 import '../../../shared/theme/theme.dart';
 import '../../../shared/widgets/screenplay/document_editor.dart';
+import '../../../shared/widgets/screenplay/document_session.dart';
+import '../narration/button.dart';
 import 'character_picker.dart';
 import 'review_dialog.dart';
-import '../narration/button.dart';
+import 'revision_dialog.dart';
+
 export 'script_status.dart';
 
 class ScreenplayScriptRegion extends HookConsumerWidget {
@@ -28,9 +43,13 @@ class ScreenplayScriptRegion extends HookConsumerWidget {
     super.key,
     required this.novel,
     required this.registerFlush,
+    this.onSendAiPrompt,
   });
+
   final Novel novel;
   final ValueChanged<Future<void> Function()?> registerFlush;
+  final ValueChanged<String>? onSendAiPrompt;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final path = novel.contentDatabasePath!;
@@ -54,29 +73,263 @@ class ScreenplayScriptRegion extends HookConsumerWidget {
     if (episode == null) {
       return const SizedBox.shrink();
     }
+
+    ScreenplayExportImportService buildIoService() {
+      final db = ref.read(novelContentDatabaseProvider(path));
+      return ScreenplayExportImportService(
+        database: db,
+        screenplayService: ref.read(
+          screenplayServiceProvider(path, novelId: novel.id),
+        ),
+        contentService: ref.read(novelContentServiceProvider(path)),
+        locationsService: ref.read(locationsServiceProvider(path)),
+      );
+    }
+
+    Future<void> exportAs(
+      BuildContext anchorContext,
+      ScreenplayDocumentSession session,
+      ScreenplayExportFormat format,
+    ) async {
+      await session.flush();
+      final doc = session.controller.screenplay;
+      if (doc == null || !anchorContext.mounted) {
+        return;
+      }
+      final savedPath = await buildIoService().exportDocumentToFile(
+        document: doc,
+        format: format,
+        suggestedBaseName: '${novel.title}_ep',
+        title: novel.title,
+      );
+      if (savedPath != null && anchorContext.mounted) {
+        ScaffoldMessenger.of(anchorContext).showSnackBar(
+          SnackBar(
+            content: Text(
+              anchorContext.t(
+                LocaleKeys.screenplayExportDone,
+                namedArgs: {'path': savedPath},
+              ),
+            ),
+          ),
+        );
+      }
+    }
+
+    Future<void> importFountain(
+      BuildContext anchorContext,
+      ScreenplayDocumentSession session,
+    ) async {
+      final doc = session.controller.screenplay;
+      if (doc == null) {
+        return;
+      }
+      final io = buildIoService();
+      final text = await io.pickFountainText();
+      if (text == null || !anchorContext.mounted) {
+        return;
+      }
+      await session.flush();
+      final result = await io.importFountainIntoEpisode(
+        screenplayId: doc.screenplayId,
+        episodeId: doc.episodeId,
+        source: text,
+      );
+      if (anchorContext.mounted) {
+        ScaffoldMessenger.of(anchorContext).showSnackBar(
+          SnackBar(
+            content: Text(
+              anchorContext.t(
+                LocaleKeys.screenplayImportFountainDone,
+                namedArgs: {
+                  'scenes': '${result.sceneCount}',
+                  'characters': '${result.createdCharacters}',
+                  'locations': '${result.createdLocations}',
+                },
+              ),
+            ),
+          ),
+        );
+      }
+    }
+
+    void triggerAiRewrite(
+      ScreenplayDocumentSession session,
+      String instruction,
+    ) {
+      final send = onSendAiPrompt;
+      if (send == null) {
+        return;
+      }
+      final controller = session.controller;
+      final selected = controller.selectedText().trim();
+      final sceneId =
+          workspace.sceneId ?? controller.screenplay?.sceneOrder.firstOrNull;
+      final targetScope = selected.isNotEmpty
+          ? '选中片段：\n$selected'
+          : sceneId != null
+          ? '当前场次（scene_id: $sceneId）'
+          : '当前集（episode_id: $episode）';
+      send('$instruction\n\n目标范围：$targetScope\n请直接按剧本工具规范写回对应场次元素。');
+    }
+
+    void showAiRewriteMenu(
+      BuildContext buttonContext,
+      ScreenplayDocumentSession session,
+    ) {
+      final box = buttonContext.findRenderObject()! as RenderBox;
+      unawaited(
+        showRevericContextMenu(
+          context: buttonContext,
+          position:
+              box.localToGlobal(box.size.bottomRight(Offset.zero)) +
+              const Offset(0, RevericSpacing.xs),
+          anchor: Alignment.topRight,
+          minWidth: 190,
+          entries: [
+            RevericMenuItem(
+              label: buttonContext.t(LocaleKeys.screenplayAiRewriteTighten),
+              icon: RevericIcons.edit,
+              onTap: () => triggerAiRewrite(
+                session,
+                '请把目标范围内的台词压缩为短句（单句尽量不超过15字），去掉解释腔，保留情绪张力。',
+              ),
+            ),
+            RevericMenuItem(
+              label: buttonContext.t(LocaleKeys.screenplayAiRewriteSubtext),
+              icon: RevericIcons.auto_awesome,
+              onTap: () => triggerAiRewrite(
+                session,
+                '请增强目标范围的潜台词与人物冲突，用反问、停顿和动作暗示代替直白说教。',
+              ),
+            ),
+            RevericMenuItem(
+              label: buttonContext.t(LocaleKeys.screenplayAiRewriteVisual),
+              icon: RevericIcons.movie_outlined,
+              onTap: () => triggerAiRewrite(
+                session,
+                '请将心理描写和抽象叙述改写为可拍摄的动作与画面元素，保留场次连续性。',
+              ),
+            ),
+            RevericMenuItem(
+              label: buttonContext.t(LocaleKeys.screenplayAiRewriteHook),
+              icon: RevericIcons.edit_note_outlined,
+              onTap: () => triggerAiRewrite(
+                session,
+                '请强化本场开场钩子与结尾卡点（悬念或反转），让节奏更符合竖屏短剧张力。',
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    void showIoMenu(
+      BuildContext buttonContext,
+      ScreenplayDocumentSession session,
+    ) {
+      final box = buttonContext.findRenderObject()! as RenderBox;
+      unawaited(
+        showRevericContextMenu(
+          context: buttonContext,
+          position:
+              box.localToGlobal(box.size.bottomRight(Offset.zero)) +
+              const Offset(0, RevericSpacing.xs),
+          anchor: Alignment.topRight,
+          minWidth: 190,
+          entries: [
+            RevericMenuItem(
+              label: buttonContext.t(LocaleKeys.screenplayImportFountainAction),
+              icon: RevericIcons.upload_outlined,
+              onTap: () => unawaited(importFountain(buttonContext, session)),
+            ),
+            for (final format in ScreenplayExportFormat.values)
+              RevericMenuItem(
+                label:
+                    '${buttonContext.t(LocaleKeys.screenplayExportAction)} ${format.label}',
+                icon: RevericIcons.download_outlined,
+                onTap: () => unawaited(exportAs(buttonContext, session, format)),
+              ),
+          ],
+        ),
+      );
+    }
+
     return ScreenplayDocumentEditor(
       novel: novel,
       scope: ScreenplayEditorScope(episode, selectedSceneId: workspace.sceneId),
       registerFlush: registerFlush,
       onVisibleSceneChanged: onVisibleSceneChanged,
-      toolbarTrailingBuilder: (context, session) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
+      toolbarTrailingBuilder: (context, session) => SizedBox(
+        height: 36,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+          if (onSendAiPrompt != null) ...[
+            Builder(
+              builder: (buttonContext) => RevericButton.text(
+                key: const ValueKey('screenplay-ai-rewrite'),
+                size: RevericButtonSize.compact,
+                label: context.t(LocaleKeys.screenplayAiRewriteAction),
+                icon: RevericIcons.auto_awesome,
+                onPressed: () => showAiRewriteMenu(buttonContext, session),
+              ),
+            ),
+            const SizedBox(width: RevericSpacing.xs),
+          ],
           RevericButton.text(
             key: const ValueKey('screenplay-review'),
             size: RevericButtonSize.compact,
             label: context.t(LocaleKeys.screenplayReviewAction),
             icon: RevericIcons.checklist_rounded,
-            onPressed: () =>
-                showScreenplayReviewDialog(context, databasePath: path),
+            onPressed: () => showScreenplayReviewDialog(
+              context,
+              databasePath: path,
+              onFixGate: onSendAiPrompt == null
+                  ? null
+                  : (gate) {
+                      onSendAiPrompt!(
+                        '剧本体检未通过「${gate.label}」(${gate.id})。\n'
+                        '问题详情：${gate.detail}\n'
+                        '请定位对应集/场次并给出并执行修复方案。',
+                      );
+                    },
+            ),
           ),
-          const SizedBox(width: RevericSpacing.sm),
+          const SizedBox(width: RevericSpacing.xs),
+          RevericIconButton(
+            key: const ValueKey('screenplay-revision'),
+            tooltip: context.t(LocaleKeys.screenplayRevisionAction),
+            icon: RevericIcons.history_outlined,
+            onPressed: () async {
+              await session.flush();
+              final doc = session.controller.screenplay;
+              if (doc != null && context.mounted) {
+                await showScreenplayRevisionDialog(
+                  context,
+                  databasePath: path,
+                  document: doc,
+                );
+              }
+            },
+          ),
+          const SizedBox(width: RevericSpacing.xs),
+          Builder(
+            builder: (buttonContext) => RevericIconButton(
+              key: const ValueKey('screenplay-io'),
+              tooltip: context.t(LocaleKeys.screenplayExportAction),
+              icon: RevericIcons.arrows_clockwise,
+              onPressed: () => showIoMenu(buttonContext, session),
+            ),
+          ),
+          const SizedBox(width: RevericSpacing.xs),
           NarrationButton(
             workId: novel.id,
             session: session,
             sceneId: workspace.sceneId,
           ),
         ],
+        ),
       ),
       pickCharacter: (context, element) async {
         final box = context.findRenderObject()! as RenderBox;

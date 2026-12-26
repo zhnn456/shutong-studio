@@ -829,6 +829,28 @@ class ScreenplayEditingController
           final result = prepareScreenplayDialogue(value, position.index);
           edit(result.elements);
           select(TextSelection.collapsed(offset: startOf(result.index)));
+        } else if (current.text.isEmpty &&
+            (current.type == ScreenplayElementType.dialogue ||
+                current.type == ScreenplayElementType.parenthetical)) {
+          final targetType = current.type == ScreenplayElementType.parenthetical
+              ? ScreenplayElementType.dialogue
+              : ScreenplayElementType.action;
+          final next = [...value]
+            ..[position.index] = keys.preserveKey(
+              current,
+              ScreenplayElement(
+                id: current.id,
+                episodeId: current.episodeId,
+                sceneId: current.sceneId,
+                type: targetType,
+              ),
+            );
+          edit(
+            next,
+            selectionAfter: TextSelection.collapsed(
+              offset: startOf(position.index),
+            ),
+          );
         } else {
           final before = current.text.substring(0, position.offset);
           final after = current.text.substring(position.offset);

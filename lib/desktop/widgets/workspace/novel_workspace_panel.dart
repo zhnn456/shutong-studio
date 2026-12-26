@@ -213,6 +213,7 @@ class NovelWorkspacePanel extends ConsumerWidget {
     this.onGenerateItemPhoto,
     this.databasePath,
     this.onRegisterScreenplaySceneFlush,
+    this.onScreenplayAiPrompt,
     this.onProductionPrompt,
     this.productionChat,
     this.editorFontFamily = 'Georgia',
@@ -308,6 +309,7 @@ class NovelWorkspacePanel extends ConsumerWidget {
 
   /// 剧本正文区挂载时交回它的落盘函数，宿主页在切走前调用；卸载时传 null。
   final ValueChanged<Future<void> Function()?>? onRegisterScreenplaySceneFlush;
+  final ValueChanged<String>? onScreenplayAiPrompt;
   final ProductionAsk? onProductionPrompt;
 
   /// 制片画布视图里浮在画布上的聊天层；不在画布视图时宿主传 null。
@@ -927,6 +929,7 @@ class NovelWorkspacePanel extends ConsumerWidget {
         return ScreenplayScriptRegion(
           novel: novel,
           registerFlush: onRegisterScreenplaySceneFlush ?? (_) {},
+          onSendAiPrompt: onScreenplayAiPrompt,
         );
       case NovelWorkspaceSection.screenplay_outline:
         return ScreenplayOutlineRegion(

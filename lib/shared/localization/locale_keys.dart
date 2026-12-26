@@ -7949,4 +7949,25 @@ abstract final class LocaleKeys {
   static const aiBatchAbortedSummary = 'workspace.ai_batch_aborted_summary';
   static const aiBatchFailedDetail = 'workspace.ai_batch_failed_detail';
   static const aiBatchFailedMore = 'workspace.ai_batch_failed_more';
+  // 剧本增强：导入导出、AI 润色、体检修复、节奏图与版本快照
+  static const screenplayExportAction = 'screenplay.export_action';
+  static const screenplayImportFountainAction =
+      'screenplay.import_fountain_action';
+  static const screenplayImportFountainDone = 'screenplay.import_fountain_done';
+  static const screenplayExportDone = 'screenplay.export_done';
+  static const screenplayAiRewriteAction = 'screenplay.ai_rewrite_action';
+  static const screenplayAiRewriteTighten = 'screenplay.ai_rewrite_tighten';
+  static const screenplayAiRewriteSubtext = 'screenplay.ai_rewrite_subtext';
+  static const screenplayAiRewriteVisual = 'screenplay.ai_rewrite_visual';
+  static const screenplayAiRewriteHook = 'screenplay.ai_rewrite_hook';
+  static const screenplayReviewGroupContinuity =
+      'screenplay.review_group_continuity';
+  static const screenplayReviewFixAction = 'screenplay.review_fix_action';
+  static const screenplayPacingTitle = 'screenplay.pacing_title';
+  static const screenplayPacingTargetHint = 'screenplay.pacing_target_hint';
+  static const screenplayRevisionAction = 'screenplay.revision_action';
+  static const screenplayRevisionTitle = 'screenplay.revision_title';
+  static const screenplayRevisionLabelHint = 'screenplay.revision_label_hint';
+  static const screenplayRevisionSave = 'screenplay.revision_save';
+  static const screenplayRevisionEmpty = 'screenplay.revision_empty';
 }

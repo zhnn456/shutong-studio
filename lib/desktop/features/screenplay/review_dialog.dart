@@ -20,6 +20,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../../shared/localization/app_localization.dart';
 import '../../../shared/localization/locale_keys.dart';
 import '../../../shared/providers/novel_providers.dart';
+import '../../../shared/services/review/continuity_gates.dart';
 import '../../../shared/services/review/outline_gate_loader.dart';
 import '../../../shared/services/review/outline_gates.dart';
 import '../../../shared/services/review/script_gate_loader.dart';
@@ -31,30 +32,41 @@ import '../../../shared/theme/theme.dart';
 Future<void> showScreenplayReviewDialog(
   BuildContext context, {
   required String databasePath,
+  ValueChanged<OutlineGateResult>? onFixGate,
 }) => showDialog<void>(
   context: context,
   builder: (_) => Dialog(
     child: SizedBox(
       width: 640,
       height: 560,
-      child: ScreenplayReviewPanel(databasePath: databasePath),
+      child: ScreenplayReviewPanel(
+        databasePath: databasePath,
+        onFixGate: onFixGate,
+      ),
     ),
   ),
 );
 
-/// 体检结果：两组门 + 统计。
+/// 体检结果：四组门 + 统计。
 class ScreenplayReviewResult {
   const ScreenplayReviewResult({
     required this.outline,
     required this.script,
     required this.storyboard,
+    this.continuity = const [],
   });
 
   final List<OutlineGateResult> outline;
   final List<OutlineGateResult> script;
   final List<OutlineGateResult> storyboard;
+  final List<OutlineGateResult> continuity;
 
-  List<OutlineGateResult> get all => [...outline, ...script, ...storyboard];
+  List<OutlineGateResult> get all => [
+    ...outline,
+    ...script,
+    ...storyboard,
+    ...continuity,
+  ];
 
   int get total => all.length;
   int get failures => all.where((gate) => gate.failed).length;
@@ -63,9 +75,14 @@ class ScreenplayReviewResult {
 }
 
 class ScreenplayReviewPanel extends ConsumerStatefulWidget {
-  const ScreenplayReviewPanel({super.key, required this.databasePath});
+  const ScreenplayReviewPanel({
+    super.key,
+    required this.databasePath,
+    this.onFixGate,
+  });
 
   final String databasePath;
+  final ValueChanged<OutlineGateResult>? onFixGate;
 
   @override
   ConsumerState<ScreenplayReviewPanel> createState() =>
@@ -90,10 +107,14 @@ class _ScreenplayReviewPanelState extends ConsumerState<ScreenplayReviewPanel> {
     final storyboard = evaluateStoryboardGates(
       await StoryboardGateSource(database).load(root.id),
     );
+    final continuity = evaluateContinuityGates(
+      await ContinuityGateSource(database).load(root.id),
+    );
     return ScreenplayReviewResult(
       outline: outline,
       script: script,
       storyboard: storyboard,
+      continuity: continuity,
     );
   }
 
@@ -207,6 +228,14 @@ class _ScreenplayReviewPanelState extends ConsumerState<ScreenplayReviewPanel> {
           context.t(LocaleKeys.screenplayReviewGroupStoryboard),
           result.storyboard,
         ),
+        if (result.continuity.isNotEmpty) ...[
+          const SizedBox(height: RevericSpacing.xl),
+          _buildGroup(
+            context,
+            context.t(LocaleKeys.screenplayReviewGroupContinuity),
+            result.continuity,
+          ),
+        ],
       ],
     );
   }
@@ -269,6 +298,27 @@ class _ScreenplayReviewPanelState extends ConsumerState<ScreenplayReviewPanel> {
               ],
             ),
           ),
+          if (gate.failed && widget.onFixGate != null) ...[
+            const SizedBox(width: RevericSpacing.sm),
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).maybePop();
+                widget.onFixGate!(gate);
+              },
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: RevericSpacing.sm,
+                  vertical: 2,
+                ),
+                minimumSize: Size.zero,
+              ),
+              child: Text(
+                context.t(LocaleKeys.screenplayReviewFixAction),
+                style: typo.uiTiny.copyWith(color: colors.accent),
+              ),
+            ),
+          ],
         ],
       ),
     );
