@@ -133,6 +133,7 @@ class LeftSidebar extends ConsumerStatefulWidget {
     this.onSelectSubAgent,
     this.selectedSubAgentId,
     this.onShowAgentRules,
+    this.onShowShortDramaPacks,
     this.onOpenAgentCouncil,
     this.onOpenCouncilWithSession,
     this.onOpenMonologue,
@@ -150,6 +151,7 @@ class LeftSidebar extends ConsumerStatefulWidget {
     this.isTheaterActive = false,
     this.isRoleplayActive = false,
     this.isAgentRulesActive = false,
+    this.isShortDramaPacksActive = false,
     this.activeCouncilSessionId,
     this.activeTheaterSessionId,
     this.activeMonologueSessionId,
@@ -236,6 +238,7 @@ class LeftSidebar extends ConsumerStatefulWidget {
   final ValueChanged<SubAgent>? onSelectSubAgent;
   final String? selectedSubAgentId;
   final VoidCallback? onShowAgentRules;
+  final VoidCallback? onShowShortDramaPacks;
   final VoidCallback? onOpenAgentCouncil;
   final ValueChanged<String>? onOpenCouncilWithSession;
   final VoidCallback? onOpenMonologue;
@@ -255,6 +258,7 @@ class LeftSidebar extends ConsumerStatefulWidget {
 
   /// Main 正在展示规则列表/编辑时，侧栏仅保留 Rail（中栏收起）。
   final bool isAgentRulesActive;
+  final bool isShortDramaPacksActive;
   final String? activeCouncilSessionId;
   final String? activeTheaterSessionId;
   final String? activeMonologueSessionId;
@@ -266,7 +270,15 @@ class LeftSidebar extends ConsumerStatefulWidget {
 
 enum _PanelMode { content, aiChats }
 
-enum _AgentItem { subagents, agentRules, council, monologue, theater, roleplay }
+enum _AgentItem {
+  subagents,
+  agentRules,
+  shortDramaPacks,
+  council,
+  monologue,
+  theater,
+  roleplay,
+}
 
 const double _leftSidebarRailWidth = 132;
 const double _leftSidebarRailCollapsedWidth = 48;
@@ -315,6 +327,7 @@ const String _iconArticle = 'assets/icons/phosphor/article.svg';
 const String _iconSquaresFour = 'assets/icons/phosphor/squares-four.svg';
 const String _iconFilmSlate = 'assets/icons/phosphor/film-slate.svg';
 const String _iconFlowArrow = 'assets/icons/phosphor/flow-arrow.svg';
+const String _iconSparkle = 'assets/icons/phosphor/sparkle.svg';
 
 void _noopVoidCallback() {}
 
@@ -358,7 +371,8 @@ class _LeftSidebarState extends ConsumerState<LeftSidebar> {
       widget.isMonologueActive ||
       widget.isTheaterActive ||
       widget.isRoleplayActive ||
-      widget.isAgentRulesActive;
+      widget.isAgentRulesActive ||
+      widget.isShortDramaPacksActive;
 
   static bool _isContentSection(NovelWorkspaceSection section) {
     switch (section) {
@@ -424,6 +438,9 @@ class _LeftSidebarState extends ConsumerState<LeftSidebar> {
       _activeAgentItem = _AgentItem.theater;
     } else if (widget.isRoleplayActive && !oldWidget.isRoleplayActive) {
       _activeAgentItem = _AgentItem.roleplay;
+    } else if (widget.isShortDramaPacksActive &&
+        !oldWidget.isShortDramaPacksActive) {
+      _activeAgentItem = _AgentItem.shortDramaPacks;
     } else if (widget.isAgentRulesActive && !oldWidget.isAgentRulesActive) {
       _activeAgentItem = _AgentItem.agentRules;
     }
@@ -478,6 +495,8 @@ class _LeftSidebarState extends ConsumerState<LeftSidebar> {
         widget.onOpenRoleplay?.call();
       case _AgentItem.agentRules:
         widget.onShowAgentRules?.call();
+      case _AgentItem.shortDramaPacks:
+        widget.onShowShortDramaPacks?.call();
       case _AgentItem.subagents:
         break;
     }
@@ -616,7 +635,7 @@ class _LeftSidebarState extends ConsumerState<LeftSidebar> {
   /// 以父级 contentSelection 标志为准，避免仅依赖本地 _activeAgentItem
   /// 时外层 AnimatedContainer 仍占满 editorSidebarWidth 留下空中栏。
   bool get _railOnlyAgentItem {
-    return widget.isAgentRulesActive;
+    return widget.isAgentRulesActive || widget.isShortDramaPacksActive;
   }
 
   /// overview 等内容直接在 Main，不展示中栏。

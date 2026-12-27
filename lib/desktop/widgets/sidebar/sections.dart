@@ -1094,6 +1094,7 @@ extension _LeftSidebarSections on _LeftSidebarState {
       case _AgentItem.subagents:
         return _buildSubAgentList(context);
       case _AgentItem.agentRules:
+      case _AgentItem.shortDramaPacks:
         // 列表在 Main（Setup / 规则网格）；中栏已收起，不应走到这里。
         return const SizedBox.shrink();
       case _AgentItem.council:

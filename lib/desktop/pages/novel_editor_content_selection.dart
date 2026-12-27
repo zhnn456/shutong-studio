@@ -28,7 +28,9 @@ final class _EditorAgentRuleSelection extends _EditorContentSelection {
 }
 
 final class _EditorAgentRulesListSelection extends _EditorContentSelection {
-  const _EditorAgentRulesListSelection();
+  const _EditorAgentRulesListSelection({this.openLibrary = false});
+
+  final bool openLibrary;
 }
 
 final class _EditorAgentCouncilSelection extends _EditorContentSelection {

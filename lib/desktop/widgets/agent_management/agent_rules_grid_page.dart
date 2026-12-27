@@ -132,6 +132,7 @@ class AgentRulesGridPage extends HookConsumerWidget {
     required this.onCreate,
     this.onBack,
     this.contentKind = contentKindNovel,
+    this.initialOpenLibrary = false,
   });
 
   final String databasePath;
@@ -139,6 +140,7 @@ class AgentRulesGridPage extends HookConsumerWidget {
 
   /// 作品类型：剧本作品默认把规则库切到「短剧」分类。
   final String contentKind;
+  final bool initialOpenLibrary;
   final GlobalKey headerGestureExclusionKey;
   final ValueChanged<AgentRule> onOpen;
   final VoidCallback onCreate;
@@ -152,7 +154,13 @@ class AgentRulesGridPage extends HookConsumerWidget {
     final search = useDebouncedSearch();
     final group = useState<String?>(null);
     final selectedId = useState<String?>(null);
-    final tab = useState<_RulesTab>(_RulesTab.local);
+    final tab = useState<_RulesTab>(
+      initialOpenLibrary ? _RulesTab.library : _RulesTab.local,
+    );
+    useEffect(() {
+      tab.value = initialOpenLibrary ? _RulesTab.library : _RulesTab.local;
+      return null;
+    }, [initialOpenLibrary]);
     // 剧本作品直接落在「短剧」分类：小说与剧本共用本页，按作品类型给不同默认值。
     final libraryInitialCategory = contentKind == contentKindScreenplay
         ? '短剧'

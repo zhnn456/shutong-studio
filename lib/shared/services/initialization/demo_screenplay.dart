@@ -49,6 +49,22 @@ Future<void> seedShortDramaSampleScreenplay(AppDatabase database) async {
         )..where((t) => t.deletedAt.equals(DateTime.fromMillisecondsSinceEpoch(0))))
             .get();
         if (episodes.length >= shortDramaSampleEpisodes.length) {
+          final currentCover = existing.coverAssetId == null
+              ? null
+              : await database.assetDao.getAsset(existing.coverAssetId!);
+          if (currentCover == null ||
+              currentCover.path?.contains('short_drama_cover') != true) {
+            final newCoverId = await _prepareDemoScreenplayCover(
+              database,
+              existing.id,
+              assetPath: 'assets/images/demo/short_drama_cover.jpg',
+            );
+            if (newCoverId != null) {
+              await (database.update(database.novels)
+                    ..where((t) => t.id.equals(existing.id)))
+                  .write(NovelsCompanion(coverAssetId: Value(newCoverId)));
+            }
+          }
           _log.info('skip short drama sample: shelf title exists id=${existing.id}');
           return;
         }
@@ -95,6 +111,7 @@ Future<String> createShortDramaSampleScreenplay(
     description: shortDramaSampleDescription,
     tags: shortDramaSampleTags,
     category: shortDramaSampleCategory,
+    coverAssetPath: 'assets/images/demo/short_drama_cover.jpg',
     episodes: shortDramaSampleEpisodes,
     characters: shortDramaSampleCharacters,
     locations: shortDramaSampleLocations,
@@ -112,6 +129,7 @@ Future<String> _createSeededScreenplay(
   required String description,
   required List<String> tags,
   required String category,
+  String coverAssetPath = 'assets/images/demo/screenplay_cover.webp',
   required List<DemoScreenplayEpisodeSeed> episodes,
   required List<DemoScreenplayCharacterSeed> characters,
   required List<DemoScreenplayLocationSeed> locations,
@@ -142,6 +160,7 @@ Future<String> _createSeededScreenplay(
     final coverAssetId = await _prepareDemoScreenplayCover(
       database,
       screenplayId,
+      assetPath: coverAssetPath,
     );
     await database.novelDao.create(
       id: screenplayId,
@@ -163,15 +182,15 @@ Future<String> _createSeededScreenplay(
 
 Future<String?> _prepareDemoScreenplayCover(
   AppDatabase database,
-  String screenplayId,
-) async {
+  String screenplayId, {
+  String assetPath = 'assets/images/demo/screenplay_cover.webp',
+}) async {
   try {
-    final data = await rootBundle.load(
-      'assets/images/demo/screenplay_cover.webp',
-    );
+    final data = await rootBundle.load(assetPath);
+    final fileName = assetPath.split('/').last;
     return (await buildImageLibraryService(database).importBytes(
       data.buffer.asUint8List(),
-      name: 'screenplay_cover.webp',
+      name: fileName,
       novelId: screenplayId,
       purpose: AssetPurpose.cover,
     )).id;

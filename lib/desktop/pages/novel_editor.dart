@@ -4757,10 +4757,12 @@ class NovelEditorPage extends HookConsumerWidget {
                     },
                     onRegisterSave: (save) => activeAgentPanelSave.value = save,
                   ),
-                  _EditorAgentRulesListSelection() => AgentRulesGridPage(
-                    novelId: novelId,
-                    databasePath: databasePath,
-                    contentKind: novel.contentKind,
+                  _EditorAgentRulesListSelection(:final openLibrary) =>
+                    AgentRulesGridPage(
+                      novelId: novelId,
+                      databasePath: databasePath,
+                      contentKind: novel.contentKind,
+                      initialOpenLibrary: openLibrary,
                     headerGestureExclusionKey: workspaceHeaderToolbarKey,
                     onBack: () {
                       unawaited(attemptLeaveEditorPage());
@@ -5723,6 +5725,17 @@ class NovelEditorPage extends HookConsumerWidget {
                                     contentSelection.value =
                                         const _EditorAgentRulesListSelection();
                                   },
+                                  onShowShortDramaPacks: () async {
+                                    final canSwitch =
+                                        await prepareWorkspaceTransition();
+                                    if (!canSwitch) {
+                                      return;
+                                    }
+                                    contentSelection.value =
+                                        const _EditorAgentRulesListSelection(
+                                          openLibrary: true,
+                                        );
+                                  },
                                   onOpenAgentCouncil: () async {
                                     final canSwitch =
                                         await prepareWorkspaceTransition();
@@ -5844,8 +5857,19 @@ class NovelEditorPage extends HookConsumerWidget {
                                           is _EditorRoleplaySelection,
                                   isAgentRulesActive:
                                       switch (contentSelection.value) {
-                                        _EditorAgentRulesListSelection() ||
+                                        _EditorAgentRulesListSelection(
+                                          :final openLibrary,
+                                        ) =>
+                                          !openLibrary,
                                         _EditorAgentRuleSelection() => true,
+                                        _ => false,
+                                      },
+                                  isShortDramaPacksActive:
+                                      switch (contentSelection.value) {
+                                        _EditorAgentRulesListSelection(
+                                          :final openLibrary,
+                                        ) =>
+                                          openLibrary,
                                         _ => false,
                                       },
                                   activeCouncilSessionId:

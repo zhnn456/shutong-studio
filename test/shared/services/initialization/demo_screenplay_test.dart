@@ -205,9 +205,9 @@ void main() {
     );
   }
 
-  test('seeds short_drama_template_v2 sample with guide and 20 episodes', () async {
+  test('seeds short_drama_template_v3 sample with guide and 20 episodes', () async {
     final tasks = defaultAppInitializationTasks()
-        .where((task) => task.id == 'short_drama_template_v2')
+        .where((task) => task.id == 'short_drama_template_v3')
         .toList();
     expect(tasks, hasLength(1));
 

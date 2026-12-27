@@ -6748,6 +6748,8 @@ abstract final class LocaleKeys {
   static const workspaceSidebarStoryProgress =
       'workspace.sidebar_story_progress';
   static const workspaceSidebarAgentRules = 'workspace.sidebar_agent_rules';
+  static const workspaceSidebarShortDramaReference =
+      'workspace.sidebar_short_drama_reference';
   static const workspaceSidebarCouncil = 'workspace.sidebar_council';
   static const workspaceSidebarTheater = 'workspace.sidebar_theater';
   static const workspaceSidebarRoleplay = 'workspace.sidebar_roleplay';

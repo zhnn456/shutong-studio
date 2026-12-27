@@ -80,11 +80,13 @@ class _RailEntry {
     required this.icon,
     required this.labelKey,
     required this.target,
+    this.highlighted = false,
   });
 
   final String icon;
   final String labelKey;
   final _RailTarget target;
+  final bool highlighted;
 }
 
 /// Rail 分组。组与组之间渲染分割线，[headerKey] 仅在展开态显示；
@@ -112,6 +114,23 @@ const _RailGroup _homeGroup = _RailGroup(
       icon: _iconGridNine,
       labelKey: LocaleKeys.workspaceOverview,
       target: _RailSystemTarget(NovelWorkspaceSection.overview),
+    ),
+  ],
+);
+
+/// 剧本工作区首页入口：概览下方单列「短剧借鉴」，使用独立暖色调突出展示（小说工作区不动）。
+const _RailGroup _homeGroupScreenplay = _RailGroup(
+  entries: <_RailEntry>[
+    _RailEntry(
+      icon: _iconGridNine,
+      labelKey: LocaleKeys.workspaceOverview,
+      target: _RailSystemTarget(NovelWorkspaceSection.overview),
+    ),
+    _RailEntry(
+      icon: _iconSparkle,
+      labelKey: LocaleKeys.workspaceSidebarShortDramaReference,
+      target: _RailAgentTarget(_AgentItem.shortDramaPacks),
+      highlighted: true,
     ),
   ],
 );
@@ -303,7 +322,7 @@ const List<_RailGroup> _railGroupsNovel = <_RailGroup>[
 ];
 
 const List<_RailGroup> _railGroupsScreenplay = <_RailGroup>[
-  _homeGroup,
+  _homeGroupScreenplay,
   _worldGroup,
   _writingGroupScreenplay,
   _systemGroup,
@@ -425,6 +444,7 @@ extension _LeftSidebarRail on _LeftSidebarState {
             tooltip: label,
             label: showLabels ? label : null,
             selected: _isRailTargetSelected(entry.target),
+            highlighted: entry.highlighted,
             onTap: () => _activateRailTarget(entry.target),
           ),
         );
@@ -535,24 +555,37 @@ extension _LeftSidebarRail on _LeftSidebarState {
     required String tooltip,
     required bool selected,
     required VoidCallback onTap,
+    bool highlighted = false,
     String? iconAsset,
     String? label,
     Widget? child,
   }) {
     final colors = RevericTheme.colorsOf(context);
     assert(iconAsset != null || child != null);
+    final bgColor = highlighted
+        ? colors.accentWarm.withValues(alpha: selected ? 0.22 : 0.12)
+        : selected
+        ? colors.selected
+        : Colors.transparent;
     return Tooltip(
       message: tooltip,
       waitDuration: const Duration(milliseconds: 400),
       child: InkWell(
         onTap: onTap,
-        hoverColor: colors.hover,
+        hoverColor: highlighted
+            ? colors.accentWarm.withValues(alpha: 0.18)
+            : colors.hover,
         child: Container(
           width: double.infinity,
           height: 32,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? colors.selected : Colors.transparent,
+            color: bgColor,
+            border: highlighted
+                ? Border(
+                    left: BorderSide(color: colors.accentWarm, width: 2.5),
+                  )
+                : null,
           ),
           child:
               child ??
@@ -561,6 +594,7 @@ extension _LeftSidebarRail on _LeftSidebarState {
                 iconAsset!,
                 label: label,
                 selected: selected,
+                highlighted: highlighted,
               ),
         ),
       ),
@@ -572,10 +606,15 @@ extension _LeftSidebarRail on _LeftSidebarState {
     String iconAsset, {
     required String? label,
     required bool selected,
+    bool highlighted = false,
   }) {
     final colors = RevericTheme.colorsOf(context);
     final typo = RevericTheme.typographyOf(context);
-    final iconColor = selected ? colors.accent : colors.textMuted;
+    final iconColor = highlighted
+        ? colors.accentWarm
+        : selected
+        ? colors.accent
+        : colors.textMuted;
     final icon = _themedSvgIcon(iconAsset, size: 18, color: iconColor);
 
     if (label == null) return icon;
@@ -589,7 +628,10 @@ extension _LeftSidebarRail on _LeftSidebarState {
           Expanded(
             child: Text(
               label,
-              style: typo.uiSmall.copyWith(color: iconColor),
+              style: typo.uiSmall.copyWith(
+                color: iconColor,
+                fontWeight: highlighted ? FontWeight.w600 : null,
+              ),
               overflow: TextOverflow.ellipsis,
               maxLines: 1,
             ),
