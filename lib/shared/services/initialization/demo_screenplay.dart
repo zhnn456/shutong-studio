@@ -40,8 +40,24 @@ Future<void> seedShortDramaSampleScreenplay(AppDatabase database) async {
     shortDramaSampleTitle,
   );
   if (existing != null) {
-    _log.info('skip short drama sample: shelf title exists id=${existing.id}');
-    return;
+    final dbPath = existing.contentDatabasePath;
+    if (dbPath != null) {
+      final contentDb = NovelContentDatabase(dbPath);
+      try {
+        final episodes = await (contentDb.select(
+          contentDb.screenplayEpisodes,
+        )..where((t) => t.deletedAt.equals(DateTime.fromMillisecondsSinceEpoch(0))))
+            .get();
+        if (episodes.length >= shortDramaSampleEpisodes.length) {
+          _log.info('skip short drama sample: shelf title exists id=${existing.id}');
+          return;
+        }
+      } finally {
+        await contentDb.close();
+      }
+    }
+    await database.novelDao.softDelete(existing.id);
+    _log.info('upgrade short drama sample to 20 episodes old=${existing.id}');
   }
   await createShortDramaSampleScreenplay(database);
 }

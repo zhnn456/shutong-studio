@@ -205,9 +205,9 @@ void main() {
     );
   }
 
-  test('seeds short_drama_template_v1 sample with guide and 3 episodes', () async {
+  test('seeds short_drama_template_v2 sample with guide and 20 episodes', () async {
     final tasks = defaultAppInitializationTasks()
-        .where((task) => task.id == 'short_drama_template_v1')
+        .where((task) => task.id == 'short_drama_template_v2')
         .toList();
     expect(tasks, hasLength(1));
 
@@ -224,23 +224,23 @@ void main() {
     addTearDown(contentDatabase.close);
     expect(
       await contentDatabase.select(contentDatabase.screenplayEpisodes).get(),
-      hasLength(3),
+      hasLength(20),
     );
     expect(
       await contentDatabase.select(contentDatabase.screenplayBeats).get(),
-      hasLength(6),
+      hasLength(20),
     );
     expect(
       await contentDatabase.select(contentDatabase.screenplayScenes).get(),
-      hasLength(6),
+      hasLength(40),
     );
     expect(
       await contentDatabase.select(contentDatabase.characterProfiles).get(),
-      hasLength(4),
+      hasLength(6),
     );
     expect(
       await contentDatabase.select(contentDatabase.locations).get(),
-      hasLength(3),
+      hasLength(5),
     );
     expect(
       await contentDatabase.select(contentDatabase.documents).get(),
