@@ -948,7 +948,10 @@ class NovelWorkspacePanel extends ConsumerWidget {
           registerFlush: onRegisterScreenplaySceneFlush ?? (_) {},
         );
       case NovelWorkspaceSection.screenplay_scenes:
-        return ScreenplayScenesRegion(novel: novel);
+        return ScreenplayScenesRegion(
+          novel: novel,
+          onSendAiPrompt: onScreenplayAiPrompt,
+        );
     }
   }
 
@@ -2017,6 +2020,7 @@ class NovelWorkspacePanel extends ConsumerWidget {
           novel: novel,
           screenplayId: screenplayId,
           onEditNovel: onEditNovel,
+          onSendAiPrompt: onScreenplayAiPrompt,
         );
       },
     );

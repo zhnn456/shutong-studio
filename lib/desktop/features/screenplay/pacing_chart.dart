@@ -12,6 +12,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../shared/components/reveric_button.dart';
 import '../../../shared/database/novel_content_database.dart';
 import '../../../shared/localization/app_localization.dart';
 import '../../../shared/localization/locale_keys.dart';
@@ -78,12 +79,14 @@ class ScreenplayPacingCard extends ConsumerStatefulWidget {
     required this.episodes,
     this.currentEpisodeId,
     this.onSelectEpisode,
+    this.onSendAiPrompt,
   });
 
   final String databasePath;
   final List<ScreenplayEpisodeRow> episodes;
   final String? currentEpisodeId;
   final ValueChanged<String>? onSelectEpisode;
+  final ValueChanged<String>? onSendAiPrompt;
 
   @override
   ConsumerState<ScreenplayPacingCard> createState() =>
@@ -243,6 +246,24 @@ class _ScreenplayPacingCardState extends ConsumerState<ScreenplayPacingCard> {
                 context.t(LocaleKeys.screenplayPacingTargetHint),
                 style: typo.uiTiny.copyWith(color: colors.textMuted),
               ),
+              if (widget.onSendAiPrompt != null) ...[
+                const SizedBox(width: RevericSpacing.sm),
+                RevericButton.text(
+                  key: const ValueKey('screenplay-pacing-ai-analyze'),
+                  size: RevericButtonSize.compact,
+                  label: 'AI 诊断',
+                  icon: RevericIcons.auto_awesome,
+                  onPressed: () {
+                    final epSummary = widget.episodes
+                        .map((e) => '第${e.episodeNumber}集 ${e.title}')
+                        .join('、');
+                    widget.onSendAiPrompt!(
+                      '请对当前季的短剧节奏与付费卡点做诊断（当前共 ${widget.episodes.length} 集：$epSummary）。\n'
+                      '重点检查：1）每集预估时长是否失衡；2）前 3 集钩子与第 10 集左右核心反转是否到位；3）内外景/日夜戏比例是否利于控制拍摄成本；4）给出具体可执行的调整建议。',
+                    );
+                  },
+                ),
+              ],
             ],
           ),
           const SizedBox(height: RevericSpacing.md),

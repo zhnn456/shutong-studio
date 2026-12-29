@@ -38,6 +38,7 @@ import 'text_field.dart';
 import 'text_styles.dart';
 import '../../components/reveric_dialog.dart';
 import '../../components/reveric_button.dart';
+import '../ai/inline_rewrite_dialog.dart';
 
 class ScreenplayEditorViewOptions extends InheritedWidget {
   const ScreenplayEditorViewOptions({
@@ -291,7 +292,11 @@ class ScreenplayDocumentActions {
   }
 
   /// 在动作行输入「角色名：」并回车时，若匹配已有角色档案则自动转为角色+对白。
-  bool tryConvertCharacterCueOnEnter(String id) {
+  /// 未匹配时可通过 [onUnknownCharacter] 提示作者新建或选择角色。
+  bool tryConvertCharacterCueOnEnter(
+    String id, {
+    void Function(String name)? onUnknownCharacter,
+  }) {
     final c = session.controller;
     final index = session.indices[id];
     if (index == null || index < 0 || index >= c.value.length) {
@@ -316,6 +321,7 @@ class ScreenplayDocumentActions {
       }
     }
     if (matchedId == null) {
+      onUnknownCharacter?.call(rawName);
       return false;
     }
     final updated = changeScreenplayElementType(
@@ -676,7 +682,28 @@ class _DocumentNode extends HookWidget {
           onChanged: (text) => actions.update(id, text),
           onFocused: () {},
           onEnter: (_) {
-            if (!actions.tryConvertCharacterCueOnEnter(id)) {
+            if (!actions.tryConvertCharacterCueOnEnter(
+              id,
+              onUnknownCharacter: (rawName) {
+                ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                  SnackBar(
+                    content: Text('未找到角色「$rawName」，可在角色库中新建后重试'),
+                    duration: const Duration(milliseconds: 2800),
+                    action: SnackBarAction(
+                      label: '选角色',
+                      onPressed: () {
+                        unawaited(
+                          actions.pick(
+                            context,
+                            ScreenplayElementType.character,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                );
+              },
+            )) {
               unawaited(c.enter(soft: false));
             }
           },
@@ -755,23 +782,40 @@ class _DocumentNode extends HookWidget {
                           style: typo.uiTiny.copyWith(color: fg),
                         ),
                       ),
-                      if (viewOptions?.onInlineFixPrompt != null)
-                        TextButton(
-                          onPressed: () =>
-                              viewOptions!.onInlineFixPrompt!(issue.aiFixPrompt),
-                          style: TextButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: RevericSpacing.xs,
-                              vertical: 2,
+                      TextButton(
+                        onPressed: () => unawaited(() async {
+                          final result = await showInlineRewriteDialog(
+                            context,
+                            title: context.t(
+                              LocaleKeys.screenplayReviewFixAction,
                             ),
-                            minimumSize: Size.zero,
+                            originalText: element.text,
+                            instruction: issue.aiFixPrompt,
+                            allowInsertBelow: false,
+                            onEscalateToChat:
+                                viewOptions?.onInlineFixPrompt == null
+                                ? null
+                                : () => viewOptions!.onInlineFixPrompt!(
+                                    issue.aiFixPrompt,
+                                  ),
+                          );
+                          if (result != null) {
+                            actions.update(id, result.text);
+                          }
+                        }()),
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: RevericSpacing.xs,
+                            vertical: 2,
                           ),
-                          child: Text(
-                            context.t(LocaleKeys.screenplayReviewFixAction),
-                            style: typo.uiTiny.copyWith(color: colors.accent),
-                          ),
+                          minimumSize: Size.zero,
                         ),
+                        child: Text(
+                          context.t(LocaleKeys.screenplayReviewFixAction),
+                          style: typo.uiTiny.copyWith(color: colors.accent),
+                        ),
+                      ),
                     ],
                   ),
                 ),

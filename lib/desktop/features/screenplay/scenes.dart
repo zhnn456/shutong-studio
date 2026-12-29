@@ -20,6 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../shared/components/reveric_button.dart';
 import '../../../shared/components/reveric_segmented_control.dart';
 import '../../../shared/database/app_database.dart';
 import '../../../shared/database/novel_content_database.dart' show Location;
@@ -48,9 +49,14 @@ import 'support.dart';
 enum _SceneView { list, cards, appearance }
 
 class ScreenplayScenesRegion extends HookConsumerWidget {
-  const ScreenplayScenesRegion({super.key, required this.novel});
+  const ScreenplayScenesRegion({
+    super.key,
+    required this.novel,
+    this.onSendAiPrompt,
+  });
 
   final Novel novel;
+  final ValueChanged<String>? onSendAiPrompt;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -105,6 +111,46 @@ class ScreenplayScenesRegion extends HookConsumerWidget {
             namedArgs: {'count': '${scenes.length}'},
           ),
           trailing: [
+            if (onSendAiPrompt != null &&
+                episodeId != null &&
+                scenes.isNotEmpty) ...[
+              RevericButton.text(
+                key: const ValueKey('screenplay-scenes-ai-diagnose'),
+                size: RevericButtonSize.compact,
+                label: 'AI 诊断场次',
+                icon: RevericIcons.auto_awesome,
+                onPressed: () {
+                  final locationNames = {
+                    for (final loc
+                        in ref.read(locationsProvider(path)).value ??
+                            const <Location>[])
+                      loc.id: loc.name,
+                  };
+                  final listText = scenes
+                      .map(
+                        (s) {
+                          final place =
+                              locationNames[s.locationId] ??
+                              (s.title.isNotEmpty ? s.title : '未定地点');
+                          final timePart = s.timeLabel.isNotEmpty
+                              ? '·${s.timeLabel}'
+                              : '';
+                          final synPart = s.synopsis.isNotEmpty
+                              ? '：${s.synopsis}'
+                              : '';
+                          return '第${s.sceneNumber}场 $place$timePart$synPart';
+                        },
+                      )
+                      .join('\n');
+                  onSendAiPrompt!(
+                    '请诊断当前集（episode_id: $episodeId，共 ${scenes.length} 场）的场次结构与短剧钩子：\n'
+                    '$listText\n\n'
+                    '请指出：1）是否存在平淡过渡场或重复地点可合并；2）开场第一场与结尾卡点是否够强；3）给出可直接落地的场次调整建议。',
+                  );
+                },
+              ),
+              const SizedBox(width: RevericSpacing.sm),
+            ],
             SizedBox(
               width: 300,
               child: RevericSegmentedControl<_SceneView>(
@@ -156,6 +202,7 @@ class ScreenplayScenesRegion extends HookConsumerWidget {
                   ),
                   _SceneView.appearance => ScreenplayAppearanceView(
                     novel: novel,
+                    onSendAiPrompt: onSendAiPrompt,
                   ),
                 },
         ),

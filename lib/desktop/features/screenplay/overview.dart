@@ -42,11 +42,13 @@ class ScreenplayOverviewRegion extends HookConsumerWidget {
     required this.novel,
     required this.screenplayId,
     this.onEditNovel,
+    this.onSendAiPrompt,
   });
 
   final Novel novel;
   final String screenplayId;
   final VoidCallback? onEditNovel;
+  final ValueChanged<String>? onSendAiPrompt;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -176,6 +178,7 @@ class ScreenplayOverviewRegion extends HookConsumerWidget {
                           episodesBySeason[currentSeason?.id] ??
                           const <ScreenplayEpisodeRow>[],
                       currentEpisodeId: currentEpisode?.id,
+                      onSendAiPrompt: onSendAiPrompt,
                       onSelectEpisode: (episodeId) => ref
                           .read(stateProvider.notifier)
                           .update(

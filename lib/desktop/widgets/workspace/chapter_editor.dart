@@ -35,6 +35,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../../shared/components/dialog_feedback.dart';
 import '../../../shared/components/horizontal_wheel_scroll.dart';
 import '../../../shared/components/reveric_button.dart';
+import '../../../shared/components/reveric_icon_button.dart';
 import '../../../shared/database/novel_content_database.dart';
 import '../../../shared/localization/app_localization.dart';
 import '../../../shared/localization/locale_keys.dart';
@@ -44,6 +45,7 @@ import '../../../shared/utils/chapter_entity_recognition.dart';
 import '../../../shared/utils/chapter_text_formatter.dart';
 import '../../../shared/utils/text_input_composing.dart';
 import '../../../shared/utils/text_input_formatters.dart';
+import '../../../shared/widgets/ai/inline_rewrite_dialog.dart';
 import '../../../shared/widgets/entity_card.dart';
 import '../../../shared/widgets/editor_line_numbers.dart';
 import '../../../shared/widgets/frame_safe_text_editing_value_builder.dart';
@@ -377,43 +379,61 @@ class ChapterEditor extends HookConsumerWidget {
                   if (onReviewChapter != null &&
                       !chapter.isExtra &&
                       chapter.content.trim().isNotEmpty)
-                    Tooltip(
-                      message: context.t(LocaleKeys.chapterReviewHint),
-                      child: RevericButton.text(
-                        label: context.t(LocaleKeys.chapterReview),
-                        icon: RevericIcons.checklist_rounded,
-                        size: RevericButtonSize.compact,
-                        onPressed: () {
-                          onReviewChapter!();
-                        },
-                      ),
+                    RevericIconButton(
+                      key: const ValueKey('chapter-review-button'),
+                      tooltip:
+                          '${context.t(LocaleKeys.chapterReview)} · ${context.t(LocaleKeys.chapterReviewHint)}',
+                      icon: RevericIcons.checklist_rounded,
+                      onPressed: () {
+                        onReviewChapter!();
+                      },
                     ),
                   if (onStyleCheck != null &&
                       !chapter.isExtra &&
                       chapter.content.trim().isNotEmpty)
-                    Tooltip(
-                      message: context.t(LocaleKeys.chapterStyleCheckHint),
-                      child: RevericButton.text(
-                        label: context.t(LocaleKeys.chapterStyleCheck),
-                        icon: RevericIcons.palette_outlined,
-                        size: RevericButtonSize.compact,
-                        onPressed: () {
-                          onStyleCheck!();
-                        },
-                      ),
+                    RevericIconButton(
+                      key: const ValueKey('chapter-style-check-button'),
+                      tooltip:
+                          '${context.t(LocaleKeys.chapterStyleCheck)} · ${context.t(LocaleKeys.chapterStyleCheckHint)}',
+                      icon: RevericIcons.palette_outlined,
+                      onPressed: () {
+                        onStyleCheck!();
+                      },
                     ),
-                  RevericButton.text(
+                  RevericIconButton(
                     key: const ValueKey('chapter-auto-format'),
-                    label: context.t(LocaleKeys.chapterFormatAction),
-                    icon: RevericIcons.format_list_numbered,
-                    size: RevericButtonSize.compact,
+                    tooltip: context.t(LocaleKeys.chapterFormatAction),
+                    icon: RevericIcons.auto_fix_high_outlined,
                     onPressed: () {
-                      final formatted = formatText(contentController.text);
-                      if (formatted != contentController.text) {
+                      final original = contentController.text;
+                      final formatted = formatText(original);
+                      final messenger = ScaffoldMessenger.maybeOf(context);
+                      if (formatted != original) {
+                        final prevSelection = contentController.selection;
+                        final mappedOffset = _mapOffsetPreservingNonWhitespace(
+                          original,
+                          formatted,
+                          prevSelection.isValid
+                              ? prevSelection.extentOffset
+                              : original.length,
+                        );
                         contentController.value = TextEditingValue(
                           text: formatted,
                           selection: TextSelection.collapsed(
-                            offset: formatted.length,
+                            offset: mappedOffset,
+                          ),
+                        );
+                        messenger?.showSnackBar(
+                          const SnackBar(
+                            content: Text('已自动排版'),
+                            duration: Duration(milliseconds: 1400),
+                          ),
+                        );
+                      } else {
+                        messenger?.showSnackBar(
+                          const SnackBar(
+                            content: Text('当前正文已规范，无需排版'),
+                            duration: Duration(milliseconds: 1400),
                           ),
                         );
                       }
@@ -1456,14 +1476,55 @@ class _ChapterContentFieldState extends State<_ChapterContentField> {
         );
       }
       final onRewriteSelection = widget.onRewriteSelection;
-      if (onRewriteSelection != null && selectedText.trim().isNotEmpty) {
+      if (selectedText.trim().isNotEmpty) {
+        Future<void> runInlineRewrite(String label, String instruction) async {
+          final originalSelection = selection;
+          final result = await showInlineRewriteDialog(
+            context,
+            title: label,
+            originalText: selectedText,
+            instruction: instruction,
+            onEscalateToChat: onRewriteSelection == null
+                ? null
+                : () => onRewriteSelection('$instruction\n\n$selectedText'),
+          );
+          if (result == null || !mounted) {
+            return;
+          }
+          final currentText = _styleController.text;
+          final start = originalSelection.start.clamp(0, currentText.length);
+          final end = originalSelection.end.clamp(start, currentText.length);
+          final updatedText = switch (result.action) {
+            InlineRewriteAction.replace =>
+              '${currentText.substring(0, start)}${result.text}${currentText.substring(end)}',
+            InlineRewriteAction.insertBelow =>
+              '${currentText.substring(0, end)}\n\n${result.text}${currentText.substring(end)}',
+          };
+          final nextOffset = switch (result.action) {
+            InlineRewriteAction.replace => start + result.text.length,
+            InlineRewriteAction.insertBelow =>
+              end + 2 + result.text.length,
+          };
+          _styleController.value = TextEditingValue(
+            text: updatedText,
+            selection: TextSelection.collapsed(
+              offset: nextOffset.clamp(0, updatedText.length),
+            ),
+          );
+        }
+
         buttonItems.insert(
           0,
           ContextMenuButtonItem(
             label: context.t(LocaleKeys.chapterRewritePolish),
             onPressed: () {
               ContextMenuController.removeAny();
-              onRewriteSelection('请润色以下小说段落的文风与画面感，保留原意：\n\n$selectedText');
+              unawaited(
+                runInlineRewrite(
+                  context.t(LocaleKeys.chapterRewritePolish),
+                  '请润色以下小说段落的文风与画面感，保留原意：',
+                ),
+              );
             },
           ),
         );
@@ -1473,7 +1534,12 @@ class _ChapterContentFieldState extends State<_ChapterContentField> {
             label: context.t(LocaleKeys.chapterRewritePace),
             onPressed: () {
               ContextMenuController.removeAny();
-              onRewriteSelection('请精简以下段落的冗余描写，加快网文叙事节奏：\n\n$selectedText');
+              unawaited(
+                runInlineRewrite(
+                  context.t(LocaleKeys.chapterRewritePace),
+                  '请精简以下段落的冗余描写，加快网文叙事节奏：',
+                ),
+              );
             },
           ),
         );
@@ -1483,7 +1549,12 @@ class _ChapterContentFieldState extends State<_ChapterContentField> {
             label: context.t(LocaleKeys.chapterRewriteExpand),
             onPressed: () {
               ContextMenuController.removeAny();
-              onRewriteSelection('请扩写以下段落的动作细节、感官描写与情绪张力：\n\n$selectedText');
+              unawaited(
+                runInlineRewrite(
+                  context.t(LocaleKeys.chapterRewriteExpand),
+                  '请扩写以下段落的动作细节、感官描写与情绪张力：',
+                ),
+              );
             },
           ),
         );
@@ -2884,31 +2955,47 @@ class _ChapterFlowFooter extends StatelessWidget {
           Row(
             children: [
               if (prev != null && onNavigateToChapter != null)
-                RevericButton.secondary(
-                  key: const ValueKey('chapter-prev-button'),
-                  size: RevericButtonSize.compact,
-                  label:
-                      '${context.t(LocaleKeys.chapterPrevAction)}：${prev.title}',
-                  icon: RevericIcons.chevron_left,
-                  onPressed: () => onNavigateToChapter!(prev.id),
+                Flexible(
+                  child: RevericButton.secondary(
+                    key: const ValueKey('chapter-prev-button'),
+                    size: RevericButtonSize.compact,
+                    labelMaxLines: 1,
+                    label:
+                        '${context.t(LocaleKeys.chapterPrevAction)}：${prev.title}',
+                    icon: RevericIcons.chevron_left,
+                    onPressed: () => onNavigateToChapter!(prev.id),
+                  ),
                 ),
-              const Spacer(),
+              if (prev != null && onNavigateToChapter != null)
+                const SizedBox(width: RevericSpacing.lg),
               if (next != null && onNavigateToChapter != null)
-                RevericButton.primary(
-                  key: const ValueKey('chapter-next-button'),
-                  size: RevericButtonSize.compact,
-                  label:
-                      '${context.t(LocaleKeys.chapterNextAction)}：${next.title}',
-                  icon: RevericIcons.chevron_right,
-                  onPressed: () => onNavigateToChapter!(next.id),
+                Flexible(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: RevericButton.primary(
+                      key: const ValueKey('chapter-next-button'),
+                      size: RevericButtonSize.compact,
+                      labelMaxLines: 1,
+                      label:
+                          '${context.t(LocaleKeys.chapterNextAction)}：${next.title}',
+                      icon: RevericIcons.chevron_right,
+                      onPressed: () => onNavigateToChapter!(next.id),
+                    ),
+                  ),
                 )
               else
-                RevericButton.primary(
-                  key: const ValueKey('chapter-create-next-button'),
-                  size: RevericButtonSize.compact,
-                  label: context.t(LocaleKeys.chapterCreateNextAction),
-                  icon: RevericIcons.add_rounded,
-                  onPressed: () => unawaited(onCreateChapter()),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: RevericButton.primary(
+                      key: const ValueKey('chapter-create-next-button'),
+                      size: RevericButtonSize.compact,
+                      labelMaxLines: 1,
+                      label: context.t(LocaleKeys.chapterCreateNextAction),
+                      icon: RevericIcons.add_rounded,
+                      onPressed: () => unawaited(onCreateChapter()),
+                    ),
+                  ),
                 ),
             ],
           ),
@@ -2917,3 +3004,39 @@ class _ChapterFlowFooter extends StatelessWidget {
     );
   }
 }
+
+/// 在自动排版前后按「非空白字符序数」映射光标位置，避免排版后光标直接跳到文末。
+int _mapOffsetPreservingNonWhitespace(
+  String original,
+  String formatted,
+  int originalOffset,
+) {
+  final clamped = originalOffset.clamp(0, original.length);
+  var nonWsCount = 0;
+  for (var i = 0; i < clamped; i++) {
+    final code = original.codeUnitAt(i);
+    if (!_isFormatWhitespace(code)) {
+      nonWsCount++;
+    }
+  }
+  if (nonWsCount == 0) {
+    return 0;
+  }
+  var seen = 0;
+  for (var i = 0; i < formatted.length; i++) {
+    if (!_isFormatWhitespace(formatted.codeUnitAt(i))) {
+      seen++;
+      if (seen == nonWsCount) {
+        return i + 1;
+      }
+    }
+  }
+  return formatted.length;
+}
+
+bool _isFormatWhitespace(int codeUnit) =>
+    codeUnit == 0x20 ||
+    codeUnit == 0x09 ||
+    codeUnit == 0x0A ||
+    codeUnit == 0x0D ||
+    codeUnit == 0x3000;

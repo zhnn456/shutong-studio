@@ -29,6 +29,7 @@ import '../../../shared/providers/screenplay_workspace_state_provider.dart';
 import '../../../shared/services/screenplay_export_import_service.dart';
 import '../../../shared/services/screenplay_format_codec.dart';
 import '../../../shared/theme/theme.dart';
+import '../../../shared/widgets/ai/inline_rewrite_dialog.dart';
 import '../../../shared/widgets/screenplay/document_editor.dart';
 import '../../../shared/widgets/screenplay/document_session.dart';
 import '../narration/button.dart';
@@ -158,15 +159,68 @@ class ScreenplayScriptRegion extends HookConsumerWidget {
     }
 
     void triggerAiRewrite(
+      BuildContext anchorContext,
       ScreenplayDocumentSession session,
+      String title,
       String instruction,
     ) {
       final send = onSendAiPrompt;
+      final controller = session.controller;
+      final selected = controller.selectedText().trim();
+      final sel = controller.selection;
+      final canInlineEdit =
+          sel.isValid &&
+          controller.value.isNotEmpty &&
+          (() {
+            final startPos = controller.positionAt(sel.start);
+            final endPos = controller.positionAt(sel.end);
+            if (startPos.index != endPos.index) {
+              return false;
+            }
+            final el = controller.value[startPos.index];
+            return !el.isHeading && el.text.trim().isNotEmpty;
+          })();
+      if (canInlineEdit) {
+        final pos = controller.positionAt(sel.start);
+        final el = controller.value[pos.index];
+        final targetText = selected.isNotEmpty ? selected : el.text;
+        unawaited(() async {
+          final result = await showInlineRewriteDialog(
+            anchorContext,
+            title: title,
+            originalText: targetText,
+            instruction: instruction,
+            allowInsertBelow: false,
+            onEscalateToChat: send == null
+                ? null
+                : () => send(
+                    '$instruction\n\n目标范围：选中片段：\n$targetText\n请直接按剧本工具规范写回对应场次元素。',
+                  ),
+          );
+          if (result == null) {
+            return;
+          }
+          final currentIndex = session.indices[el.id];
+          if (currentIndex == null ||
+              currentIndex < 0 ||
+              currentIndex >= controller.value.length) {
+            return;
+          }
+          final currentText = controller.value[currentIndex].text;
+          final nextText = selected.isNotEmpty
+              ? currentText.replaceFirst(targetText, result.text)
+              : result.text;
+          controller.edit([
+            ...controller.value,
+          ]..[currentIndex] = controller.value[currentIndex].copyWith(
+            text: nextText,
+          ));
+        }());
+        return;
+      }
       if (send == null) {
         return;
       }
-      final controller = session.controller;
-      final selected = controller.selectedText().trim();
       final sceneId =
           workspace.sceneId ?? controller.screenplay?.sceneOrder.firstOrNull;
       final targetScope = selected.isNotEmpty
@@ -195,7 +249,9 @@ class ScreenplayScriptRegion extends HookConsumerWidget {
               label: buttonContext.t(LocaleKeys.screenplayAiRewriteTighten),
               icon: RevericIcons.edit,
               onTap: () => triggerAiRewrite(
+                buttonContext,
                 session,
+                buttonContext.t(LocaleKeys.screenplayAiRewriteTighten),
                 '请把目标范围内的台词压缩为短句（单句尽量不超过15字），去掉解释腔，保留情绪张力。',
               ),
             ),
@@ -203,7 +259,9 @@ class ScreenplayScriptRegion extends HookConsumerWidget {
               label: buttonContext.t(LocaleKeys.screenplayAiRewriteSubtext),
               icon: RevericIcons.auto_awesome,
               onTap: () => triggerAiRewrite(
+                buttonContext,
                 session,
+                buttonContext.t(LocaleKeys.screenplayAiRewriteSubtext),
                 '请增强目标范围的潜台词与人物冲突，用反问、停顿和动作暗示代替直白说教。',
               ),
             ),
@@ -211,7 +269,9 @@ class ScreenplayScriptRegion extends HookConsumerWidget {
               label: buttonContext.t(LocaleKeys.screenplayAiRewriteVisual),
               icon: RevericIcons.movie_outlined,
               onTap: () => triggerAiRewrite(
+                buttonContext,
                 session,
+                buttonContext.t(LocaleKeys.screenplayAiRewriteVisual),
                 '请将心理描写和抽象叙述改写为可拍摄的动作与画面元素，保留场次连续性。',
               ),
             ),
@@ -219,7 +279,9 @@ class ScreenplayScriptRegion extends HookConsumerWidget {
               label: buttonContext.t(LocaleKeys.screenplayAiRewriteHook),
               icon: RevericIcons.edit_note_outlined,
               onTap: () => triggerAiRewrite(
+                buttonContext,
                 session,
+                buttonContext.t(LocaleKeys.screenplayAiRewriteHook),
                 '请强化本场开场钩子与结尾卡点（悬念或反转），让节奏更符合竖屏短剧张力。',
               ),
             ),
@@ -311,7 +373,7 @@ class ScreenplayScriptRegion extends HookConsumerWidget {
       registerFlush: registerFlush,
       onVisibleSceneChanged: onVisibleSceneChanged,
       focusCharacterId: showCraftBar.value ? focusCharacterId.value : null,
-      showInlineInspections: showCraftBar.value && showInlineInspections.value,
+      showInlineInspections: showInlineInspections.value,
       onInlineFixPrompt: onSendAiPrompt,
       subheaderBuilder: !showCraftBar.value
           ? null

@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../shared/components/horizontal_wheel_scroll.dart';
+import '../../../shared/components/reveric_button.dart';
 import '../../../shared/database/app_database.dart';
 import '../../../shared/database/novel_content_database.dart'
     show
@@ -42,9 +43,14 @@ import '../../../shared/providers/maps_providers.dart';
 /// 角色出场视图 —— 场次区域的第三个视图，没有自己的区域标题栏：
 /// 标题栏和视图切换器由 [ScreenplayScenesRegion] 统一提供。
 class ScreenplayAppearanceView extends ConsumerWidget {
-  const ScreenplayAppearanceView({super.key, required this.novel});
+  const ScreenplayAppearanceView({
+    super.key,
+    required this.novel,
+    this.onSendAiPrompt,
+  });
 
   final Novel novel;
+  final ValueChanged<String>? onSendAiPrompt;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -91,6 +97,7 @@ class ScreenplayAppearanceView extends ConsumerWidget {
               path: path,
               profiles: appearing,
               matrix: matrix,
+              onSendAiPrompt: onSendAiPrompt,
             ),
           ),
           const SizedBox(width: RevericSpacing.x4l),
@@ -133,11 +140,13 @@ class _CharacterListCard extends StatelessWidget {
     required this.path,
     required this.profiles,
     required this.matrix,
+    this.onSendAiPrompt,
   });
 
   final String path;
   final List<CharacterProfile> profiles;
   final List<ScreenplayAppearanceMatrixRow> matrix;
+  final ValueChanged<String>? onSendAiPrompt;
 
   @override
   Widget build(BuildContext context) {
@@ -146,9 +155,37 @@ class _CharacterListCard extends StatelessWidget {
     return ScreenplayCard(
       icon: RevericIcons.group,
       title: context.t(LocaleKeys.screenplayCharacterList),
-      hint: Text(
-        '${profiles.length}',
-        style: typo.uiTiny.copyWith(color: colors.textSubtle),
+      hint: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (onSendAiPrompt != null && profiles.isNotEmpty) ...[
+            RevericButton.text(
+              key: const ValueKey('screenplay-characters-ai-analyze'),
+              size: RevericButtonSize.compact,
+              label: 'AI 完善',
+              icon: RevericIcons.auto_awesome,
+              onPressed: () {
+                final summary = profiles
+                    .map((p) {
+                      final count = matrix
+                          .where((row) => row.characterIds.contains(p.id))
+                          .length;
+                      return '${p.name}（出场 $count 场）';
+                    })
+                    .join('、');
+                onSendAiPrompt!(
+                  '请结合当前集出场角色（$summary）体检人物关系与戏份分布：\n'
+                  '1）哪些角色存在功能重叠或戏份失衡；2）核心对手戏是否缺冲突支点；3）给出可补强的人物小传与本集动机建议。',
+                );
+              },
+            ),
+            const SizedBox(width: RevericSpacing.xs),
+          ],
+          Text(
+            '${profiles.length}',
+            style: typo.uiTiny.copyWith(color: colors.textSubtle),
+          ),
+        ],
       ),
       child: Column(
         children: [
