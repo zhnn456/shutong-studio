@@ -121,6 +121,34 @@ Future<String> createShortDramaSampleScreenplay(
   );
 }
 
+/// 基于内置 20 集都市逆袭短剧范本骨架创建一份独立可编辑的新短剧项目（不改动范本本身）。
+Future<String> createShortDramaFromTemplate(
+  AppDatabase database, {
+  required String title,
+  String? description,
+  String? category,
+  List<String>? tags,
+  ShortEntityIdBuilder idBuilder = buildShortEntityId,
+}) {
+  final trimmed = title.trim();
+  return _createSeededScreenplay(
+    database,
+    idBuilder: idBuilder,
+    title: trimmed.isEmpty ? '新短剧项目（基于范本）' : trimmed,
+    seasonTitle: shortDramaSampleSeasonTitle,
+    description: description ?? shortDramaSampleDescription,
+    tags: tags ?? const <String>['短剧', '都市逆袭', '模板新建'],
+    category: category ?? shortDramaSampleCategory,
+    coverAssetPath: 'assets/images/demo/short_drama_cover.jpg',
+    episodes: shortDramaSampleEpisodes,
+    characters: shortDramaSampleCharacters,
+    locations: shortDramaSampleLocations,
+    documents: shortDramaSampleDocuments,
+    beats: shortDramaSampleBeats,
+    scenes: shortDramaSampleScenes,
+  );
+}
+
 Future<String> _createSeededScreenplay(
   AppDatabase database, {
   required ShortEntityIdBuilder idBuilder,

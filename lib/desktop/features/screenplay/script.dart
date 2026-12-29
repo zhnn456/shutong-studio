@@ -18,6 +18,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../shared/components/reveric_button.dart';
 import '../../../shared/components/reveric_context_menu.dart';
+import '../../../shared/components/reveric_dialog.dart';
 import '../../../shared/components/reveric_icon_button.dart';
 import '../../../shared/database/app_database.dart';
 import '../../../shared/localization/app_localization.dart';
@@ -26,6 +27,7 @@ import '../../../shared/providers/maps_providers.dart';
 import '../../../shared/providers/novel_providers.dart';
 import '../../../shared/providers/screenplay_providers.dart';
 import '../../../shared/providers/screenplay_workspace_state_provider.dart';
+import '../../../shared/services/initialization/demo_screenplay.dart';
 import '../../../shared/services/screenplay_export_import_service.dart';
 import '../../../shared/services/screenplay_format_codec.dart';
 import '../../../shared/theme/theme.dart';
@@ -290,6 +292,56 @@ class ScreenplayScriptRegion extends HookConsumerWidget {
       );
     }
 
+    Future<void> createFromTemplate(BuildContext anchorContext) async {
+      final nameController = TextEditingController(text: '我的新短剧');
+      final confirmedName = await showRevericDialog<String>(
+        context: anchorContext,
+        builder: (dialogContext) => RevericDialog(
+          title: '从 20 集短剧模板新建项目',
+          content: TextField(
+            controller: nameController,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: '新项目标题',
+              hintText: '输入你的短剧名（会保留完整 20 集节奏骨架与人物槽位）',
+            ),
+            onSubmitted: (v) => Navigator.of(dialogContext).pop(v.trim()),
+          ),
+          actions: [
+            RevericButton.secondary(
+              size: RevericButtonSize.compact,
+              label: '取消',
+              onPressed: () => Navigator.of(dialogContext).pop(),
+            ),
+            RevericButton.primary(
+              size: RevericButtonSize.compact,
+              label: '立即创建',
+              onPressed: () =>
+                  Navigator.of(dialogContext).pop(nameController.text.trim()),
+            ),
+          ],
+        ),
+      );
+      nameController.dispose();
+      if (confirmedName == null || !anchorContext.mounted) {
+        return;
+      }
+      final appDb = ref.read(appDatabaseProvider);
+      await createShortDramaFromTemplate(
+        appDb,
+        title: confirmedName,
+      );
+      if (anchorContext.mounted) {
+        ScaffoldMessenger.of(anchorContext).showSnackBar(
+          SnackBar(
+            content: Text(
+              '已创建新短剧项目「${confirmedName.isEmpty ? '新短剧项目（基于范本）' : confirmedName}」，可在书架打开开始改写。',
+            ),
+          ),
+        );
+      }
+    }
+
     void showMoreToolsMenu(
       BuildContext buttonContext,
       ScreenplayDocumentSession session,
@@ -349,6 +401,11 @@ class ScreenplayScriptRegion extends HookConsumerWidget {
               onTap: () => unawaited(
                 showScreenplayRefactorDialog(buttonContext, databasePath: path),
               ),
+            ),
+            RevericMenuItem(
+              label: '从 20 集短剧模板新建',
+              icon: RevericIcons.add_rounded,
+              onTap: () => unawaited(createFromTemplate(buttonContext)),
             ),
             RevericMenuItem(
               label: buttonContext.t(LocaleKeys.screenplayImportFountainAction),

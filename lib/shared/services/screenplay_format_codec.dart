@@ -20,6 +20,8 @@ enum ScreenplayExportFormat {
   fdx('fdx', 'Final Draft (.fdx)'),
   docx('docx', 'Word (.docx)'),
   printableHtml('html', 'Print / PDF (.html)'),
+  productionJson('json', 'Production Pack (.json)'),
+  productionCsv('csv', 'Shot / Cue Sheet (.csv)'),
   markdown('md', 'Markdown (.md)'),
   plainText('txt', 'Plain Text (.txt)');
 
@@ -105,6 +107,18 @@ class ScreenplayFormatCodec {
         title: title,
         episodeTitle: episodeTitle,
       ),
+      ScreenplayExportFormat.productionJson => exportToProductionJson(
+        document,
+        characterNames: characterNames,
+        locationNames: locationNames,
+        title: title,
+        episodeTitle: episodeTitle,
+      ),
+      ScreenplayExportFormat.productionCsv => exportToProductionCsv(
+        document,
+        characterNames: characterNames,
+        locationNames: locationNames,
+      ),
       ScreenplayExportFormat.docx => exportToPlainText(
         document,
         characterNames: characterNames,
@@ -113,6 +127,175 @@ class ScreenplayFormatCodec {
         episodeTitle: episodeTitle,
       ),
     };
+  }
+
+  /// 导出面向下游制片/分镜/剪辑工具（如 BeefTV / Toonflow / ComfyUI / 剪映脚本）的结构化 JSON 制片包。
+  static String exportToProductionJson(
+    ScreenplayDocument document, {
+    Map<String, String> characterNames = const {},
+    Map<String, String> locationNames = const {},
+    String? title,
+    String? episodeTitle,
+  }) {
+    final sceneIds = document.sceneOrder;
+    final usedCharacters = <String>{};
+    final usedLocations = <String>{};
+    final scenesPayload = <Map<String, Object?>>[];
+    var totalSeconds = 0.0;
+
+    for (var i = 0; i < sceneIds.length; i++) {
+      final sceneId = sceneIds[i];
+      final elements = document.sceneElements(sceneId);
+      final heading = elements.where((e) => e.isHeading).firstOrNull;
+      final locationName = heading?.locationId != null
+          ? (locationNames[heading!.locationId] ?? heading.locationId!)
+          : '';
+      if (locationName.isNotEmpty) {
+        usedLocations.add(locationName);
+      }
+      final sceneChars = <String>{};
+      final elementList = <Map<String, Object?>>[];
+      var activeSpeaker = '';
+      var sceneSeconds = 0.0;
+
+      for (final el in elements) {
+        if (el.isHeading) {
+          activeSpeaker = '';
+          continue;
+        }
+        String? speaker;
+        if (el.type == ScreenplayElementType.character) {
+          activeSpeaker = el.characterId != null
+              ? (characterNames[el.characterId] ?? el.characterId!)
+              : el.text.trim();
+          if (activeSpeaker.isNotEmpty) {
+            sceneChars.add(activeSpeaker);
+            usedCharacters.add(activeSpeaker);
+          }
+          speaker = activeSpeaker;
+        } else if (el.type == ScreenplayElementType.dialogue ||
+            el.type == ScreenplayElementType.parenthetical) {
+          speaker = activeSpeaker;
+        }
+        final dur = _estimateElementSeconds(el);
+        sceneSeconds += dur;
+        elementList.add({
+          'id': el.id,
+          'type': el.type.name,
+          if (speaker != null && speaker.isNotEmpty) 'speaker': speaker,
+          'text': el.text,
+          'estimatedSeconds': double.parse(dur.toStringAsFixed(1)),
+        });
+      }
+
+      totalSeconds += sceneSeconds;
+      scenesPayload.add({
+        'sceneNumber': i + 1,
+        'sceneId': sceneId,
+        'interiorExterior': heading?.interiorExterior ?? 'interior',
+        'location': locationName,
+        'timeLabel': heading?.timeLabel ?? '',
+        'title': heading?.text ?? '',
+        'estimatedSeconds': double.parse(sceneSeconds.toStringAsFixed(1)),
+        'characters': sceneChars.toList(),
+        'elements': elementList,
+      });
+    }
+
+    final payload = <String, Object?>{
+      'schemaVersion': 1,
+      'generator': 'shutong-studio',
+      'title': title ?? '',
+      'episodeTitle': episodeTitle ?? '',
+      'screenplayId': document.screenplayId,
+      'episodeId': document.episodeId,
+      'exportedAt': DateTime.now().toUtc().toIso8601String(),
+      'estimatedTotalSeconds': double.parse(totalSeconds.toStringAsFixed(1)),
+      'characters': usedCharacters.toList(),
+      'locations': usedLocations.toList(),
+      'scenes': scenesPayload,
+    };
+    return const JsonEncoder.withIndent('  ').convert(payload);
+  }
+
+  /// 导出 UTF-8 BOM CSV 镜头/台词清单（Excel / WPS / 飞书多维表直接打开无乱码）。
+  static String exportToProductionCsv(
+    ScreenplayDocument document, {
+    Map<String, String> characterNames = const {},
+    Map<String, String> locationNames = const {},
+  }) {
+    final buffer = StringBuffer('\uFEFF');
+    buffer.writeln('场号,内/外,地点,时段,类型,角色,内容,预估秒数');
+    final sceneIds = document.sceneOrder;
+    for (var i = 0; i < sceneIds.length; i++) {
+      final sceneId = sceneIds[i];
+      final elements = document.sceneElements(sceneId);
+      final heading = elements.where((e) => e.isHeading).firstOrNull;
+      final ioLabel = heading?.interiorExterior == 'exterior' ? '外' : '内';
+      final locationName = heading?.locationId != null
+          ? (locationNames[heading!.locationId] ?? '')
+          : '';
+      final timeLabel = heading?.timeLabel ?? '';
+      var activeSpeaker = '';
+      for (final el in elements) {
+        if (el.isHeading) {
+          activeSpeaker = '';
+          continue;
+        }
+        if (el.type == ScreenplayElementType.character) {
+          activeSpeaker = el.characterId != null
+              ? (characterNames[el.characterId] ?? el.characterId!)
+              : el.text.trim();
+          continue;
+        }
+        final typeLabel = switch (el.type) {
+          ScreenplayElementType.action => '动作',
+          ScreenplayElementType.dialogue => '对白',
+          ScreenplayElementType.parenthetical => '括号',
+          ScreenplayElementType.transition => '转场',
+          ScreenplayElementType.subtitle => '字幕',
+          ScreenplayElementType.note => '备注',
+          _ => el.type.name,
+        };
+        final speaker =
+            el.type == ScreenplayElementType.dialogue ||
+                el.type == ScreenplayElementType.parenthetical
+            ? activeSpeaker
+            : '';
+        final dur = _estimateElementSeconds(el).toStringAsFixed(1);
+        buffer.writeln(
+          [
+            '${i + 1}',
+            ioLabel,
+            locationName,
+            timeLabel,
+            typeLabel,
+            speaker,
+            el.text,
+            dur,
+          ].map(_csvCell).join(','),
+        );
+      }
+    }
+    return buffer.toString();
+  }
+
+  static double _estimateElementSeconds(ScreenplayElement el) {
+    final len = el.text.replaceAll(RegExp(r'\s+'), '').length;
+    return switch (el.type) {
+      ScreenplayElementType.dialogue => (len / 4.2).clamp(1.2, 18.0),
+      ScreenplayElementType.action => len == 0 ? 1.0 : (len / 12.0 + 1.5).clamp(1.5, 10.0),
+      ScreenplayElementType.subtitle => 2.5,
+      ScreenplayElementType.transition => 1.0,
+      _ => 0.0,
+    };
+  }
+
+  static String _csvCell(String raw) {
+    if (raw.contains(',') || raw.contains('"') || raw.contains('\n') || raw.contains('\r')) {
+      return '"${raw.replaceAll('"', '""')}"';
+    }
+    return raw;
   }
 
   static String exportToPrintableHtml(
