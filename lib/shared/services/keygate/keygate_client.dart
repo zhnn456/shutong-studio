@@ -15,6 +15,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../app_config.dart' show revericProductCode;
+
 /// 客户端可识别的授权错误分类。
 enum KeygateErrorCode {
   /// 授权码不存在 / 已失效 / 不属于本机（服务端统一返回 404）。
@@ -196,6 +198,7 @@ class KeygateClient {
             headers: const <String, String>{
               'Content-Type': 'application/json',
               'Accept': 'application/json',
+              'X-Product-Code': revericProductCode,
             },
             body: jsonEncode(body),
           )
@@ -270,7 +273,10 @@ class KeygateClient {
       response = await _http
           .get(
             uri,
-            headers: const <String, String>{'Accept': 'application/json'},
+            headers: const <String, String>{
+              'Accept': 'application/json',
+              'X-Product-Code': revericProductCode,
+            },
           )
           .timeout(timeout);
     } catch (error) {

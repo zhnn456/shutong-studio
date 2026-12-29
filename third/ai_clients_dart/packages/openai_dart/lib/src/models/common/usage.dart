@@ -30,10 +30,15 @@ class Usage {
 
   /// Creates a [Usage] from JSON.
   factory Usage.fromJson(Map<String, dynamic> json) {
+    final promptTokens = (json['prompt_tokens'] as num?)?.toInt() ?? 0;
+    final completionTokens = (json['completion_tokens'] as num?)?.toInt();
+    final totalTokens =
+        (json['total_tokens'] as num?)?.toInt() ??
+        (promptTokens + (completionTokens ?? 0));
     return Usage(
-      promptTokens: json['prompt_tokens'] as int,
-      completionTokens: json['completion_tokens'] as int?,
-      totalTokens: json['total_tokens'] as int,
+      promptTokens: promptTokens,
+      completionTokens: completionTokens,
+      totalTokens: totalTokens,
       promptTokensDetails: json['prompt_tokens_details'] != null
           ? PromptTokensDetails.fromJson(
               json['prompt_tokens_details'] as Map<String, dynamic>,
