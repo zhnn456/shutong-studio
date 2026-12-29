@@ -781,6 +781,9 @@ class NovelWorkspacePanel extends ConsumerWidget {
           onStyleCheck: () =>
               _styleCheckChapter(context, selectedChapter!, styleSample ?? ''),
           styleCheckBadge: styleCheckRecord?.score,
+          targetWordsPerChapter: goal?.wordsPerChapter,
+          onNavigateToChapter: onNavigateToChapter,
+          onRewriteSelection: onScreenplayAiPrompt,
           onAutoStyleCheck: selectedChapter == null
               ? null
               : (prose) => _autoStyleCheck(

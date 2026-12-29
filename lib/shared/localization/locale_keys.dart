@@ -6750,6 +6750,13 @@ abstract final class LocaleKeys {
   static const workspaceSidebarAgentRules = 'workspace.sidebar_agent_rules';
   static const workspaceSidebarShortDramaReference =
       'workspace.sidebar_short_drama_reference';
+  static const chapterFormatAction = 'workspace.chapter_format_action';
+  static const chapterPrevAction = 'workspace.chapter_prev_action';
+  static const chapterNextAction = 'workspace.chapter_next_action';
+  static const chapterCreateNextAction = 'workspace.chapter_create_next_action';
+  static const chapterRewriteExpand = 'workspace.chapter_rewrite_expand';
+  static const chapterRewritePace = 'workspace.chapter_rewrite_pace';
+  static const chapterRewritePolish = 'workspace.chapter_rewrite_polish';
   static const workspaceSidebarCouncil = 'workspace.sidebar_council';
   static const workspaceSidebarTheater = 'workspace.sidebar_theater';
   static const workspaceSidebarRoleplay = 'workspace.sidebar_roleplay';
