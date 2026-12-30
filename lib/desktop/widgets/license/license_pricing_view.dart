@@ -16,6 +16,7 @@
 //   .agents/rules/icons.md
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../shared/app_config.dart';
 import '../../../shared/components/reveric_button.dart';
@@ -348,7 +349,16 @@ class _LicensePricingViewState extends State<LicensePricingView> {
             : context.t(LocaleKeys.settingsLicenseBuyStandard),
         onPressed: _state.tier == LicenseTier.standard
             ? null
-            : _showPurchaseDialog,
+            : () async {
+                final uri = Uri.parse('https://keygate.de5.net/shutong-pay');
+                final ok = await launchUrl(
+                  uri,
+                  mode: LaunchMode.externalApplication,
+                );
+                if (!ok && context.mounted) {
+                  _showPurchaseDialog();
+                }
+              },
         fillHeight: fillHeight,
       ),
       _PlanCard(
