@@ -365,6 +365,7 @@ class LicenseService {
       planName: _planNameOf(serverData, claims),
       features: _featuresOf(serverData, claims),
     )) {
+      LicenseTierGuess.studio => LicenseTier.studio,
       LicenseTierGuess.pro => LicenseTier.pro,
       LicenseTierGuess.standard => LicenseTier.standard,
       LicenseTierGuess.free => LicenseTier.free,

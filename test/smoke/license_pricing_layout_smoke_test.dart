@@ -84,7 +84,7 @@ void main() {
       });
     }
 
-    testWidgets('宽屏下三档购买按钮顶部对齐', (tester) async {
+    testWidgets('宽屏下四档方案按 2×2 排列且每行购买按钮顶部对齐', (tester) async {
       await pumpLicensePage(tester, const Size(1440, 900));
       final buttons = find.byWidgetPredicate(
         (widget) => widget is FilledButton || widget is OutlinedButton,
@@ -98,10 +98,10 @@ void main() {
         final key = rect.top.round();
         groups.putIfAbsent(key, () => <Rect>[]).add(rect);
       }
-      final alignedGroup = groups.values
-          .where((group) => group.length >= 3)
+      final alignedRows = groups.values
+          .where((group) => group.length == 2)
           .toList();
-      expect(alignedGroup, isNotEmpty);
+      expect(alignedRows.length, greaterThanOrEqualTo(2));
     });
   });
 }

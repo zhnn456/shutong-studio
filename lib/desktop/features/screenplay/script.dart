@@ -28,6 +28,7 @@ import '../../../shared/providers/novel_providers.dart';
 import '../../../shared/providers/screenplay_providers.dart';
 import '../../../shared/providers/screenplay_workspace_state_provider.dart';
 import '../../../shared/services/initialization/demo_screenplay.dart';
+import '../../../shared/services/license_service.dart';
 import '../../../shared/services/screenplay_export_import_service.dart';
 import '../../../shared/services/screenplay_format_codec.dart';
 import '../../../shared/theme/theme.dart';
@@ -93,11 +94,43 @@ class ScreenplayScriptRegion extends HookConsumerWidget {
       );
     }
 
+    void showUpgradeHint(BuildContext anchorContext, String message) {
+      if (!anchorContext.mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(anchorContext).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: const Duration(milliseconds: 3000),
+        ),
+      );
+    }
+
     Future<void> exportAs(
       BuildContext anchorContext,
       ScreenplayDocumentSession session,
       ScreenplayExportFormat format,
     ) async {
+      final isProExport = switch (format) {
+        ScreenplayExportFormat.fdx ||
+        ScreenplayExportFormat.printableHtml ||
+        ScreenplayExportFormat.productionJson ||
+        ScreenplayExportFormat.productionCsv => true,
+        _ => false,
+      };
+      if (isProExport) {
+        final license = await LicenseService.load();
+        if (!anchorContext.mounted) {
+          return;
+        }
+        if (!license.canExportPro) {
+          showUpgradeHint(
+            anchorContext,
+            '${format.label} 导出为专业版 / 工作室版权益，可在左侧「授权」页面升级解锁。',
+          );
+          return;
+        }
+      }
       await session.flush();
       final doc = session.controller.screenplay;
       if (doc == null || !anchorContext.mounted) {
@@ -293,6 +326,17 @@ class ScreenplayScriptRegion extends HookConsumerWidget {
     }
 
     Future<void> createFromTemplate(BuildContext anchorContext) async {
+      final license = await LicenseService.load();
+      if (!anchorContext.mounted) {
+        return;
+      }
+      if (!license.canCloneTemplate) {
+        showUpgradeHint(
+          anchorContext,
+          '「从 20 集短剧模板新建」为专业版 / 工作室版权益，可在左侧「授权」页面升级解锁。',
+        );
+        return;
+      }
       final nameController = TextEditingController(text: '我的新短剧');
       final confirmedName = await showRevericDialog<String>(
         context: anchorContext,
@@ -364,8 +408,19 @@ class ScreenplayScriptRegion extends HookConsumerWidget {
             RevericMenuItem(
               label: buttonContext.t(LocaleKeys.screenplayReviewAction),
               icon: RevericIcons.checklist_rounded,
-              onTap: () => unawaited(
-                showScreenplayReviewDialog(
+              onTap: () => unawaited(() async {
+                final license = await LicenseService.load();
+                if (!buttonContext.mounted) {
+                  return;
+                }
+                if (!license.canUseCraftReview) {
+                  showUpgradeHint(
+                    buttonContext,
+                    '剧本体检与连续性巡检为创作轻享版及以上权益，可在左侧「授权」页面升级解锁。',
+                  );
+                  return;
+                }
+                await showScreenplayReviewDialog(
                   buttonContext,
                   databasePath: path,
                   onFixGate: onSendAiPrompt == null
@@ -377,8 +432,8 @@ class ScreenplayScriptRegion extends HookConsumerWidget {
                             '请定位对应集/场次并给出并执行修复方案。',
                           );
                         },
-                ),
-              ),
+                );
+              }()),
             ),
             RevericMenuItem(
               label: buttonContext.t(LocaleKeys.screenplayRevisionAction),

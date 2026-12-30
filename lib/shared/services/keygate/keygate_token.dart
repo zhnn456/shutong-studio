@@ -200,10 +200,13 @@ LicenseTierGuess guessTier({
 }) {
   final explicit = features['tier']?.toString().toLowerCase();
   if (explicit != null) {
+    if (explicit == 'studio' || explicit == 'team') {
+      return LicenseTierGuess.studio;
+    }
     if (explicit == 'pro') {
       return LicenseTierGuess.pro;
     }
-    if (explicit == 'standard') {
+    if (explicit == 'standard' || explicit == 'lite') {
       return LicenseTierGuess.standard;
     }
     if (explicit == 'free') {
@@ -211,6 +214,11 @@ LicenseTierGuess guessTier({
     }
   }
   final name = planName.toLowerCase();
+  if (name.contains('studio') ||
+      name.contains('工作室') ||
+      name.contains('团队')) {
+    return LicenseTierGuess.studio;
+  }
   if (name.contains('pro') || name.contains('专业') || name.contains('旗舰')) {
     return LicenseTierGuess.pro;
   }
@@ -221,4 +229,4 @@ LicenseTierGuess guessTier({
 }
 
 /// 套餐猜测结果，避免与 models 层枚举耦合过度。
-enum LicenseTierGuess { free, standard, pro }
+enum LicenseTierGuess { free, standard, pro, studio }

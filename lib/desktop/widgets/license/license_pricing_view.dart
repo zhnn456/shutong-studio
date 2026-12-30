@@ -185,6 +185,7 @@ class _LicensePricingViewState extends State<LicensePricingView> {
       LicenseTier.free => context.t(LocaleKeys.settingsLicenseTierFree),
       LicenseTier.standard => context.t(LocaleKeys.settingsLicenseTierStandard),
       LicenseTier.pro => context.t(LocaleKeys.settingsLicenseTierPro),
+      LicenseTier.studio => '工作室版',
     };
   }
 
@@ -242,20 +243,35 @@ class _LicensePricingViewState extends State<LicensePricingView> {
         const SizedBox(height: RevericSpacing.x2l),
         LayoutBuilder(
           builder: (context, constraints) {
-            final wide = constraints.maxWidth >= 720;
-            final cards = _buildCards(context, fillHeight: wide);
-            if (wide) {
-              return SizedBox(
-                height: _planCardHeight,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (var i = 0; i < cards.length; i++) ...[
-                      if (i > 0) const SizedBox(width: RevericSpacing.lg),
-                      Expanded(child: cards[i]),
-                    ],
-                  ],
-                ),
+            final twoCol = constraints.maxWidth >= 640;
+            final cards = _buildCards(context, fillHeight: twoCol);
+            if (twoCol) {
+              return Column(
+                children: [
+                  SizedBox(
+                    height: _planCardHeight,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: cards[0]),
+                        const SizedBox(width: RevericSpacing.lg),
+                        Expanded(child: cards[1]),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: RevericSpacing.lg),
+                  SizedBox(
+                    height: _planCardHeight,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: cards[2]),
+                        const SizedBox(width: RevericSpacing.lg),
+                        Expanded(child: cards[3]),
+                      ],
+                    ),
+                  ),
+                ],
               );
             }
             return Column(
@@ -333,7 +349,6 @@ class _LicensePricingViewState extends State<LicensePricingView> {
         onPressed: _state.tier == LicenseTier.standard
             ? null
             : _showPurchaseDialog,
-        highlighted: true,
         fillHeight: fillHeight,
       ),
       _PlanCard(
@@ -346,6 +361,18 @@ class _LicensePricingViewState extends State<LicensePricingView> {
             ? currentLabel
             : context.t(LocaleKeys.settingsLicenseBuyPro),
         onPressed: _state.tier == LicenseTier.pro ? null : _showPurchaseDialog,
+        highlighted: true,
+        fillHeight: fillHeight,
+      ),
+      _PlanCard(
+        title: '工作室版',
+        tagline: '面向短剧编剧组、漫剧工作室与矩阵团队',
+        price: '¥1,299/年 · ¥1,999',
+        features: '包含专业版全部权益\n5 台设备同时授权\n批量导出与团队工作流\n2 年免费更新 · 专属反馈通道',
+        isCurrent: _state.tier == LicenseTier.studio,
+        actionLabel: _state.tier == LicenseTier.studio ? currentLabel : '咨询购买',
+        onPressed:
+            _state.tier == LicenseTier.studio ? null : _showPurchaseDialog,
         fillHeight: fillHeight,
       ),
     ];

@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>书童AI写作 — 4 档商业化与权益闸门 Demo</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --surface-dim: #f1f3f6;
+      --border: #e3e6ec;
+      --border-strong: #c8ceda;
+      --text: #1b202b;
+      --text-secondary: #4e5668;
+      --text-muted: #7b8496;
+      --accent: #181a20;
+      --accent-soft: #eef2ff;
+      --accent-blue: #2f54eb;
+      --success: #16a34a;
+      --success-bg: #f0fdf4;
+      --warn: #b45309;
+      --warn-bg: #fffbeb;
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 28px 32px 48px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+    .topbar h1 { font-size: 20px; font-weight: 600; }
+    .topbar p { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+
+    .tier-switcher {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+      gap: 4px;
+    }
+    .tier-switcher button {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 6px 14px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tier-switcher button.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 296px;
+      gap: 24px;
+      align-items: start;
+      max-width: 1320px;
+      margin: 0 auto;
+    }
+    @media (max-width: 1040px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface-dim);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 20px;
+      margin-bottom: 20px;
+    }
+    .status-bar strong { font-size: 14px; }
+    .status-bar span { font-size: 12px; color: var(--text-muted); }
+
+    .grid-2x2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 720px) {
+      .grid-2x2 { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      min-height: 290px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+      position: relative;
+    }
+    .card.highlighted {
+      border-color: var(--accent-blue);
+      box-shadow: 0 6px 22px rgba(47, 84, 235, 0.08);
+    }
+    .badge {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent-blue);
+    }
+    .badge.current {
+      background: var(--success-bg);
+      color: var(--success);
+    }
+    .card h2 { font-size: 16px; font-weight: 600; }
+    .tagline { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+    .price {
+      font-size: 24px;
+      font-weight: 700;
+      margin: 14px 0 12px;
+      letter-spacing: -0.3px;
+    }
+    .features {
+      list-style: none;
+      font-size: 13px;
+      color: var(--text-secondary);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex: 1;
+      margin-bottom: 16px;
+    }
+    .features li::before {
+      content: "✓";
+      color: var(--success);
+      font-weight: 700;
+      margin-right: 8px;
+    }
+    .btn {
+      width: 100%;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+
+    .gate-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      margin-top: 20px;
+    }
+    .gate-panel h3 {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .gate-panel p {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+    .gate-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 720px) {
+      .gate-list { grid-template-columns: 1fr; }
+    }
+    .gate-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13px;
+      cursor: pointer;
+      background: var(--surface);
+    }
+    .gate-item.ok { background: var(--success-bg); border-color: #bbf7d0; }
+    .gate-item.locked { background: var(--warn-bg); border-color: #fde68a; }
+    .gate-tag { font-size: 11px; font-weight: 600; }
+    .gate-item.ok .gate-tag { color: var(--success); }
+    .gate-item.locked .gate-tag { color: var(--warn); }
+
+    .toast {
+      margin-top: 12px;
+      font-size: 12px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: #1b202b;
+      color: #fff;
+      display: none;
+    }
+
+    .side-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .side-card h3 { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+    .side-card p { font-size: 12px; color: var(--text-muted); margin-bottom: 12px; }
+    .qr-box {
+      width: 100%;
+      aspect-ratio: 1;
+      border-radius: 10px;
+      background: var(--surface-dim);
+      border: 1px dashed var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      font-size: 12px;
+      margin-bottom: 12px;
+    }
+    .email-row {
+      background: var(--surface-dim);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+  </style>
+</head>
+<body>
+  <div style="max-width:1320px;margin:0 auto;">
+    <div class="topbar">
+      <div>
+        <h1>授权与商业版本（4 档 Demo）</h1>
+        <p>点击右上角切换当前模拟档位，下方会自动演示每个功能闸门是放行还是拦截。</p>
+      </div>
+      <div class="tier-switcher" id="switcher">
+        <button data-tier="free" class="active">免费版</button>
+        <button data-tier="standard">创作轻享版</button>
+        <button data-tier="pro">专业版</button>
+        <button data-tier="studio">工作室版</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div>
+      <div class="status-bar">
+        <div>
+          <strong id="statusTitle">当前档位：免费版</strong><br />
+          <span id="statusSub">小说、剧本、画布各 1 部（不限字数）· BYOK 自带 API Key</span>
+        </div>
+        <span id="statusRight">未绑定授权码</span>
+      </div>
+
+      <div class="grid-2x2" id="cards"></div>
+
+      <div class="gate-panel">
+        <h3>功能闸门实测（点击体验拦截提示）</h3>
+        <p>与实际代码 <code>LicenseState</code> 的 4 个权限字段与剧本端拦截完全一致：</p>
+        <div class="gate-list" id="gateList"></div>
+        <div class="toast" id="toast"></div>
+      </div>
+    </div>
+
+    <aside class="side-card">
+      <h3>购买与咨询</h3>
+      <p>扫码添加官方客服微信，说明要开通的档位即可获取授权码。</p>
+      <div class="qr-box">官方客服二维码（实际软件内渲染）</div>
+      <div class="email-row">联系邮箱：282063152@qq.com</div>
+    </aside>
+  </div>
+
+  <script>
+    const tiers = [
+      {
+        id: 'free',
+        title: '免费版',
+        tagline: '小说、剧本、画布各 1 部，不限字数',
+        price: '¥0',
+        cta: '免费使用中',
+        features: [
+          '小说、剧本、画布各 1 部（不限字数）',
+          '自带 API Key，基础写作与排版全开',
+          '支持 TXT / Markdown / Word / Fountain 导出'
+        ],
+        gates: { craft: false, exportPro: false, clone: false, batch: false },
+        sub: '小说、剧本、画布各 1 部（不限字数）· BYOK 自带 API Key',
+        right: '未绑定授权码'
+      },
+      {
+        id: 'standard',
+        title: '创作轻享版',
+        tagline: '破冰首选，写完一本长篇就回本',
+        price: '¥29/月 · ¥169/年',
+        cta: '开通创作轻享版',
+        features: [
+          '三个库都不限量（不限字数）',
+          '全量专业质检（文风 / 剧本 / 节奏 / 连续性）',
+          '原地 AI 改写与角色体检',
+          '订阅期内持续更新 · 2 台设备'
+        ],
+        gates: { craft: true, exportPro: false, clone: false, batch: false },
+        sub: '三库不限量 · 已解锁专业质检',
+        right: '已绑定 1/2 台设备'
+      },
+      {
+        id: 'pro',
+        title: '专业版',
+        badge: '主推',
+        highlighted: true,
+        tagline: '买断主力，专业编剧与全职作者首选',
+        price: '¥499',
+        cta: '买断专业版 ¥499',
+        features: [
+          '三个库不限量 + 永久使用',
+          '包含创作轻享版全部权益',
+          '专业导出：FDX / 打印 HTML / JSON 制片包 / CSV 镜头表',
+          '一键从 20 集短剧模板新建项目',
+          '首年免费更新 · 2 台设备同时授权'
+        ],
+        gates: { craft: true, exportPro: true, clone: true, batch: false },
+        sub: '永久买断 · 已解锁专业导出与模板克隆',
+        right: '永久授权 · 1/2 台设备'
+      },
+      {
+        id: 'studio',
+        title: '工作室版',
+        tagline: '面向短剧编剧组、漫剧工作室与矩阵团队',
+        price: '¥1,299/年 · ¥1,999',
+        cta: '咨询购买',
+        features: [
+          '包含专业版全部权益',
+          '5 台设备同时授权',
+          '批量导出与团队工作流',
+          '2 年免费更新 · 专属反馈通道'
+        ],
+        gates: { craft: true, exportPro: true, clone: true, batch: true },
+        sub: '全部权限已解锁 · 团队多设备授权',
+        right: '1/5 台设备'
+      }
+    ];
+
+    const gateDefs = [
+      { key: 'basic', label: 'TXT / MD / Word / Fountain 导出', req: null, msg: '基础格式对所有档位开放。' },
+      { key: 'craft', label: '剧本体检与连续性巡检', req: 'craft', msg: '剧本体检与连续性巡检为创作轻享版及以上权益，可在左侧「授权」页面升级解锁。' },
+      { key: 'exportPro', label: 'FDX / HTML / JSON 制片包 / CSV 镜头表', req: 'exportPro', msg: '专业交付导出为专业版 / 工作室版权益，可在左侧「授权」页面升级解锁。' },
+      { key: 'clone', label: '从 20 集短剧模板新建项目', req: 'clone', msg: '「从 20 集短剧模板新建」为专业版 / 工作室版权益，可在左侧「授权」页面升级解锁。' },
+      { key: 'batch', label: '批量导出与团队工作流', req: 'batch', msg: '批量导出与团队工作流为工作室版权益。' }
+    ];
+
+    let activeTier = 'free';
+
+    function showToast(text) {
+      const el = document.getElementById('toast');
+      el.textContent = text;
+      el.style.display = 'block';
+      clearTimeout(window.__t);
+      window.__t = setTimeout(() => { el.style.display = 'none'; }, 3200);
+    }
+
+    function render() {
+      const cur = tiers.find(t => t.id === activeTier);
+      document.getElementById('statusTitle').textContent = `当前档位：${cur.title}`;
+      document.getElementById('statusSub').textContent = cur.sub;
+      document.getElementById('statusRight').textContent = cur.right;
+
+      document.querySelectorAll('#switcher button').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tier === activeTier);
+      });
+
+      const cards = document.getElementById('cards');
+      cards.innerHTML = tiers.map(t => {
+        const isCurrent = t.id === activeTier;
+        const badgeHtml = isCurrent
+          ? `<span class="badge current">当前</span>`
+          : (t.badge ? `<span class="badge">${t.badge}</span>` : '');
+        return `
+          <div class="card ${t.highlighted ? 'highlighted' : ''}">
+            ${badgeHtml}
+            <h2>${t.title}</h2>
+            <div class="tagline">${t.tagline}</div>
+            <div class="price">${t.price}</div>
+            <ul class="features">${t.features.map(f => `<li>${f}</li>`).join('')}</ul>
+            <button class="btn ${t.highlighted && !isCurrent ? 'primary' : ''}" ${isCurrent || t.id === 'free' ? 'disabled' : ''}>
+              ${isCurrent ? '当前使用中' : t.cta}
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      const gateList = document.getElementById('gateList');
+      gateList.innerHTML = gateDefs.map(g => {
+        const ok = g.req === null || cur.gates[g.req];
+        return `
+          <button class="gate-item ${ok ? 'ok' : 'locked'}" data-ok="${ok}" data-msg="${g.msg}" data-label="${g.label}">
+            <span>${g.label}</span>
+            <span class="gate-tag">${ok ? '✓ 已放行' : '🔒 已拦截'}</span>
+          </button>
+        `;
+      }).join('');
+
+      gateList.querySelectorAll('.gate-item').forEach(el => {
+        el.addEventListener('click', () => {
+          const ok = el.dataset.ok === 'true';
+          showToast(ok ? `✅ 已放行：${el.dataset.label}` : `🔒 ${el.dataset.msg}`);
+        });
+      });
+    }
+
+    document.querySelectorAll('#switcher button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeTier = btn.dataset.tier;
+        render();
+      });
+    });
+
+    render();
+  </script>
+</body>
+</html>

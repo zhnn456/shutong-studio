@@ -12,7 +12,7 @@
 import 'content_kind.dart';
 
 /// 授权等级。
-enum LicenseTier { free, standard, pro }
+enum LicenseTier { free, standard, pro, studio }
 
 /// 免费版本地作品数量上限：小说 / 剧本 / 画布三个库**各算各的**。
 const int kFreeTierWorksPerKind = 1;
@@ -202,6 +202,45 @@ class LicenseState {
     }
     return isActivated ? null : kFreeTierWorksPerKind;
   }
+
+  /// 读取 features 里的布尔值（bool / 0-1 / 字符串），否则返回 null。
+  bool? _featureBool(String key) {
+    final raw = features[key];
+    if (raw is bool) {
+      return raw;
+    }
+    if (raw is num) {
+      return raw != 0;
+    }
+    if (raw is String) {
+      final normalized = raw.trim().toLowerCase();
+      if (normalized == 'true' || normalized == '1' || normalized == 'yes') {
+        return true;
+      }
+      if (normalized == 'false' || normalized == '0' || normalized == 'no') {
+        return false;
+      }
+    }
+    return null;
+  }
+
+  /// 深度质检权限：文风体检 / 剧本体检 / 全季节奏图 / 连续性巡检。
+  bool get canUseCraftReview =>
+      _featureBool('craft_review') ?? (tier != LicenseTier.free);
+
+  /// 专业交付导出权限：Final Draft (.fdx) / 打印版 HTML / JSON 制片包 / CSV 镜头表。
+  bool get canExportPro =>
+      _featureBool('export_pro') ??
+      (tier == LicenseTier.pro || tier == LicenseTier.studio);
+
+  /// 模板克隆权限：从内置 20 集短剧范本一键新建独立项目。
+  bool get canCloneTemplate =>
+      _featureBool('template_clone') ??
+      (tier == LicenseTier.pro || tier == LicenseTier.studio);
+
+  /// 批量导出与团队工作流权限（工作室版）。
+  bool get canBatchExport =>
+      _featureBool('batch_export') ?? (tier == LicenseTier.studio);
 
   /// 作品数量上限（小说库）；null 表示不限。
   int? get novelLimit => worksLimitFor(contentKindNovel);
